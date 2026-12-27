@@ -733,6 +733,7 @@ document.querySelector('nav').onclick = e => {
   const repite = v === 'mazos' && !$('#v-mazos').hidden;
   irA(v); if (repite) mazos.inicio();
 };
+for (const b of document.querySelectorAll('[data-ir]')) b.onclick = () => { irA(b.dataset.ir); $('#q').focus(); };
 $('#carteras').onclick = $('#listas').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('nueva' in b.dataset) return formCartera(); vista = b.dataset.cartera; if (vista !== 'todos' && !LISTAS[vista]) ultima = vista; pintarPortafolio(); };
 $('#compartir').onclick = () => compartirCartera();
 $('#editar').onclick = () => formCartera(cartera(vista));
@@ -767,7 +768,7 @@ const empezar = iniciarEmpezar({ $, esc, ico, img, eur, irA, abrirCarta, avisar,
   trae: cod => new Set(cartas.filter(c => c.idioma === 'EN' && c.set.startsWith(cod + ':') && c.num).map(c => c.num)), tengo: () => { const m = new Map(); if (libre()) for (const k of mis.carteras) for (const y of k.cartas) { const n = porId.get(y.id)?.num; if (n) m.set(n, (m.get(n) || 0) + y.n); } return m; },
   barata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), e = l.filter(c => c.idioma === 'EN'); return Math.min(...(e.length ? e : l).map(c => c.precio), Infinity) === Infinity ? 0 : Math.min(...(e.length ? e : l).map(c => c.precio)); },
   mazos: () => mazos.datos(), verMeta: l => mazos.verMeta(l), alCambiar: () => { if (vista === 'avisos' || vista === 'ventas') vista = 'todos'; pintarPortafolio(); mazos.pintar(); } });
-$('#b-empezar').onclick = () => empezar.abrir(); $('#b-guia').onclick = () => { $('#ajustes').close(); empezar.abrir(); };
+$('#b-empezar').onclick = $('#b-empezar2').onclick = () => empezar.abrir(); $('#b-guia').onclick = () => { $('#ajustes').close(); empezar.abrir(); };
 for (const c of document.querySelectorAll('#ajustes [data-sencillo]')) { c.checked = document.documentElement.classList.contains('sencillo'); c.onchange = () => empezar.sencillo(c.checked); }
 /* ---------- Perfil ---------- */
 const perfil = iniciarPerfil({ $, esc, ico, img, foto, eur, etiqueta, avisar, guardar, ficha, mostrar, comunes, irA, abrirCarta, albumes, progreso, poseidas, sinTildes, codigoSet, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, versiones: n => porNum.get(n), idioma: () => idiomaPref, quien: () => cuenta?.quien, vincular: () => vincular(), apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '' });
@@ -1003,6 +1004,7 @@ else if (location.hash.startsWith('#cartera=')) verCartera();
 else if (location.hash.startsWith('#perfil=')) perfil.desdeEnlace();
 else if (location.hash.startsWith('#sala=')) { const x = location.hash.slice(6); history.replaceState(null, '', location.pathname); combate.abrir(x); }
 else if (location.hash === '#combate') { history.replaceState(null, '', location.pathname); combate.abrir(); }
+else if (['#escanear', '#portafolio'].includes(location.hash)) { const v = location.hash.slice(1); history.replaceState(null, '', location.pathname); irA(v); }
 else if (location.hash === '#empezar') { history.replaceState(null, '', location.pathname); empezar.abrir(); }
 else if (location.hash === '#avisos') { history.replaceState(null, '', location.pathname); vista = 'avisos'; pintarPortafolio(); irA('portafolio'); }
 else if (!social?.desdeEnlace() && !verLista()) {
@@ -1020,3 +1022,22 @@ async function hayNueva() {
   try { const h = await huellas(); if (huella && h !== huella) avisar('Hay una versión nueva', 'Actualizar', () => location.reload()); else huella = h; } catch { /* sin conexión */ }
 }
 document.addEventListener('visibilitychange', hayNueva); setInterval(hayNueva, 3e5);
+
+/* ---------- Botón «atrás» del móvil ---------- */
+// Cada paso hacia dentro (otra sección, una pantalla con «Volver») deja una entrada en el historial, para que «atrás» deshaga un paso y no cierre la app
+const CASA = matchMedia('(min-width:900px)').matches ? 'coleccion' : 'escanear', seccion = () => document.querySelector('main>section:not([hidden])'), enCombate = () => !$('#combate').hidden;
+const volverDe = () => [...seccion().querySelectorAll('[data-volver]')].find(b => b.offsetParent), hondo = () => (seccion().id !== 'v-' + CASA ? 1 : 0) + (volverDe() ? 1 : 0), paso = () => history.state?.p || 0;
+let callado = 0, revisa = 0;
+function cuadrar() { if (enCombate() || history.state?.combate || callado) return; const h = hondo(), p = paso(); if (h < p) { callado = 1; history.go(h - p); setTimeout(() => { callado = 0; }, 400); } else for (let i = p + 1; i <= h; i++) history.pushState({ p: i }, ''); }
+document.addEventListener('click', () => { clearTimeout(revisa); revisa = setTimeout(cuadrar, 60); });
+addEventListener('popstate', () => {
+  if (callado) { callado = 0; return; } if (enCombate() || history.state?.combate) return; const p = paso();
+  const d = document.querySelector('dialog[open]'); if (d) { d.close(); if (hondo() > p) history.pushState({ p: p + 1 }, ''); return; }
+  for (let i = 0; i < 3 && hondo() > p; i++) { const b = volverDe(); b ? b.click() : irA(CASA); }
+});
+
+/* ---------- Las fichas se cierran arrastrándolas hacia abajo ---------- */
+let tira = null;
+document.addEventListener('touchstart', e => { const c = e.target.closest?.('dialog .cab'); tira = c && !e.target.closest('button') && !matchMedia('(min-width:900px)').matches ? { d: c.closest('dialog'), y: e.touches[0].clientY, m: 0 } : null; }, { passive: true });
+document.addEventListener('touchmove', e => { if (!tira) return; tira.m = Math.max(0, e.touches[0].clientY - tira.y); tira.d.style.transform = `translateY(${tira.m}px)`; }, { passive: true });
+for (const n of ['touchend', 'touchcancel']) document.addEventListener(n, () => { if (!tira) return; const { d, m } = tira; tira = null; d.style.transform = ''; if (n === 'touchend' && m > 110) d.close(); });
