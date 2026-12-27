@@ -75,7 +75,7 @@ function leerDatos(d) {
   const ventas = [...new Map((Array.isArray(d?.ventas) ? d.ventas : []).filter(v => /^[a-z0-9]{6,24}$/.test(v?.v) && Number.isInteger(v.id) && v.n >= 1 && euros(v.precio) != null)
     .map(v => [v.v, { v: v.v, id: v.id, n: Math.floor(v.n), precio: v.precio, pagado: euros(v.pagado), fecha: Number(v.fecha) || 0, nombre: String(v.nombre || ''), estado: Object.hasOwn(ESTADOS, v.estado) ? v.estado : '', k: String(v.k || '') }])).values()];
   const COD = /^([A-Z]{2,3}\d\d|P)-\d{3}$/, mazos = [...new Map((Array.isArray(d?.mazos) ? d.mazos : []).filter(z => /^[a-z0-9]{6,24}$/.test(z?.m) && COD.test(z.l) && Array.isArray(z.c))
-    .map(z => [z.m, { m: z.m, l: z.l, nombre: String(z.nombre || z.l).slice(0, 40), c: z.c.filter(x => COD.test(x?.[0]) && x[1] >= 1).slice(0, 50).map(x => [x[0], Math.min(50, Math.floor(x[1]))]), f: Number(z.f) || 0 }])).values()];
+    .map(z => [z.m, { m: z.m, l: z.l, nombre: String(z.nombre || z.l).slice(0, 40), c: z.c.filter(x => COD.test(x?.[0]) && x[1] >= 1).slice(0, 50).map(x => [x[0], Math.min(50, Math.floor(x[1]))]), f: Number(z.f) || 0, ...(z.x && typeof z.x === 'object' && { x: Object.fromEntries(Object.entries(z.x).filter(([n, i]) => COD.test(n) && Number.isInteger(i)).slice(0, 51)) }) }])).values()];
   const partidas = [...new Map((Array.isArray(d?.partidas) ? d.partidas : []).filter(p => /^[a-z0-9]{6,24}$/.test(p?.v) && COD.test(p.l) && COD.test(p.r))
     .map(p => [p.v, { v: p.v, m: String(p.m || '').slice(0, 24), l: p.l, nombre: String(p.nombre || '').slice(0, 40), r: p.r, p: p.p === 1 || p.p === 2 ? p.p : 0, g: p.g ? 1 : 0, f: Number(p.f) || 0, nota: String(p.nota || '').slice(0, 200) }])).values()];
   return { carteras: l.length ? l : [nuevaCartera()], album: lista(d?.album, Number.isInteger), favs: lista(d?.favs, x => typeof x === 'string'), deseos: lista(d?.deseos, Number.isInteger), amigos: lista(d?.amigos, x => typeof x === 'string' && ALIAS.test(x)).slice(0, 100), hist, alertas, ventas, mazos, partidas, perfil: leerPerfil(d?.perfil) };
@@ -101,7 +101,7 @@ function guardar(mensaje) {
   const antes = previo; anotar(); escribir(); const despues = previo;
   navigator.storage?.persist?.(); pintar(); programar();
   // Se deshace solo ese cambio: lo que haya llegado después de otro dispositivo se conserva
-  if (mensaje) avisar(mensaje, 'Deshacer', () => { mis = leerDatos(mezclar(leerDatos(JSON.parse(despues)), mis, leerDatos(JSON.parse(antes)))); guardar(); avisar('Deshecho'); });
+  if (mensaje) avisar(mensaje, 'Deshacer', () => { mis = leerDatos(mezclar(leerDatos(JSON.parse(despues)), mis, leerDatos(JSON.parse(antes)))); guardar(); avisar('Deshecho'); dispatchEvent(new Event('deshecho')); });
 }
 let quitarAviso;
 function avisar(texto, boton, alPulsar) {
@@ -751,7 +751,11 @@ const ajustes = $('#ajustes');
 const mazos = iniciarMazos({ $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, preferida, ficha, mostrar, comunes, irA, libre, muro: () => muro('mazos'), pedirCuenta: () => pedirCuenta(), lector, porNum: () => porNum, mis: () => mis, carta: id => porId.get(id), versiones: n => porNum.get(n), idioma: () => idiomaPref,
   masBarata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), m = l.filter(c => c.idioma === idiomaPref), x = (m.length ? m : l).sort((a, b) => a.precio - b.precio)[0]; return x ? x.id : porNum.has(n) ? preferida(n) : null; } });
 /* ---------- Combate ---------- */
-const combate = iniciarCombate({ $, esc, ico, avisar, foto, libre, datos: () => mazos.datos(), mis: () => mis, cuenta: () => cuenta, carta: n => porId.get(preferida(n)), apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '', pedirCuenta: (crear, luego) => pedirCuenta(luego, crear) });
+const combate = iniciarCombate({ $, esc, ico, avisar, foto, libre, datos: () => mazos.datos(), mis: () => mis, cuenta: () => cuenta, carta: (n, id) => { const c = id && porId.get(id); return c?.num === n && c.img ? c : porNum.has(n) ? porId.get(preferida(n)) : null; },
+  // Las ilustraciones distintas de una carta: primero la normal. Todas hacen lo mismo
+  artes: n => { const v = c => c.idioma === idiomaPref ? 0 : c.idioma ? 2 : 1, ya = new Set(), rara = ['', 'foil', 'otras', 'alt', 'lider', 'sp', 'tr', 'wanted', 'oro', 'manga', 'super'], l = (porNum.get(n) || []).filter(c => c.img && c.id > 0).sort((x, y) => v(x) - v(y)).filter(c => !ya.has(c.img) && ya.add(c.img)); return l.map(c => ({ id: c.id, tipo: c.tipo, nombre: c.tipo && c.version ? c.version : !c.idioma ? 'Promo' : /^V\.\d|^$/.test(c.version) ? 'Normal' : c.version, set: codigoSet(c.set) || 'Promo' })).sort((x, y) => (x.nombre === 'Promo') - (y.nombre === 'Promo') || rara.indexOf(x.tipo) - rara.indexOf(y.tipo)); },
+  guardarMazo: z => { let g = z.m && mis.mazos.find(m => m.m === z.m); if (!g) { let n = z.nombre.slice(0, 40), i = 2; while (mis.mazos.some(m => m.nombre === n)) n = `${z.nombre.slice(0, 36)} ${i++}`; g = { m: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), nombre: n }; mis.mazos.push(g); } else g.nombre = z.nombre.slice(0, 40); Object.assign(g, { l: z.l, c: z.c, x: z.x || {}, f: Date.now() }); guardar('Mazo guardado'); return g.m; },
+  borrarMazo: id => { mis.mazos = mis.mazos.filter(m => m.m !== id); guardar('Mazo borrado'); }, apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '', pedirCuenta: (crear, luego) => pedirCuenta(luego, crear) });
 $('#b-combate').onclick = () => { if (flujo) apagar(); combate.abrir(); };
 /* ---------- Guía para empezar ---------- */
 const empezar = iniciarEmpezar({ $, esc, ico, img, eur, irA, abrirCarta, avisar, sinTildes, hay: () => porId.size > 0, carta: n => { const l = porNum.get(n) || [], p = l.filter(c => c.idioma === 'EN' && c.img && c.precio > 0).sort((a, b) => a.precio - b.precio)[0]; return p || porId.get(preferida(n)); }, sellado: id => sellados[id] || 0,
