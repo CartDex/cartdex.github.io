@@ -128,16 +128,40 @@ function rectGuia() { // la guía en pantalla -> píxeles reales del vídeo (obj
   const ox = (video.videoWidth * k - v.width) / 2, oy = (video.videoHeight * k - v.height) / 2;
   return { x: (g.left - v.left + ox) / k, y: (g.top - v.top + oy) / k, w: g.width / k, h: g.height / k };
 }
+const CAMARA = 'op-camara';
+const listarCamaras = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId);
+async function pedirCamara() {
+  const pide = v => navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 1920 }, height: { ideal: 1080 }, ...v } });
+  let pref = null; try { pref = JSON.parse(localStorage.getItem(CAMARA)); } catch {}
+  if (!pref?.id) return pide({ facingMode: 'environment' });
+  try { return await pide({ deviceId: { exact: pref.id } }); } catch (e) { if (e.name === 'NotAllowedError') throw e; }
+  // Algunos móviles cambian el identificador en cada visita: se busca la misma cámara por su nombre
+  const f = await pide({ facingMode: 'environment' }), d = (await listarCamaras()).find(x => x.label && x.label === pref.label);
+  if (!d || d.deviceId === f.getVideoTracks()[0].getSettings().deviceId) return f;
+  f.getTracks().forEach(t => t.stop());
+  return pide({ deviceId: { exact: d.deviceId } });
+}
+async function pintarCamaras(f) {
+  const l = await listarCamaras(), actual = f.getVideoTracks()[0].getSettings().deviceId;
+  $('#camara').replaceChildren(...l.map((d, i) => new Option(d.label || `Cámara ${i + 1}`, d.deviceId, false, d.deviceId === actual)));
+  $('#camaras').hidden = l.length < 2;
+}
+$('#camara').onchange = e => {
+  const o = e.target.selectedOptions[0];
+  localStorage.setItem(CAMARA, JSON.stringify({ id: o.value, label: o.text }));
+  apagar(); encender();
+};
 async function encender() {
   if (!navigator.mediaDevices?.getUserMedia) { $('#estado').textContent = 'La cámara en directo necesita una dirección https. Usa «Hacer o elegir foto».'; return; }
   const yo = ++vuelta;
   try {
-    const f = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    const f = await pedirCamara();
     if (yo !== vuelta) return f.getTracks().forEach(t => t.stop());
     flujo = f; video.srcObject = f; await video.play(); $('#inicio').hidden = true; $('#estado').textContent = 'Preparando el lector…';
+    await pintarCamaras(f).catch(() => {});
     f.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
     await lector(); $('#estado').textContent = 'Buscando el código…';
-  } catch (e) { apagar(); $('#estado').textContent = e.name === 'NotAllowedError' ? 'Has bloqueado la cámara. Permítela en los ajustes del navegador o usa una foto.' : `No se pudo abrir la cámara (${e.message}). Usa una foto.`; return; }
+  } catch (e) { if (yo !== vuelta) return; apagar(); $('#estado').textContent = e.name === 'NotAllowedError' ? 'Has bloqueado la cámara. Permítela en los ajustes del navegador o usa una foto.' : `No se pudo abrir la cámara (${e.message}). Usa una foto.`; return; }
   // Nadie encaja la carta exacta: cada fotograma prueba un tamaño y altura algo distintos
   const TANTEOS = [[1, 0], [.94, 0], [1.04, 0], [.88, 0], [1, .02], [.94, -.02], [1, -.02], [.82, 0]];
   let ultimo = null, veces = 0, vacias = 0, intento = 0;

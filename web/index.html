@@ -8,6 +8,7 @@
   <section id="v-escanear">
     <div id="visor"><video id="video" playsinline muted></video><div id="guia"><i></i></div>
       <div id="inicio"><button id="b-camara" class="pri">Abrir cámara</button><label class="btn">Hacer o elegir foto<input id="foto" type="file" accept="image/*" capture="environment" hidden></label></div></div>
+    <label id="camaras" hidden>Cámara<select id="camara"></select></label>
     <p id="estado" role="status">Encaja la carta en el marco. El código de abajo a la derecha debe verse nítido.</p>
     <form id="manual"><input id="codigo" placeholder="O escribe el código: OP05-119" autocomplete="off" autocapitalize="characters" aria-label="Código de la carta"><button>Ver</button></form>
   </section>
