@@ -846,11 +846,16 @@ addEventListener('storage', e => {
 const acceso = $('#acceso'), GOOGLE = '<svg class="g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.500 0 6.700 1.200 9.200 3.600l6.900-6.900C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.200C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.600c0-1.600-.2-3.100-.4-4.600H24v9h12.900c-.6 3-2.200 5.500-4.800 7.200l7.700 6C44.400 38 47 31.800 47 24.600z"/><path fill="#FBBC05" d="M10.500 28.600a14.500 14.500 0 010-9.200l-8-6.200a24 24 0 000 21.600l8-6.200z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>';
 let luego = null;
 const PORQUE = { portafolio: ['Tu portafolio', 'Guarda tus cartas, mira cuánto valen y tenlas en el móvil y en el ordenador.'], mazos: ['Tus mazos', 'Crea o importa mazos, recibe consejos para mejorarlos, mira qué comprar y lleva un diario de partidas.'] };
-const muro = k => `<div class="muro panel">${ico(k)}<h2>${PORQUE[k][0]}</h2><p>${PORQUE[k][1]}</p><button class="pri" data-acceso>Entrar</button><p class="suave">Es gratis. Sin cuenta puedes seguir viendo las colecciones, los precios y los mazos de torneo.</p></div>`;
-function pedirCuenta(despues = null) {
-  luego = despues; const b = $('#b-google'), p = $('#acceso-error'); p.hidden = true; $('#f-usuario').clave.value = ''; b.disabled = true; b.innerHTML = 'Preparando…'; if (!acceso.open) acceso.showModal();
+const muro = k => `<div class="muro panel">${ico(k)}<h2>${PORQUE[k][0]}</h2><p>${PORQUE[k][1]}</p><div class="acc"><button class="pri" data-acceso="crear">Crear cuenta</button><button data-acceso>Iniciar sesión</button></div><p class="suave">Es gratis. Sin cuenta puedes seguir viendo las colecciones, los precios y los mazos de torneo.</p></div>`;
+function modoAcceso(crear) {
+  $('#f-usuario').hidden = $('#acceso-olvido').hidden = crear; $('#f-registro').hidden = !crear; $('#acceso-error').hidden = true; acceso.querySelector('h2').textContent = crear ? 'Crea tu cuenta' : 'Entra en CartDex';
+  for (const b of $('#acceso-modo').children) b.setAttribute('aria-pressed', (b.dataset.modo === 'crear') === crear);
+}
+const errorAcceso = e => { if (e.nada) return; const p = $('#acceso-error'); p.textContent = (e.red ? 'No hay conexión. Prueba más tarde' : e.message) + '.'; p.hidden = false; };
+function pedirCuenta(despues = null, crear = false) {
+  luego = despues; const b = $('#b-google'), r = $('#f-registro .pri'); modoAcceso(crear); $('#f-usuario').clave.value = $('#f-registro').clave.value = ''; b.disabled = r.disabled = true; b.innerHTML = 'Preparando…'; if (!acceso.open) acceso.showModal();
   // Se prepara antes de pulsar: si no, el navegador bloquearía la ventana de Google
-  cuenta.preparar().then(() => { b.disabled = false; b.innerHTML = `${GOOGLE}Entrar con Google`; }, e => { p.textContent = e.red ? 'No hay conexión. Prueba más tarde.' : e.message + '.'; p.hidden = false; b.innerHTML = 'Entrar con Google'; });
+  cuenta.preparar().then(() => { b.disabled = r.disabled = false; b.innerHTML = `${GOOGLE}Continuar con Google`; }, e => { errorAcceso(e); b.innerHTML = 'Continuar con Google'; });
 }
 function alCambiarCuenta(q) {
   CLAVE = q ? 'op-datos-' + q.uid : SUELTOS; SINC = 'op-nube-' + (q?.uid || ''); aviso = ''; mis = deAqui(); previo = JSON.stringify(mis); vista = 'todos'; ultima = mis.carteras[0].id; sinc = leerSinc();
@@ -859,7 +864,7 @@ function alCambiarCuenta(q) {
   if (q) { if (acceso.open) acceso.close(); avisar(`Hola${q.nombre ? ', ' + q.nombre.split(' ')[0] : ''}. Tus cartas se guardan en tu cuenta`); const f = luego; luego = null; f?.(); sincronizar().finally(() => { if (!f && cuenta.quien?.uid === q.uid && !cuenta.quien.usuario && !localStorage.getItem('op-usuario-visto') && !document.querySelector('dialog[open]')) formUsuario(true); }); }
 }
 // Usuario y contraseña de esta cuenta, para entrar sin pasar por Google
-function formUsuario(nuevo = false) {
+function formUsuario(nuevo = false, fallo = '') {
   const q = cuenta.quien, ya = q.usuario; localStorage.setItem('op-usuario-visto', '1');
   ficha.innerHTML = `<div class="cab"><h2>${ya ? 'Cambiar contraseña' : 'Crea tu usuario'}</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>
     <p>${ya ? `Tu usuario es <b>${esc(ya)}</b>.` : 'Así podrás entrar con usuario y contraseña, sin pasar por Google. Es la misma cuenta, con las mismas cartas.'}</p>
@@ -875,6 +880,7 @@ function formUsuario(nuevo = false) {
     try { await cuenta.ponerClave(f.usuario.value, f.clave.value); pintarSinc(); ficha.close(); avisar(ya ? 'Contraseña cambiada' : `Usuario creado: ${cuenta.quien.usuario}`); }
     catch (e) { if (!e.nada) { p.textContent = e.message + '.'; p.hidden = false; } } finally { b.disabled = false; }
   };
+  if (fallo) { p.textContent = fallo; p.hidden = false; }
   if (!ficha.open) ficha.showModal();
 }
 const ponerCuenta = () => { document.documentElement.classList.toggle('invitado', !libre()); };
@@ -882,15 +888,25 @@ if (cuenta) {
   $('#muro-portafolio').innerHTML = muro('portafolio');
   // Sin cuenta, los botones que guardan algo piden entrar
   document.addEventListener('click', e => {
-    const a = e.target.closest?.('[data-acceso]'); if (a) { e.stopPropagation(); const id = Number(a.dataset.acceso); return pedirCuenta(id ? () => abrirCarta(id) : null); }
+    const a = e.target.closest?.('[data-acceso]'); if (a) { e.stopPropagation(); const id = Number(a.dataset.acceso); return pedirCuenta(id ? () => abrirCarta(id) : null, a.dataset.acceso === 'crear'); }
     if (!libre() && e.target.closest?.('[data-privado]')) { e.preventDefault(); e.stopPropagation(); pedirCuenta(); }
   }, true);
   document.addEventListener('submit', e => { if (!libre() && ficha.contains(e.target)) { e.preventDefault(); e.stopPropagation(); pedirCuenta(); } }, true);
   acceso.onclick = e => { if (e.target === acceso || e.target.closest('[data-cerrar]')) { luego = null; acceso.close(); } };
-  $('#b-google').onclick = async () => { const p = $('#acceso-error'); p.hidden = true; try { await cuenta.entrar(); } catch (e) { if (!e.nada) { p.textContent = e.message + '.'; p.hidden = false; } } };
+  $('#acceso-modo').onclick = e => { const b = e.target.closest('[data-modo]'); if (b) modoAcceso(b.dataset.modo === 'crear'); };
+  $('#b-google').onclick = async () => { $('#acceso-error').hidden = true; try { await cuenta.entrar(); } catch (e) { errorAcceso(e); } };
+  $('#f-registro [data-ver]').onchange = e => { $('#f-registro').clave.type = e.target.checked ? 'text' : 'password'; };
+  $('#f-registro').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, b = f.querySelector('.pri'), visto = localStorage.getItem('op-usuario-visto'); $('#acceso-error').hidden = true; b.disabled = true; localStorage.setItem('op-usuario-visto', '1');
+    try { const nuevo = await cuenta.registrar(f.usuario.value, f.clave.value); f.reset(); f.clave.type = 'password'; pintarSinc(); avisar(nuevo ? `Cuenta creada. Tu usuario es ${cuenta.quien.usuario}` : `Has entrado. Esa cuenta de Google ya tenía usuario: ${cuenta.quien.usuario}`); }
+    catch (e) {
+      // Google ha ido bien pero el usuario no (por ejemplo, ya está cogido): ya ha entrado y solo le falta elegir otro
+      if (cuenta.quien) { f.reset(); f.clave.type = 'password'; formUsuario(true, `Ya has entrado, pero falta tu usuario: ${e.message || 'prueba otra vez'}.`); } else { if (!visto) localStorage.removeItem('op-usuario-visto'); errorAcceso(e); }
+    } finally { b.disabled = false; }
+  };
   $('#f-usuario').onsubmit = async e => {
-    e.preventDefault(); const f = e.target, p = $('#acceso-error'), b = f.querySelector('button'); p.hidden = true; b.disabled = true;
-    try { await cuenta.entrarUsuario(f.usuario.value, f.clave.value); f.reset(); } catch (e) { p.textContent = (e.red ? 'No hay conexión. Prueba más tarde' : e.message) + '.'; p.hidden = false; } finally { b.disabled = false; }
+    e.preventDefault(); const f = e.target, b = f.querySelector('button'); $('#acceso-error').hidden = true; b.disabled = true;
+    try { await cuenta.entrarUsuario(f.usuario.value, f.clave.value); f.reset(); } catch (e) { errorAcceso(e); } finally { b.disabled = false; }
   };
   $('#b-usuario').onclick = () => { ajustes.close(); formUsuario(); };
   $('#salir').onclick = async () => {

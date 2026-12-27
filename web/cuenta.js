@@ -22,9 +22,10 @@ const TEXTOS = { 'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request'
 const traducir = e => { const c = String(e?.code || '').replace(/^firestore\//, ''); return Object.assign(new Error(TEXTOS[c] ?? (e?.message || 'Error desconocido')), { red: c === 'unavailable' || c === 'auth/network-request-failed' || e instanceof TypeError, nada: TEXTOS[c] === '' }); };
 
 export function crearCuenta(config, alCambiar, almacen = localStorage) {
-  const c = { quien: (() => { try { const q = JSON.parse(almacen.getItem(YO)); return q?.uid ? q : null; } catch { return null; } })() }; let motor = null;
+  const c = { quien: (() => { try { const q = JSON.parse(almacen.getItem(YO)); return q?.uid ? q : null; } catch { return null; } })() }; let motor = null, pausa = false;
   const BUZON = '@' + config.authDomain, deClave = u => u.providerData.find(p => p.providerId === 'password' && p.email?.endsWith(BUZON));
   const poner = u => {
+    if (pausa) return;
     const q = u ? { uid: u.uid, nombre: u.displayName || u.providerData.find(p => p.displayName)?.displayName || '', correo: u.providerData.find(p => p.providerId === 'google.com')?.email || (u.email?.endsWith(BUZON) ? '' : u.email) || '', usuario: deClave(u)?.email.slice(0, -BUZON.length) || '' } : null, otro = q?.uid !== c.quien?.uid; c.quien = q;
     q ? almacen.setItem(YO, JSON.stringify(q)) : almacen.removeItem(YO); if (otro) alCambiar(q);
   };
@@ -39,6 +40,13 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
   c.entrarUsuario = async (nombre, clave) => {
     const n = limpiarUsuario(nombre), mal = usuarioMal(n); if (mal) throw new Error(mal);
     const { U, auth } = await c.preparar(); try { poner((await U.signInWithEmailAndPassword(auth, n + BUZON, clave)).user); } catch (e) { throw traducir(e); }
+  };
+  // Registro: Google confirma quién es y, en el mismo paso, se le pone el usuario. Devuelve false si esa cuenta de Google ya tenía uno
+  c.registrar = async (nombre, clave) => {
+    const mal = usuarioMal(limpiarUsuario(nombre)); if (mal) throw new Error(mal); if (clave.length < 8) throw new Error('La contraseña necesita al menos 8 caracteres');
+    const { U, auth } = await c.preparar(); pausa = true;
+    try { const { user } = await U.signInWithPopup(auth, google(U)); if (deClave(user)) return false; await c.ponerClave(nombre, clave); return true; }
+    catch (e) { throw e.nada === undefined ? traducir(e) : e; } finally { pausa = false; poner(auth.currentUser); }
   };
   // Crea el usuario de esta cuenta o, si ya lo tiene, le cambia la contraseña. Si hace rato que se entró, Google pide confirmar
   c.ponerClave = async (nombre, clave) => {
