@@ -729,7 +729,7 @@ const ajustes = $('#ajustes');
 const mazos = iniciarMazos({ $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, preferida, ficha, mostrar, comunes, irA, libre, muro: () => muro('mazos'), pedirCuenta: () => pedirCuenta(), lector, porNum: () => porNum, mis: () => mis, carta: id => porId.get(id), versiones: n => porNum.get(n), idioma: () => idiomaPref,
   masBarata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), m = l.filter(c => c.idioma === idiomaPref), x = (m.length ? m : l).sort((a, b) => a.precio - b.precio)[0]; return x ? x.id : porNum.has(n) ? preferida(n) : null; } });
 /* ---------- Perfil ---------- */
-const perfil = iniciarPerfil({ $, esc, ico, img, foto, eur, etiqueta, avisar, guardar, ficha, mostrar, comunes, irA, abrirCarta, albumes, progreso, poseidas, sinTildes, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, versiones: n => porNum.get(n), idioma: () => idiomaPref, quien: () => cuenta?.quien, vincular: () => vincular(), apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '' });
+const perfil = iniciarPerfil({ $, esc, ico, img, foto, eur, etiqueta, avisar, guardar, ficha, mostrar, comunes, irA, abrirCarta, albumes, progreso, poseidas, sinTildes, codigoSet, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, versiones: n => porNum.get(n), idioma: () => idiomaPref, quien: () => cuenta?.quien, vincular: () => vincular(), apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '' });
 const idiomaMazos = () => { $('#maz-idioma').innerHTML = [['EN', 'Inglés'], ['JP', 'Japonés']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join(''); };
 $('#maz-idioma').onclick = e => { const i = e.target.dataset.idioma; if (i) { ponerIdioma(i); pintarColeccion(); } };
 idiomaMazos();
@@ -957,7 +957,7 @@ else if (!verLista()) {
 }
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'simulador.js', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'simulador.js', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); huellas().then(h => { huella = h; }, () => {});
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();
