@@ -89,10 +89,10 @@ const signo = n => `<span class="${n < 0 ? 'baja' : 'sube'}">${n < 0 ? '' : '+'}
 const pct = c => c?.precio && c.m7 ? (c.precio / c.m7 - 1) * 100 : null; // frente a la media de 7 días
 const signoPct = p => p == null ? '' : `<span class="${p < 0 ? 'baja' : 'sube'}">${p < 0 ? '▼' : '▲'} ${Math.abs(p).toLocaleString('es-ES', { maximumFractionDigits: 1 })} %</span>`;
 // Dibuja una línea con [[fecha, valor], ...]
-function curva(l) {
+function curva(l, tono = 'oro') {
   const t = l.map(x => Date.parse(x[0])), v = l.map(x => x[1]), min = Math.min(...v), max = Math.max(...v), alto = max - min || 1;
   const p = l.map((_, i) => `${((t[i] - t[0]) / (t.at(-1) - t[0]) * 600).toFixed(1)},${(max === min ? 70 : 130 - (v[i] - min) / alto * 120).toFixed(1)}`), d = f => new Date(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-  return `<svg viewBox="0 0 600 140" preserveAspectRatio="none" role="img" aria-label="${esc(`De ${eur(v[0])} a ${eur(v.at(-1))}`)}"><polygon fill="url(#g-oro)" points="0,140 ${p.join(' ')} 600,140"/><polyline points="${p.join(' ')}"/></svg>
+  return `<svg viewBox="0 0 600 140" preserveAspectRatio="none" role="img" aria-label="${esc(`De ${eur(v[0])} a ${eur(v.at(-1))}`)}"><polygon fill="url(#g-${tono})" points="0,140 ${p.join(' ')} 600,140"/><polyline points="${p.join(' ')}"/></svg>
     <p class="suave ejes"><span>${d(t[0])}</span><span>de ${eur(min)} a ${eur(max)}</span><span>${d(t.at(-1))}</span></p>`;
 }
 function grafica() {
@@ -464,7 +464,7 @@ function abrirCarta(id, idCartera, estado) {
     mis.alertas[id] = { d: a.d.value, p }; ficha.close(); guardar(cumplida([id, mis.alertas[id]]) ? `Aviso creado: ${c.nombre} ya cumple ese precio` : `Aviso creado para ${c.nombre}`);
   };
   const h = ficha.querySelector('#hist-carta');
-  historia(id).then(l => { if (h.isConnected) h.hidden = false, h.innerHTML = l.length > 1 ? curva(l) : '<p class="suave">El historial de precio empieza hoy: mañana verás la línea.</p>'; }).catch(() => {});
+  historia(id).then(l => { if (h.isConnected) h.hidden = false, h.innerHTML = l.length > 1 ? curva(l, 'ac') : '<p class="suave">El historial de precio empieza hoy: mañana verás la línea.</p>'; }).catch(() => {});
   mostrar();
 }
 function comunes(e) {
@@ -649,6 +649,15 @@ for (const s of ['#lista', '#resultados']) $(s).onclick = e => {
 };
 $('#lista').onchange = e => { const m = e.target.dataset.marca; if (!m) return; e.target.checked ? fuera.delete(m) : fuera.add(m); const s = aCompartir(); for (const b of document.querySelectorAll('[data-compartir]')) b.disabled = !(s.t.length + s.b.length); };
 const ajustes = $('#ajustes');
+// Aspecto: claro (de fábrica), oscuro o el del móvil
+const noche = matchMedia('(prefers-color-scheme:dark)');
+function ponerTema() {
+  const t = localStorage.getItem('op-tema') || 'claro', real = t === 'auto' ? noche.matches ? 'oscuro' : 'claro' : t;
+  document.documentElement.dataset.tema = real; document.querySelector('meta[name=theme-color]').content = real === 'oscuro' ? '#28537a' : '#bfe0f3';
+  for (const b of document.querySelectorAll('#tema button')) b.setAttribute('aria-pressed', b.dataset.tema === t);
+}
+$('#tema').onclick = e => { const t = e.target.dataset.tema; if (t) { localStorage.setItem('op-tema', t); ponerTema(); } };
+noche.addEventListener('change', ponerTema); ponerTema();
 $('#b-ajustes').onclick = () => ajustes.showModal();
 ajustes.onclick = e => { if (e.target === ajustes || e.target.closest('[data-cerrar]')) ajustes.close(); };
 $('#ayuda').onclick = () => { ajustes.close(); bienvenida(); };
