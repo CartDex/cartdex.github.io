@@ -4,7 +4,7 @@ import { empaquetar, desempaquetar } from './juego.js';
 import { iniciarPerfil, leerPerfil } from './perfil.js';
 import { conectar, vuelta as vueltaGist, mezclar, iguales } from './sync.js';
 import config from './firebase-config.js';
-import { crearCuenta } from './cuenta.js';
+import { crearCuenta, REGLAS } from './cuenta.js';
 
 const $ = s => document.querySelector(s);
 const eur = n => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
@@ -847,13 +847,19 @@ const acceso = $('#acceso'), GOOGLE = '<svg class="g" viewBox="0 0 48 48" aria-h
 let luego = null;
 const PORQUE = { portafolio: ['Tu portafolio', 'Guarda tus cartas, mira cuánto valen y tenlas en el móvil y en el ordenador.'], mazos: ['Tus mazos', 'Crea o importa mazos, recibe consejos para mejorarlos, mira qué comprar y lleva un diario de partidas.'] };
 const muro = k => `<div class="muro panel">${ico(k)}<h2>${PORQUE[k][0]}</h2><p>${PORQUE[k][1]}</p><div class="acc"><button class="pri" data-acceso="crear">Crear cuenta</button><button data-acceso>Iniciar sesión</button></div><p class="suave">Es gratis. Sin cuenta puedes seguir viendo las colecciones, los precios y los mazos de torneo.</p></div>`;
+// Lista de requisitos que se va marcando mientras se escribe la contraseña
+function reglas(f) {
+  const u = f.querySelector('.reglas'); u.innerHTML = REGLAS.map(r => `<li>${r[0]}<span class="oculto"></span></li>`).join('');
+  const ver = () => REGLAS.forEach((r, i) => { const si = r[1](f.clave.value), li = u.children[i]; li.classList.toggle('si', si); li.lastChild.textContent = si ? ': cumplido' : ': falta'; });
+  f.clave.oninput = ver; f.onreset = () => setTimeout(ver); ver();
+}
 function modoAcceso(crear) {
   $('#f-usuario').hidden = $('#acceso-olvido').hidden = crear; $('#f-registro').hidden = !crear; $('#acceso-error').hidden = true; acceso.querySelector('h2').textContent = crear ? 'Crea tu cuenta' : 'Entra en CartDex';
   for (const b of $('#acceso-modo').children) b.setAttribute('aria-pressed', (b.dataset.modo === 'crear') === crear);
 }
 const errorAcceso = e => { if (e.nada) return; const p = $('#acceso-error'); p.textContent = (e.red ? 'No hay conexión. Prueba más tarde' : e.message) + '.'; p.hidden = false; };
 function pedirCuenta(despues = null, crear = false) {
-  luego = despues; const b = $('#b-google'), r = $('#f-registro .pri'); modoAcceso(crear); $('#f-usuario').clave.value = $('#f-registro').clave.value = ''; b.disabled = r.disabled = true; b.innerHTML = 'Preparando…'; if (!acceso.open) acceso.showModal();
+  luego = despues; const b = $('#b-google'), r = $('#f-registro .pri'); modoAcceso(crear); $('#f-usuario').clave.value = $('#f-registro').clave.value = ''; reglas($('#f-registro')); b.disabled = r.disabled = true; b.innerHTML = 'Preparando…'; if (!acceso.open) acceso.showModal();
   // Se prepara antes de pulsar: si no, el navegador bloquearía la ventana de Google
   cuenta.preparar().then(() => { b.disabled = r.disabled = false; b.innerHTML = `${GOOGLE}Continuar con Google`; }, e => { errorAcceso(e); b.innerHTML = 'Continuar con Google'; });
 }
@@ -869,7 +875,7 @@ function formUsuario(nuevo = false, fallo = '') {
   ficha.innerHTML = `<div class="cab"><h2>${ya ? 'Cambiar contraseña' : 'Crea tu usuario'}</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>
     <p>${ya ? `Tu usuario es <b>${esc(ya)}</b>.` : 'Así podrás entrar con usuario y contraseña, sin pasar por Google. Es la misma cuenta, con las mismas cartas.'}</p>
     <form><div class="campos una"><label${ya ? ' hidden' : ''}>Usuario<input name="usuario" maxlength="20" required autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="Por ejemplo: zoro92" value="${esc(ya || '')}"></label>
-      <label>Contraseña nueva<input name="clave" type="password" minlength="8" maxlength="100" required autocomplete="new-password" placeholder="8 caracteres o más"></label></div>
+      <label>Contraseña nueva<input name="clave" type="password" maxlength="100" required autocomplete="new-password"></label></div><ul class="reglas"></ul>
     <label class="ver"><input type="checkbox" data-ver> Ver contraseña</label><p class="baja" role="alert" hidden></p>
     <div class="acc"><button class="pri">${ya ? 'Cambiar contraseña' : 'Crear usuario'}</button>${nuevo ? '<button type="button" data-cerrar>Ahora no</button>' : ''}</div></form>
     <p class="suave">${ya ? '' : 'El usuario no se puede cambiar después. '}No uses la contraseña de tu correo. Si la olvidas, entra con Google y pon otra aquí.</p>`;
@@ -880,6 +886,7 @@ function formUsuario(nuevo = false, fallo = '') {
     try { await cuenta.ponerClave(f.usuario.value, f.clave.value); pintarSinc(); ficha.close(); avisar(ya ? 'Contraseña cambiada' : `Usuario creado: ${cuenta.quien.usuario}`); }
     catch (e) { if (!e.nada) { p.textContent = e.message + '.'; p.hidden = false; } } finally { b.disabled = false; }
   };
+  reglas(f);
   if (fallo) { p.textContent = fallo; p.hidden = false; }
   if (!ficha.open) ficha.showModal();
 }

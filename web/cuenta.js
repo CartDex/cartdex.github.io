@@ -5,6 +5,10 @@ const SDK = 'https://www.gstatic.com/firebasejs/12.8.0/', YO = 'op-cuenta', TOPE
 export const limpiarUsuario = t => String(t || '').trim().toLowerCase();
 export const usuarioMal = u => u.includes('@') ? 'Escribe tu usuario, no el correo' : !/^[a-z0-9._-]{3,20}$/.test(u) ? 'El usuario debe tener entre 3 y 20 caracteres: letras sin acentos, números, puntos o guiones' : '';
 
+// Requisitos de una contraseña nueva. Al entrar no se miran, para no dejar fuera a quien ya tenía una
+export const REGLAS = [['8 caracteres', t => t.length >= 8], ['Una mayúscula', t => /\p{Lu}/u.test(t)], ['Una minúscula', t => /\p{Ll}/u.test(t)], ['Un número', t => /\d/.test(t)], ['Un símbolo (!?@#)', t => /[^\p{L}\p{N}\s]/u.test(t)]];
+export const claveMal = t => { const f = REGLAS.filter(r => !r[1](t)).map(r => r[0].replace(/ \(.*/, '').toLowerCase()); return f.length ? 'A la contraseña le falta: ' + f.join(', ') : ''; };
+
 const flujo = async (u, S) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(S)).arrayBuffer());
 export async function comprimir(d) {
   const t = JSON.stringify(d); if (typeof CompressionStream === 'undefined') return 'j' + t;
@@ -43,7 +47,7 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
   };
   // Registro: Google confirma quién es y, en el mismo paso, se le pone el usuario. Devuelve false si esa cuenta de Google ya tenía uno
   c.registrar = async (nombre, clave) => {
-    const mal = usuarioMal(limpiarUsuario(nombre)); if (mal) throw new Error(mal); if (clave.length < 8) throw new Error('La contraseña necesita al menos 8 caracteres');
+    const mal = usuarioMal(limpiarUsuario(nombre)); if (mal) throw new Error(mal); if (claveMal(clave)) throw new Error(claveMal(clave));
     const { U, auth } = await c.preparar(); pausa = true;
     try { const { user } = await U.signInWithPopup(auth, google(U)); if (deClave(user)) return false; await c.ponerClave(nombre, clave); return true; }
     catch (e) { throw e.nada === undefined ? traducir(e) : e; } finally { pausa = false; poner(auth.currentUser); }
@@ -52,7 +56,7 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
   c.ponerClave = async (nombre, clave) => {
     const { U, auth } = await c.preparar(), u = auth.currentUser; if (!u) throw new Error('Vuelve a entrar en tu cuenta');
     const n = limpiarUsuario(nombre), tenia = deClave(u), mal = tenia ? '' : usuarioMal(n); if (mal) throw new Error(mal);
-    if (clave.length < 8) throw new Error('La contraseña necesita al menos 8 caracteres');
+    if (claveMal(clave)) throw new Error(claveMal(clave));
     const confirmar = () => U.reauthenticateWithPopup(u, google(U)), hacer = () => tenia ? U.updatePassword(u, clave) : U.linkWithCredential(u, U.EmailAuthProvider.credential(n + BUZON, clave));
     try {
       if (Date.now() - Date.parse(u.metadata.lastSignInTime) > RECIENTE) await confirmar();
