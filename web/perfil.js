@@ -1,5 +1,6 @@
 // Perfil personalizable: foto, lema, color, vitrina con las mejores cartas y logros. Se comparte en un enlace que lleva los datos dentro.
 import { textoAEnlace, enlaceATexto } from './juego.js';
+import { leerImagen, propia, vars, encuadrar, reducir, pedir } from './imagenes.js';
 import { BANNERS, MARCOS, FONDOS, RANGOS, rango, titulos } from './adornos.js';
 export const TOPE = 9;
 const COLORES = { mar: ['Mar', '#1b7fc0', '#0b3a66'], fuego: ['Fuego', '#e0523a', '#7a1626'], bosque: ['Bosque', '#2f9e68', '#0f4a3a'], uva: ['Uva', '#8a5bd0', '#3a1d70'], noche: ['Noche', '#4a5668', '#141b26'], oro: ['Oro', '#b87a12', '#5c3403'], rosa: ['Rosa', '#d6539a', '#6d1c55'] };
@@ -8,7 +9,8 @@ const COD = /^([A-Z]{2,3}\d\d|P)-\d{3}$/, texto = (t, n) => String(t ?? '').repl
 export function leerPerfil(p) {
   return { nombre: texto(p?.nombre, 24), lema: texto(p?.lema, 120), color: Object.hasOwn(COLORES, p?.color) ? p.color : 'mar', cara: Number.isInteger(p?.cara) ? p.cara : 0,
     vitrina: [...new Set((Array.isArray(p?.vitrina) ? p.vitrina : []).filter(Number.isInteger))].slice(0, TOPE), mazo: typeof p?.mazo === 'string' && /^[a-z0-9]{6,24}$/.test(p.mazo) ? p.mazo : '', valor: p?.valor ? 1 : 0,
-    banner: de(BANNERS, p?.banner), marco: de(MARCOS, p?.marco), fondo: de(FONDOS, p?.fondo), titulo: typeof p?.titulo === 'string' && /^[\w-]{1,24}$/.test(p.titulo) ? p.titulo : '', arte: Number.isInteger(p?.arte) ? p.arte : 0 };
+    banner: de(BANNERS, p?.banner), marco: de(MARCOS, p?.marco), fondo: de(FONDOS, p?.fondo), titulo: typeof p?.titulo === 'string' && /^[\w-]{1,24}$/.test(p.titulo) ? p.titulo : '', arte: Number.isInteger(p?.arte) ? p.arte : 0,
+    iCara: leerImagen(p?.iCara, 'iCara'), iBanner: leerImagen(p?.iBanner, 'iBanner'), iFondo: leerImagen(p?.iFondo, 'iFondo'), pag: p?.pag === 'color' || p?.pag === 'imagen' ? p.pag : '', fonT: p?.fonT ? 1 : 0 };
 }
 // id: [icono, nombre, cómo se consigue, ¿lo tiene?]
 const LOGROS = {
@@ -42,11 +44,12 @@ export function iniciarPerfil(x) {
       banner: tiene(BANNERS, p.banner, d), marco: tiene(MARCOS, p.marco, d), fondo: tiene(FONDOS, p.fondo, d), titulo: t ? t.id : '', tit: t, puntos: d.puntos, medallas: d.sets };
   }
   const cara = v => carta(v.cara) || carta(v.vitrina[0]) || (v.lider && x.versiones(v.lider[0])?.[0]);
-  const retrato = v => { const c = cara(v); return `<span class="marco${v.marco ? ' m-' + v.marco : ''}"><span class="retrato">${c ? img(c, 400) : ico('portafolio')}</span></span>`; };
+  const retrato = v => { const c = cara(v); return `<span class="marco${v.marco ? ' m-' + v.marco : ''}"><span class="retrato">${v.iCara ? propia(v.iCara, 'iCara') : c ? img(c, 400) : ico('portafolio')}</span></span>`; };
   const tinte = v => `style="--c1:${COLORES[v.color][1]};--c2:${COLORES[v.color][2]}"`;
   const lienzo = k => k ? `<i class="lienzo${k === 'aurora' ? ' aurora' : ''}" style='background-image:${BANNERS[k][1]};background-size:${BANNERS[k][2]}'></i>` : '';
   const chapa = t => t ? `<span class="titulo r${t.r}">${esc(t.t)}</span>` : '';
-  const lona = (v, pista = '') => { const c = carta(v.arte); return `<div class="lona${c?.img ? ' con-arte' : ''}" ${tinte(v)}>${c?.img ? img(c, 400).replace('<img', '<img class="fondo"') : ''}${lienzo(v.banner)}${v.puntos == null ? '' : `<span class="rango">${ico('grafica')}${RANGOS[rango(v.puntos)][1]}</span>`}${retrato(v)}<div><h2>${esc(v.nombre)}</h2>${chapa(v.tit)}${v.lema ? `<p>${esc(v.lema)}</p>` : pista}</div></div>`; };
+  const tela = v => v.iBanner ? `<span class="propio">${propia(v.iBanner, 'iBanner')}</span>` : '';
+  const lona = (v, pista = '') => { const c = v.iBanner ? null : carta(v.arte); return `<div class="lona${c?.img ? ' con-arte' : ''}" ${tinte(v)}>${c?.img ? img(c, 400).replace('<img', '<img class="fondo"') : ''}${tela(v)}${lienzo(v.banner)}${v.puntos == null ? '' : `<span class="rango">${ico('grafica')}${RANGOS[rango(v.puntos)][1]}</span>`}${retrato(v)}<div><h2>${esc(v.nombre)}</h2>${chapa(v.tit)}${v.lema ? `<p>${esc(v.lema)}</p>` : pista}</div></div>`; };
   const medalla = (s, n = s.base.length) => { const c = s.base.flat().reduce((m, y) => y.img && (!m || (y.precio || 0) > (m.precio || 0)) ? y : m, null), ya = n >= s.base.length; return `<li class="${ya ? 'ya' : ''}" style="--p:${Math.floor(n / s.base.length * 100)}"><span>${c ? img(c, 200) : ''}</span><b>${s.cod}${s.idioma === 'JP' ? ' JP' : ''}</b><small>${ya ? '¡Completa!' : `${n} / ${s.base.length}`}</small></li>`; };
   function pinta(v, mio, d) {
     const [n, dis, comp, par, gan] = v.num, l = v.lider && x.versiones(v.lider[0])?.[0], hueco = mio && v.vitrina.length < TOPE, r = rango(v.puntos), sig = RANGOS[r + 1], S = sets(), hechas = S.filter(s => v.medallas.includes(s.id));
@@ -75,9 +78,17 @@ export function iniciarPerfil(x) {
     e.hidden = false; if (e.showPopover) { e.popover = 'manual'; try { e.hidePopover(); e.showPopover(); } catch { /* se ve igual */ } } clearTimeout(e.fin); const quitar = () => { e.hidden = true; }; e.fin = setTimeout(quitar, 9000);
     e.onclick = y => { if (y.target.closest('[data-luego]')) return quitar(); if (!y.target.closest('[data-poner]')) return; quitar(); if (ficha.open) ficha.close(); irA('perfil'); if (t) { P().titulo = t.id; guardar('Título puesto'); } else { pintar(); editar(undefined, 'banner'); } };
   }
+  // Fondo de la página del perfil o, si se elige, de toda la app
+  function pintarFondo() {
+    const p = x.quien() ? P() : {}, h = document.documentElement.classList, hay = p.pag === 'color' || (p.pag === 'imagen' && p.iFondo); let e = $('#mifondo');
+    h.toggle('mf', !!hay); h.toggle('mf-todo', !!hay && !!p.fonT); if (!hay) return e?.remove(); if (!e) { e = document.createElement('div'); e.id = 'mifondo'; document.body.prepend(e); }
+    const s = p.pag === 'color' ? p.color : JSON.stringify(p.iFondo); if (e.de === s) return; e.de = s;
+    e.style = p.pag === 'color' ? `--v:55%;background:linear-gradient(160deg,${COLORES[p.color][1]},${COLORES[p.color][2]})` : `--v:${p.iFondo.v}%`; e.innerHTML = p.pag === 'color' ? '' : propia(p.iFondo, 'iFondo');
+  }
   function pintar() {
+    pintarFondo();
     const lleno = cartas().length, d = lleno && x.quien() ? datos() : null, p = P(), v = d ? visible(p, d) : { ...p, marco: '', vitrina: p.vitrina.filter(i => carta(i)) }, nom = p.nombre || x.apodo();
-    $('#b-perfil').innerHTML = `${d ? lienzo(v.banner) : ''}${retrato(v)}<span><b>${esc(nom || 'Tu perfil')}</b>${chapa(v.tit)}${v.tit ? '' : `<small>${p.vitrina.length ? 'Ver mi perfil y mi vitrina' : 'Crea tu perfil y enseña tus mejores cartas'}</small>`}</span>`; $('#b-perfil').style = `--c1:${COLORES[p.color][1]};--c2:${COLORES[p.color][2]}`;
+    $('#b-perfil').innerHTML = `${d ? tela(v) + lienzo(v.banner) : ''}${retrato(v)}<span><b>${esc(nom || 'Tu perfil')}</b>${chapa(v.tit)}${v.tit ? '' : `<small>${p.vitrina.length ? 'Ver mi perfil y mi vitrina' : 'Crea tu perfil y enseña tus mejores cartas'}</small>`}</span>`; $('#b-perfil').style = `--c1:${COLORES[p.color][1]};--c2:${COLORES[p.color][2]}`;
     $('#b-yo').innerHTML = `${retrato(v)}<span>${esc(nom || 'Mi perfil')}</span>`; $('#b-yo').style = $('#b-perfil').getAttribute('style');
     if (d) { if (!$('#v-perfil').hidden) $('#perfil').innerHTML = pinta(v, true, d); premios(d); }
   }
@@ -85,27 +96,43 @@ export function iniciarPerfil(x) {
 
   // Editor con vista previa. Trabaja sobre un borrador: nada cambia hasta pulsar Guardar
   function editar(b = { ...P() }, pestana = 'datos') {
-    const d = datos(), z = x.mis().mazos, PES = [['datos', 'Datos'], ['banner', 'Banner'], ['titulo', 'Título'], ['marco', 'Marco'], ['fondo', 'Vitrina']];
+    const d = datos(), z = x.mis().mazos, PES = [['datos', 'Datos'], ['banner', 'Banner'], ['titulo', 'Título'], ['marco', 'Marco'], ['fondo', 'Vitrina'], ['pag', 'Fondo']];
     const op = (campo, k, nombre, muestra, ok, como) => `<button type="button" class="adorno" data-campo="${campo}" data-k="${k}" aria-pressed="${b[campo] === k}"${ok ? '' : ' aria-disabled="true"'}>${muestra}<b>${esc(nombre)}</b>${ok ? '' : `<small>${ico('ok')}${esc(como)}</small>`}</button>`;
     const color = () => `<fieldset class="colores"><legend>Color</legend>${Object.entries(COLORES).map(([k, [t, a, c]]) => `<label title="${t}"><input type="radio" name="color" value="${k}" aria-label="${t}"${b.color === k ? ' checked' : ''}><i style="background:linear-gradient(150deg,${a},${c})"></i></label>`).join('')}</fieldset>`;
     const filaT = t => `<button type="button" class="fila-t" data-campo="titulo" data-k="${t.id}" aria-pressed="${b.titulo === t.id}"${t.ok ? '' : ' aria-disabled="true"'}>${chapa(t)}<small>${esc(t.como)}${t.ok || t.meta === 1 ? '' : ` · ${Math.floor(t.n).toLocaleString('es-ES')} / ${t.meta.toLocaleString('es-ES')}`}</small>${t.ok ? '' : `<span class="barra"><i style="width:${t.n / t.meta * 100}%"></i></span>`}</button>`;
+    // Encuadre de una imagen propia: se arrastra en cualquiera de las muestras y cambia en todas
+    const encuadre = (k, cuadros) => `<div class="cuadros">${cuadros.map(([t, cl]) => `<figure class="${cl}"><span class="cuadro"${k === 'iFondo' ? ` style="--v:${b[k].v}%"` : ''} data-mueve="${k}">${propia(b[k], k)}</span><figcaption>${t}</figcaption></figure>`).join('')}</div><p class="suave mini">Arrastra la imagen para encuadrarla.</p>
+      <label class="desliza">Tamaño<input type="range" min="1" max="4" step="0.05" value="${b[k].z}" data-zoom="${k}"></label>${k === 'iFondo' ? `<label class="desliza">Suavizar<input type="range" min="20" max="90" step="5" value="${b[k].v}" data-velo></label>` : ''}`;
+    const subir = (k, t) => `<button type="button" data-sube="${k}">${ico('imagen')}${b[k] ? 'Cambiar imagen' : t}</button>`;
     const PANEL = {
-      datos: () => `<div class="foto-p">${retrato(visible(b, d))}<button type="button" data-carta="cara">Cambiar foto</button></div><div class="campos una"><label>Nombre<input name="nombre" maxlength="24" autocomplete="off" placeholder="Tu apodo" value="${esc(b.nombre || x.apodo())}"></label><label>Lema<input name="lema" maxlength="120" autocomplete="off" placeholder="Por ejemplo: Busco la Manga de Zoro" value="${esc(b.lema)}"></label>
+      datos: () => `<div class="foto-p">${b.iCara ? '' : retrato(visible(b, d))}<div class="acc">${subir('iCara', 'Subir una foto')}<button type="button" data-carta="cara">Usar una carta</button>${b.iCara ? '<button type="button" class="llano" data-borra="iCara">Quitar la mía</button>' : ''}</div></div>${b.iCara ? encuadre('iCara', [['Tu foto', 'redonda']]) : ''}<div class="campos una"><label>Nombre<input name="nombre" maxlength="24" autocomplete="off" placeholder="Tu apodo" value="${esc(b.nombre || x.apodo())}"></label><label>Lema<input name="lema" maxlength="120" autocomplete="off" placeholder="Por ejemplo: Busco la Manga de Zoro" value="${esc(b.lema)}"></label>
         ${z.length ? `<label>Mazo favorito<select name="mazo"><option value="">Ninguno</option>${z.map(y => `<option value="${y.m}"${y.m === b.mazo ? ' selected' : ''}>${esc(y.nombre)}</option>`).join('')}</select></label>` : ''}</div><label class="ver"><input type="checkbox" name="valor"${b.valor ? ' checked' : ''}> Enseñar cuánto vale mi colección</label>`,
-      banner: () => `${color()}<div class="acc"><button type="button" data-carta="arte">${carta(b.arte) ? 'Cambiar ilustración' : 'Poner una carta de fondo'}</button>${carta(b.arte) ? '<button type="button" data-sin-arte>Quitar ilustración</button>' : ''}</div><div class="adornos" ${tinte(b)}>${Object.entries(BANNERS).map(([k, y]) => op('banner', k, y[0], `<span class="muestra">${lienzo(k)}</span>`, y.at(-1)(d), y[3])).join('')}</div>`,
+      banner: () => `${color()}<div class="acc">${subir('iBanner', 'Subir una imagen')}<button type="button" data-carta="arte">Usar una carta</button>${b.iBanner ? '<button type="button" class="llano" data-borra="iBanner">Quitar la mía</button>' : carta(b.arte) ? '<button type="button" data-sin-arte>Quitar ilustración</button>' : ''}</div>${b.iBanner ? encuadre('iBanner', [['Móvil', 'b-movil'], ['Ordenador', 'b-pc']]) : ''}<h3>Dibujo por encima</h3><div class="adornos" ${tinte(b)}>${Object.entries(BANNERS).map(([k, y]) => op('banner', k, y[0], `<span class="muestra">${lienzo(k)}</span>`, y.at(-1)(d), y[3])).join('')}</div>`,
       marco: () => `<div class="adornos chicos" ${tinte(b)}>${Object.entries(MARCOS).map(([k, y]) => op('marco', k, y[0], retrato({ ...visible(b, d), marco: k }), y.at(-1)(d), y[1])).join('')}</div>`,
       fondo: () => `<p class="suave">El fondo donde lucen tus cartas.</p><div class="adornos chicos" ${tinte(b)}>${Object.entries(FONDOS).map(([k, y]) => op('fondo', k, y[0], `<span class="muestra vitrina${k ? ' f-' + k : ''}"></span>`, y.at(-1)(d), y[1])).join('')}</div>`,
+      pag: () => `<p class="suave">Lo que se ve detrás de tu perfil.</p><div class="tipos">${[['', 'Mapa'], ['color', 'Mi color'], ['imagen', 'Mi imagen']].map(([k, t]) => `<button type="button" data-pag="${k}" aria-pressed="${b.pag === k}">${t}</button>`).join('')}</div>
+        ${b.pag === 'color' ? color() : ''}${b.pag === 'imagen' && b.iFondo ? `${encuadre('iFondo', [['Móvil', 'f-movil'], ['Ordenador', 'f-pc']])}<div class="acc">${subir('iFondo', '')}<button type="button" class="llano" data-borra="iFondo">Quitar</button></div>` : ''}
+        ${b.pag ? `<label class="ver"><input type="checkbox" name="fonT"${b.fonT ? ' checked' : ''}> Usarlo en toda la app</label>` : ''}`,
       titulo: () => { const si = d.titulos.filter(t => t.ok).sort((a, c) => c.r - a.r), no = d.titulos.filter(t => !t.ok).sort((a, c) => c.n / c.meta - a.n / a.meta || a.r - c.r); return `<button type="button" class="fila-t" data-campo="titulo" data-k="" aria-pressed="${!b.titulo}"><b>Sin título</b></button>${si.map(filaT).join('')}<h3>Por conseguir</h3>${no.slice(0, 20).map(filaT).join('')}<details><summary>Ver los otros ${no.length - 20}</summary>${no.slice(20).map(filaT).join('')}</details>`; },
     };
     ficha.innerHTML = `${cab('Personalizar perfil')}<div class="previa"></div><div class="tipos pestanas">${PES.map(([k, t]) => `<button type="button" data-pes="${k}">${t}</button>`).join('')}</div><form><div data-panel></div><div class="acc fija"><button class="pri">Guardar perfil</button></div></form>`;
     const f = ficha.querySelector('form'), panel = f.querySelector('[data-panel]');
     const previa = () => { ficha.querySelector('.previa').innerHTML = lona(visible(b, d)); };
     const panelar = () => { panel.innerHTML = PANEL[pestana](); for (const y of ficha.querySelectorAll('[data-pes]')) y.setAttribute('aria-pressed', y.dataset.pes === pestana); previa(); };
-    const toma = () => { if (f.nombre) { b.nombre = f.nombre.value; b.lema = f.lema.value; b.valor = f.valor.checked ? 1 : 0; if (f.mazo) b.mazo = f.mazo.value; } if (f.color) b.color = f.color.value; };
-    f.oninput = e => { toma(); if (e.target.name === 'color') for (const y of panel.querySelectorAll('.adornos')) y.style = `--c1:${COLORES[b.color][1]};--c2:${COLORES[b.color][2]}`; previa(); };
+    const toma = () => { if (f.nombre) { b.nombre = f.nombre.value; b.lema = f.lema.value; b.valor = f.valor.checked ? 1 : 0; if (f.mazo) b.mazo = f.mazo.value; } if (f.color) b.color = f.color.value; if (f.fonT) b.fonT = f.fonT.checked ? 1 : 0; };
+    const mover = (k, m) => { b[k] = leerImagen({ ...b[k], ...m }, k); for (const i of ficha.querySelectorAll(`.propia[data-p=${k}]`)) i.style = vars(b[k]); };
+    const sube = async k => { toma(); const a = await pedir(); if (!a || !f.isConnected) return; try { avisar('Preparando la imagen…'); const m = await reducir(a, k); if (!f.isConnected) return; toma(); b[k] = k === 'iFondo' && b[k] ? { ...m, v: b[k].v } : m; if (k === 'iFondo') b.pag = 'imagen'; panelar(); avisar('Imagen puesta. Arrástrala para encuadrarla'); } catch (e) { avisar(e.message); } };
+    panel.onpointerdown = e => {
+      const q = e.target.closest('[data-mueve]'); if (!q) return; e.preventDefault(); const k = q.dataset.mueve, i = q.querySelector('img'), r = q.getBoundingClientRect(), s = Math.max(r.width / i.naturalWidth, r.height / i.naturalHeight) * b[k].z, sx = i.naturalWidth * s - r.width, sy = i.naturalHeight * s - r.height, x0 = b[k].x, y0 = b[k].y; try { q.setPointerCapture(e.pointerId); } catch { /* sigue sin captura */ }
+      q.onpointermove = o => mover(k, { x: sx > 1 ? x0 - (o.clientX - e.clientX) / sx * 100 : x0, y: sy > 1 ? y0 - (o.clientY - e.clientY) / sy * 100 : y0 }); q.onpointerup = q.onpointercancel = () => { q.onpointermove = null; };
+    };
+    f.oninput = e => { const o = e.target.dataset; if (o.zoom) return mover(o.zoom, { z: Number(e.target.value) }); if ('velo' in o) { mover('iFondo', { v: Number(e.target.value) }); for (const y of panel.querySelectorAll('.cuadro')) y.style.setProperty('--v', b.iFondo.v + '%'); return; } toma(); if (e.target.name === 'color') for (const y of panel.querySelectorAll('.adornos')) y.style = `--c1:${COLORES[b.color][1]};--c2:${COLORES[b.color][2]}`; previa(); };
     ficha.onclick = e => {
       const y = e.target.closest('button'), q = y?.dataset; if (!q) return comunes(e);
       if (q.pes) { toma(); pestana = q.pes; panelar(); y.scrollIntoView({ block: 'nearest', inline: 'center' }); return; }
+      if (q.sube) return sube(q.sube);
+      if (q.borra) { toma(); b[q.borra] = null; if (q.borra === 'iFondo') b.pag = ''; return panelar(); }
+      if ('pag' in q) { toma(); if (q.pag === 'imagen' && !b.iFondo) return sube('iFondo'); b.pag = q.pag; return panelar(); }
       if (q.carta) { toma(); return elegir(q.carta, b, pestana); }
       if ('sinArte' in q) { b.arte = 0; return panelar(); }
       if (q.campo) { if (y.getAttribute('aria-disabled')) return avisar(`Aún no lo tienes: ${y.querySelector('small').textContent}`); b[q.campo] = q.k; for (const o of panel.querySelectorAll('[data-campo]')) o.setAttribute('aria-pressed', o === y); return previa(); }
@@ -128,7 +155,7 @@ export function iniciarPerfil(x) {
     q.oninput = lista;
     ficha.onclick = e => {
       const b = e.target.closest('[data-pon]'); if (b) {
-        const i = Number(b.dataset.pon); if (una) { borrador[una] = i; return editar(borrador, pestana); }
+        const i = Number(b.dataset.pon); if (una) { borrador[una] = i; borrador[una === 'cara' ? 'iCara' : 'iBanner'] = null; return editar(borrador, pestana); }
         if (sel.includes(i)) sel = sel.filter(y => y !== i); else if (sel.length < TOPE) sel.push(i); else return avisar(`Caben ${TOPE}. Quita una para poner otra`); return marca();
       }
       if (e.target.closest('[data-listo]')) { p.vitrina = sel; ficha.close(); return guardar('Vitrina guardada'); }
@@ -145,7 +172,7 @@ export function iniciarPerfil(x) {
   async function compartir() {
     const v = visible(), num = v.num; let url;
     try { url = `${location.origin}${location.pathname}#perfil=${await textoAEnlace(JSON.stringify([1, v.nombre, v.lema, v.color, v.cara, v.vitrina, num, v.valor, v.lider, v.logros, v.banner, v.marco, v.fondo, v.titulo, v.arte, v.puntos, v.medallas]))}`; } catch { return avisar('Este navegador no permite crear el enlace'); }
-    ficha.innerHTML = `${cab('Compartir perfil')}<p>Quien abra el enlace verá tu nombre, tu título, tu vitrina, tus medallas, tus logros y tus números${v.valor != null ? ', también <b>cuánto vale tu colección</b>' : ''}. No necesita cuenta.</p><p class="suave">Es una foto de hoy: si cambias tu perfil, comparte otro enlace.</p><div class="acc"><button class="pri" data-enlace>${navigator.share ? 'Compartir enlace' : 'Copiar enlace'}</button><button data-imagen>Imagen</button></div>`;
+    ficha.innerHTML = `${cab('Compartir perfil')}<p>Quien abra el enlace verá tu nombre, tu título, tu vitrina, tus medallas, tus logros y tus números${v.valor != null ? ', también <b>cuánto vale tu colección</b>' : ''}. No necesita cuenta.</p><p class="suave">Es una foto de hoy: si cambias tu perfil, comparte otro enlace.</p>${v.iCara || v.iBanner ? '<p class="suave">En el enlace no caben las imágenes que has subido: en su lugar salen tus cartas y tu color. En «Imagen» sí se ven.</p>' : ''}<div class="acc"><button class="pri" data-enlace>${navigator.share ? 'Compartir enlace' : 'Copiar enlace'}</button><button data-imagen>Imagen</button></div>`;
     ficha.onclick = async e => {
       const b = e.target.closest('[data-enlace],[data-imagen]'); if (!b) return comunes(e);
       try {
@@ -163,12 +190,13 @@ export function iniciarPerfil(x) {
   async function imagen(v) {
     const W = 1080, H = 1350, M = 56, z = document.createElement('canvas'), g = z.getContext('2d'), [, a, b] = COLORES[v.color]; z.width = W; z.height = H; await document.fonts?.load('800 60px Archivo').catch(() => {});
     const carga = c => new Promise(r => { if (!c?.img) return r(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(i); i.onerror = () => r(null); setTimeout(() => r(null), 12000); i.src = foto(c, 400) + (c.jp ? '&c' : '?c'); });
-    const k = v.vitrina.map(carta), dibujo = v.banner && new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = BANNERS[v.banner][1].slice(5, -2); }), [r, arte, tela, ...fotos] = await Promise.all([carga(cara(v)), carga(carta(v.arte)), dibujo, ...k.map(carga)]);
+    const k = v.vitrina.map(carta), mia = m => m && new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = m.i; }), dibujo = v.banner && new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = BANNERS[v.banner][1].slice(5, -2); }), [r, arte, tela, yo, ban, ...fotos] = await Promise.all([v.iCara ? null : carga(cara(v)), v.iBanner ? null : carga(carta(v.arte)), dibujo, mia(v.iCara), mia(v.iBanner), ...k.map(carga)]);
     const f = g.createLinearGradient(0, 0, W * .5, H); f.addColorStop(0, a); f.addColorStop(1, b); g.fillStyle = f; g.fillRect(0, 0, W, H); g.textBaseline = 'top';
     if (arte) { const h = W * arte.height / arte.width; g.globalAlpha = .4; g.drawImage(arte, 0, -h * .12, W, h); g.globalAlpha = 1; const o = g.createLinearGradient(0, 0, 0, h * .85); o.addColorStop(0, b + '55'); o.addColorStop(1, b); g.fillStyle = o; g.fillRect(0, 0, W, H); }
+    if (ban) { const h = 640; g.globalAlpha = .75; encuadrar(g, ban, v.iBanner, 0, 0, W, h); g.globalAlpha = 1; const o = g.createLinearGradient(0, 0, 0, h); o.addColorStop(0, b + '66'); o.addColorStop(1, b); g.fillStyle = o; g.fillRect(0, 0, W, h); g.fillStyle = b; g.fillRect(0, h - 1, W, H - h + 1); }
     if (tela) { if (BANNERS[v.banner][2] === 'cover') { const e = Math.max(W / tela.width, H / tela.height); g.drawImage(tela, (W - tela.width * e) / 2, (H - tela.height * e) / 2, tela.width * e, tela.height * e); } else { g.save(); g.scale(2, 2); g.fillStyle = g.createPattern(tela, 'repeat'); g.fillRect(0, 0, W / 2, H / 2); g.restore(); } }
     const letra = (t, X, y, tam, peso = 600, op = 1, max = W - M - X) => { g.font = `${peso} ${tam}px Archivo,system-ui,sans-serif`; g.globalAlpha = op; g.fillStyle = '#fff'; if (g.measureText(t).width > max) { let u = [...t]; while (u.length > 2 && g.measureText(u.join('') + '…').width > max) u.pop(); t = u.join('') + '…'; } g.fillText(t, X, y); g.globalAlpha = 1; };
-    g.save(); g.beginPath(); g.arc(M + 85, M + 85, 85, 0, 7); g.fillStyle = '#ffffff33'; g.fill(); g.clip(); if (r) { const h = 170 * r.height / r.width; g.drawImage(r, M, M - h * .1, 170, h); } g.restore(); g.lineWidth = 6; g.strokeStyle = '#fff'; g.beginPath(); g.arc(M + 85, M + 85, 85, 0, 7); g.stroke();
+    g.save(); g.beginPath(); g.arc(M + 85, M + 85, 85, 0, 7); g.fillStyle = '#ffffff33'; g.fill(); g.clip(); if (yo) encuadrar(g, yo, v.iCara, M, M, 170, 170); else if (r) { const h = 170 * r.height / r.width; g.drawImage(r, M, M - h * .1, 170, h); } g.restore(); g.lineWidth = 6; g.strokeStyle = '#fff'; g.beginPath(); g.arc(M + 85, M + 85, 85, 0, 7); g.stroke();
     letra(v.nombre, M + 200, M + 18, 58, 800); { const s = v.tit ? v.tit.t : v.lema; if (s) letra(s, M + 200, M + 90, v.tit ? 32 : 28, v.tit ? 750 : 500, .95); }
     letra([RANGOS[rango(v.puntos)][1], `${v.num[0].toLocaleString('es-ES')} cartas`, v.valor != null && eur(v.valor), `${v.logros.length} logros`].filter(Boolean).join('  ·  '), M + 200, M + 132, 26, 600, .8);
     const n = k.length, col = n < 2 ? 1 : n < 5 ? 2 : 3, fil = Math.max(1, Math.ceil(n / col)), aire = 22, Y = M + 215, alto = H - Y - 90, w = Math.min((W - M * 2 - aire * (col - 1)) / col, (alto - aire * (fil - 1)) / fil * 63 / 88), h = w * 88 / 63, y0 = Y + (alto - fil * h - aire * (fil - 1)) / 2;
