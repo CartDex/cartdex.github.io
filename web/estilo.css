@@ -136,6 +136,8 @@ dialog .pasos{list-style:none;padding:0;margin:6px 0 16px}.pasos li{display:flex
 .cambio{background:var(--panel);border-radius:22px;padding:4px 14px 14px;margin-top:12px;box-shadow:var(--sombra)}.cambio .carta{align-items:flex-start}.cambio .carta b{white-space:normal}.cambio .carta .t>small:first-child{font-weight:700}.cambio>button:last-child{width:100%;margin-top:12px;min-height:44px}
 .avisos{list-style:none;margin:12px 0 0;padding:0}.avisos li{background:#ffefc4;color:#573f00;border-radius:13px;padding:10px 14px;font-size:.9rem;margin-top:6px}
 dialog textarea{width:100%;display:block;margin-top:8px;padding:12px 14px;border:0;border-radius:13px;background:var(--alto);color:var(--texto);font:500 .95rem/1.5 ui-monospace,Consolas,monospace;resize:vertical}
+.versus{max-width:640px}.versus>p:first-child{margin:0 0 8px}.versus>p:first-child b{font-size:1.3rem}.versus table{width:100%;border-collapse:collapse;margin-top:10px;font-size:.92rem}.versus th{font-weight:500;text-align:left}.versus td,.versus thead th{text-align:right;padding:7px 0;width:27%}.versus tbody tr{border-top:1px solid var(--linea)}.versus tbody td{font-weight:700}.versus thead{color:var(--suave)}
+#mazos h4{margin:20px 0 0;font-size:.98rem}#mazos h4 small{color:var(--suave);font-weight:500;margin-left:4px}
 @media (max-width:420px){nav button{font-size:.7rem}}
 @media (min-width:900px){
   #mazos>.idioma,#mazos>.rapido,#mazos>.acc,#mazos>.opc{max-width:560px}.hojas{display:grid;grid-template-columns:1fr 1fr;column-gap:36px;padding:6px 22px}.hojas>.carta{border-bottom:1px solid var(--linea)}.rejilla.cinco{max-width:640px}.curva{max-width:640px}.datos span{flex:0 0 auto;min-width:90px}

@@ -24,12 +24,36 @@ export function pega(D, lider, n, estandar = true, min = bloqueMinimo()) {
 }
 export const liderVale = (D, l, estandar = true, min = bloqueMinimo()) => !D.veto?.no.includes(l) && !(estandar && D.cartas[l]?.[BLOQUE] && D.cartas[l][BLOQUE] < min);
 
+// Encaje aparte del tipo: 'nombre' (nombra a tu líder), 'otronombre', 'atributo' (pide el de tu líder), 'otroatributo'
+const NADA = [[], [], [], 1, 0], extra = (D, n) => D.extra?.[n] || NADA;
+function lazos(D, lider, n) {
+  const [atr, , [mio], , pelea] = extra(D, lider), [, pide, nombra] = extra(D, n);
+  return { nombre: nombra.length ? nombra.includes(mio) ? 1 : -1 : 0, atributo: pide.length ? pide.some(a => atr.includes(a)) ? 1 : -1 : 0, gira: pelea && D.cartas[n][MARCAS].includes('g') ? 1 : 0 };
+}
+// Lo que se juega con un líder: torneos recientes o, si hay menos de 3 listas, también los anteriores (viejo: true)
+const deAntes = new WeakMap();
+export function metaDe(D, l) {
+  const m = D.meta?.mazos.find(x => x.l === l), v = D.viejos?.[l]; if (m?.nl >= 3 || !v?.length) return m;
+  if (!deAntes.has(v)) {
+    const listas = [...(m?.listas || []).map(x => { const t = D.meta.torneos[x.t]; return { t: t[0], f: t[1], n: t[2], id: t[3], pos: x.pos, g: x.g, d: x.d, c: x.c }; }), ...v], uso = {};
+    for (const x of listas) for (const [c, n] of x.c) { (uso[c] ??= [0, 0])[0]++; uso[c][1] += n; }
+    for (const c in uso) uso[c] = [Math.round(uso[c][0] / listas.length * 100), Math.round(uso[c][1] / uso[c][0] * 10) / 10];
+    deAntes.set(v, { l, n: 0, listas, nl: listas.length, uso, viejo: true });
+  }
+  return deAntes.get(v);
+}
+// Tu mazo frente a una lista: lo que lleváis los dos, lo que solo lleva la otra (o más copias) y lo que solo llevas tú
+export function comparar(mia, otra) {
+  const A = new Map(mia), B = new Map(otra), r = { iguales: [], faltan: [], sobran: [] };
+  for (const n of new Set([...A.keys(), ...B.keys()])) { const x = A.get(n) || 0, y = B.get(n) || 0; if (Math.min(x, y)) r.iguales.push([n, Math.min(x, y)]); if (y > x) r.faltan.push([n, y - x]); if (x > y) r.sobran.push([n, x - y]); }
+  return r;
+}
 // Lo bien que encaja cada carta con el líder: lo que juega la gente, los tipos y lo que hace
 function puntuar(D, lider, estilo) {
-  const L = D.cartas[lider], m = D.meta?.mazos.find(x => x.l === lider), fuerte = new Set(L[NOMBRA]), suyos = new Set(L[TIPOS]);
+  const L = D.cartas[lider], m = metaDe(D, lider), fuerte = new Set(L[NOMBRA]), suyos = new Set(L[TIPOS]);
   const fama = {}; for (const x of D.meta?.mazos || []) if (x.nl >= 3) for (const c in x.uso) fama[c] = Math.max(fama[c] || 0, x.uso[c][0] / 100);
   return n => {
-    const c = D.cartas[n], k = c[MARCAS], tiene = x => k.includes(x), u = m?.uso[n]; let p = 0;
+    const c = D.cartas[n], k = c[MARCAS], tiene = x => k.includes(x), u = m?.uso[n], z = lazos(D, lider, n); let p = (z.nombre > 0 ? m?.nl >= 3 ? .6 : 3 : z.nombre * 2) + z.atributo * 1.2 + z.gira * 1.2;
     if (u) p += u[0] / 100 * 7 * Math.min(1, m.nl / 3); p += (fama[n] || 0) * 1.4;
     if (c[TIPOS].some(t => fuerte.has(t))) p += 2.6; else if (c[TIPOS].some(t => suyos.has(t))) p += fuerte.size ? .9 : 1.7;
     if (c[NOMBRA].length) p += c[NOMBRA].some(t => suyos.has(t) || fuerte.has(t)) ? 1 : -1.6;
@@ -113,7 +137,11 @@ export const textoMazo = (lider, lista) => [[lider, 1], ...lista].map(([n, k]) =
 /* ---------- Mejorar un mazo ---------- */
 // Propone cambios «quita X, pon Y» con sus motivos. Los motivos son [clase, datos] y la pantalla los redacta.
 export function mejorar(D, { lider, lista, tengo = new Map(), soloMias = false, estandar = true, precio = () => 0, max = 8 }) {
-  const nota = puntuar(D, lider, 'equilibrado'), m = D.meta?.mazos.find(x => x.l === lider), fiable = m && m.nl >= 3, L = D.cartas[lider], mazo = new Map(lista), afines = new Set([...L[TIPOS], ...L[NOMBRA]]);
+  // Atributos que piden las cartas del mazo: cuantas más los piden, más valen las que los tienen
+  const pedido = new Map(); for (const [n, k] of lista) for (const a of extra(D, n)[1]) pedido.set(a, (pedido.get(a) || 0) + k);
+  const deAtributo = n => extra(D, n)[0].filter(a => (pedido.get(a) || 0) >= 6).sort((a, b) => pedido.get(b) - pedido.get(a))[0];
+  let giran = 0; for (const [n, k] of lista) if (D.cartas[n]?.[MARCAS].includes('g')) giran += k; // si el mazo gira rivales, valen más las que rematan girados
+  const base = puntuar(D, lider, 'equilibrado'), nota = n => base(n) + Math.min(1, (pedido.get(deAtributo(n)) || 0) / 12) * 1.2 + (giran >= 8 && D.cartas[n][MARCAS].includes('h') ? 1.4 : 0) - (extra(D, n)[3] || m?.uso[n] ? 0 : 1), m = metaDe(D, lider), fiable = m && m.nl >= 3, L = D.cartas[lider], mazo = new Map(lista), afines = new Set([...L[TIPOS], ...L[NOMBRA]]);
   const total = contar(mazo), r = resumen(D, lista), pocos = r.c2 * 2 + r.c1 < 24, tipoL = c => c[TIPOS].filter(t => afines.has(t));
   // Copias de más que lleva el mazo frente a lo que conviene
   const sobran = [];
@@ -122,7 +150,7 @@ export function mejorar(D, { lider, lista, tengo = new Map(), soloMias = false, 
     if (mal) { sobran.push({ n, k, v: -99, por: [['ilegal', mal]] }); continue; }
     const par = D.veto?.pares.find(p => p.includes(n) && p.some(x => x !== n && mazo.has(x)) && p[1] === n); if (par) { sobran.push({ n, k, v: -98, por: [['ilegal', `pareja prohibida con ${par[0]}`]] }); continue; }
     if (k > tope) sobran.push({ n, k: k - tope, v: -97, por: [['copias', tope]] });
-    const por = []; if (fiable && !u) por.push(['nadie', m.nl]); if (!tipoL(c).length) por.push(['tipo']); if (c[CLASE] === 'C' && !c[COUNTER]) por.push(['sincounter']); if (!c[MARCAS] && c[CLASE] === 'C') por.push(['basica']);
+    const por = []; if (fiable && !m.viejo && !u) por.push(['nadie', m.nl]); const z = lazos(D, lider, n); if (z.nombre < 0) por.push(['otrolider']); if (!tipoL(c).length && z.nombre < 1 && z.atributo < 1 && !deAtributo(n)) por.push(['tipo']); if (c[CLASE] === 'C' && !c[COUNTER]) por.push(['sincounter']); if (!extra(D, n)[3]) por.push(['basica']);
     const justas = u && u[0] >= 30 ? Math.min(tope, Math.round(u[1])) : 0, q = Math.min(k, tope);
     if (q > justas) sobran.push({ n, k: q - justas, v: nota(n) + (u ? u[0] / 100 * 2 : 0), por: justas ? [['media', u[1]], ...por] : por });
   }
@@ -135,7 +163,7 @@ export function mejorar(D, { lider, lista, tengo = new Map(), soloMias = false, 
     let k = (u && u[0] >= 30 ? Math.min(tope, Math.round(u[1])) : tope) - hay; if (soloMias) k = Math.min(k, mias - hay); if (k < 1) continue;
     const por = []; if (u && fiable) por.push(['uso', u[0], u[1], m.nl]);
     else { const f = (D.meta?.mazos || []).filter(x => x.nl >= 3 && x.uso[n]?.[0] >= 40).sort((a, b) => b.n - a.n)[0]; if (f) por.push(['otro', f.l, f.uso[n][0]]); }
-    const t = tipoL(c); if (t.length) por.push(['afin', D.tipos[t[0]]]); if (c[COUNTER] === 2) por.push(['counter']); for (const [x, y] of [['k', 'quita'], ['m', 'busca'], ['d', 'roba'], ['b', 'bloquea'], ['r', 'rapida'], ['c', 'defiende']]) if (c[MARCAS].includes(x)) por.push([y]);
+    const t = tipoL(c), z = lazos(D, lider, n), at = deAtributo(n); if (z.nombre > 0) por.push(['nombre']); if (t.length) por.push(['afin', D.tipos[t[0]]]); if (at) por.push(['atributo', at]); if (z.gira) por.push(['gira']); if (giran >= 8 && c[MARCAS].includes('h')) por.push(['remata']); if (c[COUNTER] === 2) por.push(['counter']); for (const [x, y] of [['k', 'quita'], ['m', 'busca'], ['d', 'roba'], ['b', 'bloquea'], ['r', 'rapida'], ['c', 'defiende']]) if (c[MARCAS].includes(x)) por.push([y]);
     entran.push({ n, k, v: nota(n) + (u && fiable ? u[0] / 100 * 2 : 0) + (pocos ? c[COUNTER] * .7 : 0) + (mias > hay ? .5 : 0), por: por.slice(0, 4) });
   }
   entran.sort((a, b) => b.v - a.v);
@@ -147,7 +175,7 @@ export function mejorar(D, { lider, lista, tengo = new Map(), soloMias = false, 
   const nuevas = new Set(cambios.filter(c => c.pon).map(c => c.pon[0]));
   for (const s of sobran) while (s.k > 0 && (cambios.length < max || s.v < -90)) {
     // Mejor que cueste parecido, para no estropear la curva
-    const cs = D.cartas[s.n][COSTE]; let e = null, g = 1.6;
+    const cs = D.cartas[s.n][COSTE]; let e = null, g = s.por.length ? 1.6 : 3.5; // sin un motivo claro para quitarla, solo si la otra es mucho mejor
     for (const x of entran) { if (x.k < 1 || x.n === s.n || D.veto?.pares.some(p => p.includes(x.n) && p.some(y => y !== x.n && nuevas.has(y)))) continue; const d = x.v - Math.max(s.v, -50) - Math.abs(D.cartas[x.n][COSTE] - cs) * .22; if (d > g) { g = d; e = x; } }
     if (!e) { if (s.v < -90) poner(null, s, s.k); break; }
     nuevas.add(e.n); poner(e, s, Math.min(e.k, s.k));
@@ -159,7 +187,7 @@ export function mejorar(D, { lider, lista, tengo = new Map(), soloMias = false, 
   // Si ya se parece mucho a una lista de torneo, su reparto es el que funciona con ese líder
   const probado = igual >= 40; if (pocos && !probado) avisos.push(['counter', r.c2, r.c1]);
   const baratas = r.curva[0] + r.curva[1] + r.curva[2], caras = r.curva.slice(7).reduce((a, b) => a + b, 0); if (!probado && total >= 40 && baratas < 10) avisos.push(['lento', baratas]); if (!probado && caras > 14) avisos.push(['caro', caras]); if (!probado && r.E > 16) avisos.push(['eventos', r.E]);
-  return { cambios, avisos, igual, nl: m?.nl || 0 };
+  return { cambios, avisos, igual, nl: m?.nl || 0, viejo: !!m?.viejo };
 }
 export function aplicar(lista, cambios) {
   const m = new Map(lista); for (const { quita, pon } of cambios) { if (quita) { const k = (m.get(quita[0]) || 0) - quita[1]; k > 0 ? m.set(quita[0], k) : m.delete(quita[0]); } if (pon) m.set(pon[0], (m.get(pon[0]) || 0) + pon[1]); }

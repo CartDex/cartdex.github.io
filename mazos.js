@@ -26,29 +26,34 @@ const COLORES = { Red: 'R', Green: 'G', Blue: 'B', Purple: 'P', Black: 'K', Yell
 // Datos que faltan en TCGplayer
 const ARREGLOS = { 'OP17-064': { Color: 'Purple' }, 'OP16-019': { Color: 'Red' }, 'OP16-020': { Color: 'Red' } };
 export function reglas(productos, bloques) {
-  const mejor = new Map();
+  const mejor = new Map(), textos = new Map(), ATR = 'Slash|Strike|Ranged|Wisdom|Special';
   for (const p of productos) {
     const e = Object.fromEntries((p.extendedData || []).map(x => [x.name, x.value])), n = (e.Number || '').trim();
-    if (NUM.test(n) && e.CardType) mejor.set(n, { ...e, ...mejor.get(n), nombre: mejor.get(n)?.nombre || p.name });
+    if (NUM.test(n) && e.CardType) textos.set(n, `${textos.get(n) || ''} ${limpio(e.Description).replace(/Disclaimer:.*/, '')}`), mejor.set(n, { ...e, ...mejor.get(n), nombre: mejor.get(n)?.nombre || p.name });
   }
   const tipos = [...new Set([...mejor.values()].flatMap(e => (e.Subtypes || '').split(';').map(s => s.trim()).filter(Boolean)))].sort(), iT = new Map(tipos.map((t, i) => [t.toLowerCase(), i]));
-  const cartas = {};
+  const cartas = {}, extra = {};
   for (const [n, e0] of mejor) {
     const raro = Number(e0.Counterplus) || 0; // a veces TCGplayer pone el coste o el poder en la casilla del counter
     const e = { ...(raro && raro < 20 && !e0.Cost && { Cost: raro }), ...(raro > 2000 && !e0.Power && { Power: raro }), ...e0, ...ARREGLOS[n] }, d = limpio(e.Description), clase = { Leader: 'L', Character: 'C', Event: 'E', Stage: 'S' }[e.CardType]; if (!clase || !e.Color) continue;
     // Tipos que la carta nombra en su texto: {Straw Hat Crew} o type including "Whitebeard Pirates"
     const pide = new Set(); for (const m of d.matchAll(/\{([^}]+)\}|"([^"]+)"/g)) { const i = iT.get((m[1] || m[2]).trim().toLowerCase()); if (i != null) pide.add(i); }
-    const f = [/\[Blocker\]/.test(d) && 'b', /\[Rush/.test(d) && 'r', /[Ll]ook at .{0,40}top of your deck/.test(d) && 'm', /[Dd]raw \d/.test(d) && 'd', /K\.O\. (up to|all|\d)|[Rr]eturn up to .{0,60}(owner's hand|bottom)|[Pp]lace up to .{0,80}bottom of the owner|[Tt]rash up to .{0,30}opponent/.test(d) && 'k', /\[Counter\]/.test(d) && 'c', /\[Trigger\]/.test(d) && 't', /any number of this card/.test(d) && 'i'].filter(Boolean).join('');
+    const f = [/\[Blocker\]/.test(d) && 'b', /\[Rush/.test(d) && 'r', /[Ll]ook at .{0,40}top of your deck/.test(d) && 'm', /[Dd]raw \d/.test(d) && 'd', /K\.O\. (up to|all|\d)|[Rr]eturn up to .{0,60}(owner's hand|bottom)|[Pp]lace up to .{0,80}bottom of the owner|[Tt]rash up to .{0,30}opponent/.test(d) && 'k', /\[Counter\]/.test(d) && 'c', /\[Trigger\]/.test(d) && 't', /any number of this card/.test(d) && 'i', /[Rr]est up to .{0,40}opponent's/.test(d) && 'g', /K\.O\..{0,40}rested/.test(d) && 'h'].filter(Boolean).join('');
     // [color, clase, coste (o vida), poder/1000, counter/1000, tipos, tipos que nombra, etiquetas, bloque]
     cartas[n] = [e.Color.split(';').map(c => COLORES[c.trim()] || '').join(''), clase, Number(clase === 'L' ? e.Life : e.Cost) || 0, (Number(e.Power) || 0) / 1000, [1000, 2000].includes(Number(e.Counterplus)) ? Number(e.Counterplus) / 1000 : 0,
       (e.Subtypes || '').split(';').map(s => iT.get(s.trim().toLowerCase())).filter(i => i != null), [...pide], f, bloques[n] || 0];
+    // Con qué líder encaja aparte del tipo: [atributos, atributos que pide, líderes que nombra (o su propio nombre), tiene texto, el líder pelea contra personajes]
+    const todo = textos.get(n), atr = (e.Attribute || '').split(';').filter(a => ATR.includes(a) && a), sin = todo.replace(/\bby\s+(?:your opponent's\s+)?[("'<]*\w*[)"'>]*\s*attribute/g, ' ').replace(/opponent's\s+[("'<]*\w*[)"'>]*\s*attribute/g, ' ');
+    const pideA = new Set([...sin.matchAll(new RegExp(`[("'<](${ATR})[)"'>]\\s*attribute`, 'g'))].map(m => m[1])); if (!pideA.size && /(?:the|your|1) attribute/.test(sin)) atr.forEach(a => pideA.add(a)); // a veces el icono del atributo se pierde en el texto
+    const lideres = new Set([...todo.matchAll(/\[([^\]]+)\] Leader/g)].map(m => m[1])); for (const m of todo.matchAll(/Leader is ((?:\[[^\]]+\](?:, or |, | or )?)+)/g)) for (const x of m[1].matchAll(/\[([^\]]+)\]/g)) lideres.add(x[1]);
+    extra[n] = [atr, [...pideA], clase === 'L' ? [e.nombre.replace(/\s*\(.*/, '').trim()] : [...lideres], todo.trim() ? 1 : 0, clase === 'L' && /battles your opponent's Character/.test(d) ? 1 : 0];
     if (clase === 'L' && /you can(not| only) include/.test(d)) {
       const solo = d.match(/only include [{"]([^}"]+)[}"] type/), ev = d.match(/cannot include Events with a cost of (\d+) or more/), co = d.match(/cannot include cards with a cost of (\d+) or more/);
       cartas[n].push(solo ? { tipo: iT.get(solo[1].toLowerCase()) } : ev ? { evento: +ev[1] } : co ? { coste: +co[1] } : {});
       if (!solo && !ev && !co) console.warn('Líder con regla de mazo desconocida:', n);
     }
   }
-  return { tipos, cartas };
+  return { tipos, cartas, extra };
 }
 
 /* ---------- Prohibidas y parejas prohibidas vigentes ---------- */
@@ -99,5 +104,14 @@ const r = reglas(productos, J); if (Object.keys(r.cartas).length < 2500) throw n
 // Si una fuente falla un día, se queda lo del día anterior
 const o = async (f, viejo, que) => { try { return await f(); } catch (e) { console.warn(`${que}: ${e.message}; ${viejo ? 'se mantiene lo anterior' : 'sin datos'}`); return viejo || null; } };
 const [veto, meta] = await Promise.all([o(prohibidas, antes.veto, 'Prohibidas'), o(torneos, antes.meta, 'Torneos')]);
-fs.writeFileSync(SALIDA + '.tmp', JSON.stringify({ ...r, veto, meta })); fs.renameSync(SALIDA + '.tmp', SALIDA);
-console.log(`${Object.keys(r.cartas).length} cartas con reglas · ${veto?.no.length ?? 0} prohibidas y ${veto?.pares.length ?? 0} parejas · ${meta?.torneos.length ?? 0} torneos, ${meta?.total ?? 0} mazos, ${meta?.mazos.length ?? 0} líderes (OP${meta?.ult})`);
+// Líderes con pocas listas recientes: listas de torneos anteriores (mazos-antiguos.json y lo que ayer aún era reciente)
+const archivo = path.join(RAIZ, 'mazos-antiguos.json'), viejos = fs.existsSync(archivo) ? JSON.parse(fs.readFileSync(archivo, 'utf8')) : {}, ahora = new Set((meta?.torneos || []).map(t => t[3]));
+for (const [l, x] of Object.entries(antes.viejos || {})) (viejos[l] ??= []).push(...x);
+for (const m of antes.meta?.mazos || []) for (const x of m.listas) { const t = antes.meta.torneos[x.t]; if (t) (viejos[m.l] ??= []).push({ t: t[0], f: t[1], n: t[2], id: t[3], pos: x.pos, g: x.g, d: x.d, c: x.c }); }
+const hoy = new Date(), min = hoy.getFullYear() - 2024 - (hoy.getMonth() < 3 ? 1 : 0), malas = x => x.c.reduce((s, [n, k]) => s + (!r.cartas[n] || veto?.no.includes(n) || r.cartas[n][8] && r.cartas[n][8] < min ? k : 0), 0);
+for (const l of Object.keys(viejos)) {
+  const v = new Map(viejos[l].filter(x => !ahora.has(x.id)).map(x => [`${x.id}|${x.pos}|${JSON.stringify(x.c)}`, x])), x = [...v.values()].map(y => [malas(y), y]).filter(y => y[0] <= 20).sort((a, b) => Math.sign(a[0]) - Math.sign(b[0]) || b[1].f.localeCompare(a[1].f) || a[1].pos / a[1].n - b[1].pos / b[1].n).slice(0, 8).map(y => y[1]);
+  if (!r.cartas[l] || !x.length || (meta?.mazos.find(m => m.l === l)?.nl || 0) >= 3) delete viejos[l]; else viejos[l] = x;
+}
+fs.writeFileSync(SALIDA + '.tmp', JSON.stringify({ ...r, veto, meta, viejos })); fs.renameSync(SALIDA + '.tmp', SALIDA);
+console.log(`${Object.keys(r.cartas).length} cartas con reglas · ${veto?.no.length ?? 0} prohibidas y ${veto?.pares.length ?? 0} parejas · ${meta?.torneos.length ?? 0} torneos, ${meta?.total ?? 0} mazos, ${meta?.mazos.length ?? 0} líderes (OP${meta?.ult}) · ${Object.keys(viejos).length} líderes con listas de torneos anteriores`);
