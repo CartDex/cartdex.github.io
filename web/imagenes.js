@@ -1,7 +1,7 @@
 // Imágenes propias del perfil (foto, banner y fondo). Se reducen en el dispositivo y se guardan enteras con su punto de interés,
 // así la misma imagen se adapta a cualquier hueco: redondo, apaisado o vertical.
 // hueco: [lado máximo en píxeles, letras máximas de la imagen ya reducida]
-export const HUECOS = { iCara: [420, 24000], iBanner: [1500, 80000], iFondo: [1500, 90000] };
+export const HUECOS = { iCara: [420, 24000], iBanner: [1500, 80000], iFondo: [1500, 90000], mTap: [1400, 100000], mFun: [540, 32000] };
 const entre = (n, a, b, si) => Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : si, DATOS = /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/]+=*$/;
 export function leerImagen(v, hueco) {
   if (typeof v?.i !== 'string' || v.i.length > HUECOS[hueco][1] + 40 || !DATOS.test(v.i)) return null;
@@ -24,7 +24,7 @@ export async function reducir(f, hueco) {
   for (let e = Math.min(1, lado / Math.max(i.naturalWidth, i.naturalHeight)), n = 0; n < 8; e *= .8, n++) {
     z.width = Math.max(1, Math.round(i.naturalWidth * e)); z.height = Math.max(1, Math.round(i.naturalHeight * e));
     g.fillStyle = '#fff'; g.fillRect(0, 0, z.width, z.height); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, z.width, z.height);
-    for (const q of [.86, .76, .66, .56]) { let t = z.toDataURL('image/webp', q); if (!t.startsWith('data:image/webp')) t = z.toDataURL('image/jpeg', q); if (t.length <= tope) return leerImagen({ i: t, x: 50, y: hueco === 'iFondo' ? 50 : 35, z: 1 }, hueco); }
+    for (const q of [.86, .76, .66, .56]) { let t = z.toDataURL('image/webp', q); if (!t.startsWith('data:image/webp')) t = z.toDataURL('image/jpeg', q); if (t.length <= tope) return leerImagen({ i: t, x: 50, y: hueco === 'iFondo' || hueco[0] === 'm' ? 50 : 35, z: 1 }, hueco); }
   }
   throw new Error('Esa imagen no se puede reducir lo suficiente. Prueba con otra');
 }

@@ -6,6 +6,7 @@ import { iniciarEmpezar } from './empezar.js';
 import { veredicto } from './inicio.js';
 import { iniciarSocial, ALIAS } from './social.js';
 import { iniciarNovedades } from './novedades.js';
+import { leerMesa } from './mesa.js';
 import { iniciarPerfil, leerPerfil } from './perfil.js';
 import { conectar, vuelta as vueltaGist, mezclar, iguales } from './sync.js';
 import config from './firebase-config.js';
@@ -752,6 +753,10 @@ const mazos = iniciarMazos({ $, eur, esc, ico, img, pulsa, barra, avisar, guarda
   masBarata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), m = l.filter(c => c.idioma === idiomaPref), x = (m.length ? m : l).sort((a, b) => a.precio - b.precio)[0]; return x ? x.id : porNum.has(n) ? preferida(n) : null; } });
 /* ---------- Combate ---------- */
 const combate = iniciarCombate({ $, esc, ico, avisar, foto, libre, datos: () => mazos.datos(), mis: () => mis, cuenta: () => cuenta, carta: (n, id) => { const c = id && porId.get(id); return c?.num === n && c.img ? c : porNum.has(n) ? porId.get(preferida(n)) : null; },
+  // Diseño de la mesa: en la cuenta si la hay y, si no, en este dispositivo
+  mesa: { leer: () => { let l = null; if (libre() && mis.perfil.mesa) return mis.perfil.mesa; try { l = leerMesa(JSON.parse(localStorage.getItem('op-mesa'))); } catch { /* nada guardado */ } return l; }, poner: m => { if (libre()) { localStorage.removeItem('op-mesa'); mis.perfil.mesa = m; guardar(); } else try { m ? localStorage.setItem('op-mesa', JSON.stringify(m)) : localStorage.removeItem('op-mesa'); } catch { avisar('El navegador no deja guardar el diseño'); } } },
+  fotoDe: (id, t) => { const c = porId.get(id); return !c?.img ? '' : t > 400 ? c.jp ? foto(c, 400) : fotoEn(c, 1000) : foto(c, t); },
+  artesOficiales: (q, t) => { const p = sinTildes(t).split(/\s+/).filter(Boolean), ya = new Set(); if (q !== 'don' && t.trim().length < 2) return []; return cartas.filter(c => c.img && c.id > 0 && (q === 'don' ? c.tipo === 'don' : c.tipo !== 'don') && p.every(x => c.busca.includes(x)) && !ya.has(c.img) && ya.add(c.img)).slice(0, 700).map(c => ({ id: c.id, nombre: q === 'don' ? c.nombre.replace(/^DON!! /, '') : `${c.num} ${c.nombre}` })); },
   // Las ilustraciones distintas de una carta: primero la normal. Todas hacen lo mismo
   artes: n => { const v = c => c.idioma === idiomaPref ? 0 : c.idioma ? 2 : 1, ya = new Set(), rara = ['', 'foil', 'otras', 'alt', 'lider', 'sp', 'tr', 'wanted', 'oro', 'manga', 'super'], l = (porNum.get(n) || []).filter(c => c.img && c.id > 0).sort((x, y) => v(x) - v(y)).filter(c => !ya.has(c.img) && ya.add(c.img)); return l.map(c => ({ id: c.id, tipo: c.tipo, nombre: c.tipo && c.version ? c.version : !c.idioma ? 'Promo' : /^V\.\d|^$/.test(c.version) ? 'Normal' : c.version, set: codigoSet(c.set) || 'Promo' })).sort((x, y) => (x.nombre === 'Promo') - (y.nombre === 'Promo') || rara.indexOf(x.tipo) - rara.indexOf(y.tipo)); },
   guardarMazo: z => { let g = z.m && mis.mazos.find(m => m.m === z.m); if (!g) { let n = z.nombre.slice(0, 40), i = 2; while (mis.mazos.some(m => m.nombre === n)) n = `${z.nombre.slice(0, 36)} ${i++}`; g = { m: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), nombre: n }; mis.mazos.push(g); } else g.nombre = z.nombre.slice(0, 40); Object.assign(g, { l: z.l, c: z.c, x: z.x || {}, f: Date.now() }); guardar('Mazo guardado'); return g.m; },
@@ -1008,7 +1013,7 @@ else if (!social?.desdeEnlace() && !verLista()) {
 }
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'simulador.js', 'motor.js', 'rival.js', 'sala.js', 'combate.js', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'simulador.js', 'motor.js', 'rival.js', 'sala.js', 'mesa.js', 'combate.js', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); huellas().then(h => { huella = h; }, () => {});
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();

@@ -3,6 +3,7 @@ import { Partida, dilo, dicond, dqn, MIL, claveTxt } from './motor.js';
 import { ia } from './rival.js';
 import { errores } from './simulador.js';
 import { iniciarTaller } from './taller.js';
+import { iniciarMesa, estilo, leerMesa, ligera, conFotos } from './mesa.js';
 import { abrirSala, nuevoCodigo, limpiarCodigo } from './sala.js';
 
 export function iniciarCombate(a) {
@@ -23,7 +24,7 @@ export function iniciarCombate(a) {
   }
   function cerrar() { dentro = false; document.documentElement.classList.remove('en-combate'); setTimeout(() => { if (!dentro) { caja.hidden = true; caja.innerHTML = ''; } }, 420); }
   const jugando = () => G && !G.v?.fin;
-  async function salir() { if (jugando() && !confirm('¿Salir de la partida? Contará como derrota.')) return false; terminar(); history.state?.combate ? history.back() : cerrar(); return true; }
+  async function salir() { if (!G) M.cierra(); if (jugando() && !confirm('¿Salir de la partida? Contará como derrota.')) return false; terminar(); history.state?.combate ? history.back() : cerrar(); return true; }
   addEventListener('popstate', () => { if (!dentro || history.state?.combate) return; if (jugando() && !confirm('¿Salir de la partida? Contará como derrota.')) { history.pushState({ combate: 1 }, '', location.pathname + '#combate'); return; } terminar(); cerrar(); });
   addEventListener('beforeunload', e => { if (jugando()) { e.preventDefault(); e.returnValue = ''; } });
   function terminar() { if (G) { G.muerta = true; if (S && !G.v?.fin) S.enviar({ adios: 1 }); } G = null; if (S) { const s = S; S = null; setTimeout(() => s.cerrar(s.mia), 900); if (s.mia) localStorage.removeItem(K_SALA); } }
@@ -31,7 +32,7 @@ export function iniciarCombate(a) {
   /* ---------- Portada ---------- */
   const barraArriba = () => `<header class="cz-arriba"><button data-z="salir">${ico('volver')}<span>CartDex</span></button><b class="cz-marca">COMBATE</b><span class="cz-hueco"></span></header>`;
   const tira = () => `<div class="cz-mazo"><span class="cz-lider">${imagen(mazo.l, 200, mazo.x?.[mazo.l])}</span><span><small>Mazo equipado</small><b>${esc(mazo.nombre)}</b><small>${esc(nom(mazo.l))} · ${mazo.mio ? 'tuyo' : 'de torneo'}</small></span><button data-z="mazos">Cambiar</button></div>`;
-  const pestanas = () => ['inicio', 'mazos', 'meta', 'taller', 'privada'].includes(pagina) ? `<div class="cz-pest" role="group" aria-label="Secciones de Combate">${[['inicio', 'combate', 'Jugar'], ['mazos', 'mazos', 'Mazos'], ['meta', 'grafica', 'Meta']].map(([k, i, t]) => `<button data-z="${k}" aria-pressed="${pagina === k || k === 'mazos' && pagina === 'taller' || k === 'inicio' && pagina === 'privada'}">${ico(i)}<span>${t}</span></button>`).join('')}</div>` : '';
+  const pestanas = () => ['inicio', 'mazos', 'meta', 'taller', 'privada', 'diseno'].includes(pagina) ? `<div class="cz-pest" role="group" aria-label="Secciones de Combate">${[['inicio', 'combate', 'Jugar'], ['mazos', 'mazos', 'Mazos'], ['meta', 'grafica', 'Meta'], ['diseno', 'editar', 'Mi mesa']].map(([k, i, t]) => `<button data-z="${k}" aria-pressed="${pagina === k || k === 'mazos' && pagina === 'taller' || k === 'inicio' && pagina === 'privada'}">${ico(i)}<span>${t}</span></button>`).join('')}</div>` : '';
   function pintar(quieto) {
     if (!dentro || G || !D) return; let h = ''; const y = caja.scrollTop; T.limpia();
     if (pagina === 'inicio') h = `<h1>Elige tu modalidad</h1>${tira()}<div class="cz-modos">
@@ -39,13 +40,18 @@ export function iniciarCombate(a) {
       <article class="cz-modo priv"><span class="cz-sello">Online</span>${ico('amigos')}<h2>Partida privada</h2><p>Crea una sala y pasa el código a un amigo, o entra con el suyo.</p><button class="pri" data-z="privada">Entrar</button></article></div>
       <p class="cz-nota">Se juega con las reglas oficiales: la mesa solo deja hacer jugadas legales y aplica sola los costes, los ataques, los counters, los Trigger y los efectos.</p>`;
     else if (pagina === 'mazos') h = `${T.mazos()}<div class="cz-lista">${metas().map((m, i) => vale(m) ? `<button data-z="usar" data-i="${i}"><span class="cz-lider">${imagen(m.l)}</span><span><b>${esc(m.nombre)}</b><small>${m.l}</small></span></button>` : '').join('')}</div>`;
-    else if (pagina === 'meta') h = T.meta(); else if (pagina === 'taller') h = T.taller();
+    else if (pagina === 'meta') h = T.meta(); else if (pagina === 'diseno') h = M.html(); else if (pagina === 'taller') h = T.taller();
     else if (pagina === 'privada') h = `<button class="cz-atras" data-z="inicio">${ico('volver')} Modalidades</button><h1>Partida privada</h1>${!a.cuenta() ? '<p class="cz-nota">Las partidas online no están disponibles aquí.</p>' : !a.cuenta().quien ? `<p class="cz-nota">Para jugar con un amigo hace falta una cuenta. Es gratis y no pide correo.</p><div class="cz-fila"><button class="pri" data-z="crear-cuenta">Crear cuenta</button><button data-z="cuenta">Iniciar sesión</button></div>` : `${tira()}<div class="cz-modos"><article class="cz-modo priv"><h2>Crear una sala</h2><p>Te damos un código de 6 letras para tu amigo.</p><button class="pri" data-z="crear">Crear sala</button></article><article class="cz-modo ia"><h2>Unirme con un código</h2><form id="cz-codigo"><input name="c" value="${esc(codigo)}" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234" aria-label="Código de la sala"><button class="pri">Entrar</button></form></article></div>`}${error ? `<p class="cz-error" role="alert">${esc(error)}</p>` : ''}`;
     else if (pagina === 'espera') h = `<h1>Sala creada</h1><p class="cz-nota">Pásale este código o el enlace a tu amigo. La partida empieza en cuanto entre.</p><p class="cz-cod" aria-label="Código">${esc(codigo)}</p><div class="cz-fila"><button class="pri" data-z="compartir">${ico('compartir')} Compartir enlace</button><button data-z="cancelar">Cancelar</button></div><p class="cz-esperando"><i></i>Esperando a tu rival. No cierres esta pantalla</p>`;
     else if (pagina === 'uniendo') h = `<h1>Entrando en ${esc(codigo)}</h1><p class="cz-esperando"><i></i>Conectando con la mesa…</p><button data-z="cancelar">Cancelar</button>`;
-    caja.innerHTML = `${barraArriba()}${pestanas()}<div class="cz-portada${pagina === 'taller' ? ' ancha' : ''}">${h}</div>`; caja.scrollTop = quieto === true ? y : 0;
+    caja.innerHTML = `${barraArriba()}${pestanas()}<div class="cz-portada${pagina === 'taller' ? ' ancha' : ''}">${h}</div>`; caja.scrollTop = quieto === true ? y : 0; if (pagina === 'diseno') M.muestra(); else M.cierra();
     $('#cz-rival')?.addEventListener('change', e => { rival = Number(e.target.value); }); $('#cz-codigo')?.addEventListener('submit', e => { e.preventDefault(); codigo = limpiarCodigo(e.target.c.value); codigo.length === 6 ? unirse() : (error = 'El código tiene 6 letras o números', pintar()); });
   }
+
+  /* ---------- Diseño de cada jugador ---------- */
+  const K_VER = 'op-mesa-rival', verSuyo = () => localStorage.getItem(K_VER) !== '0', artLider = (n, x) => (x && Number.isInteger(x[n]) ? a.carta(n, x[n]) : a.carta(n, 0))?.id || 0, hoja0 = document.head.appendChild(document.createElement('style'));
+  // m: diseño de ese jugador. El suyo llega primero sin imágenes y luego entero
+  async function viste(g, l, m) { g.dis ||= [null, null]; g.dis[l] = m = leerMesa(m); const n = (g.nd ||= [0, 0])[l] = (g.nd[l] || 0) + 1, v = l === G?.yo || verSuyo() ? m : null, li = g.v?.j[l].lider.n, s = await estilo(v, li ? artLider(li, g.artes?.[l]) : 0, a.fotoDe); if (g.nd[l] !== n || G !== g) return; (g.css ||= ['', ''])[l] = s; hoja0.textContent = g.css.map((x, i) => x && `.cz-d${i}{${x}}`).join('\n'); mesa(); }
 
   /* ---------- Empezar una partida ---------- */
   const apodo = () => (a.apodo() || 'Tú').slice(0, 20);
@@ -54,36 +60,38 @@ export function iniciarCombate(a) {
   function contraIA() {
     const l = metas().filter(vale), m = rival >= 0 && vale(metas()[rival]) ? metas()[rival] : l[Math.floor(Math.random() * l.length)], g = G = { tipo: 'ia', yo: 0, artes: [artes(mazo.x), {}] }; let P; const ver = () => P;
     const alCambiar = async p => { if (g.muerta) return new Promise(() => {}); g.v = p.vista(0); mesa(); if (p.activo === 1 || p.batalla) await dormir(p.batalla ? 330 : 160); };
-    P = new Partida({ D, EF, mazos: [{ ...mazo, nombre: apodo() }, { ...m, nombre: `IA · ${m.nombre}` }], jug: [humano(g), ia(ver, 1, () => dormir(520))], alCambiar }); g.v = P.vista(0); mesa(); P.jugar();
+    P = new Partida({ D, EF, mazos: [{ ...mazo, nombre: apodo() }, { ...m, nombre: `IA · ${m.nombre}` }], jug: [humano(g), ia(ver, 1, () => dormir(520))], alCambiar }); g.v = P.vista(0); hoja0.textContent = ''; mesa(); viste(g, 0, a.mesa.leer()); P.jugar();
   }
   const fallo = e => { error = e?.code === 'permission-denied' ? 'No se puede entrar en esa sala' : e?.message && !e.code ? e.message : 'No hay conexión con el servidor de partidas. Prueba más tarde'; terminar(); pagina = 'privada'; pintar(); };
   async function crear() {
-    error = ''; codigo = nuevoCodigo(); pagina = 'espera'; pintar(); let g = null, P = null, pend = null, id = 0, hechos = 0, listo = false;
-    const manda = () => { if (S && g?.v) S.enviar({ v: P.vista(1), id: pend?.id || 0, pet: pend?.pet || null, x: g.artes }); };
+    error = ''; codigo = nuevoCodigo(); pagina = 'espera'; pintar(); let g = null, P = null, fotos = null, pend = null, id = 0, hechos = 0, listo = false;
+    const manda = () => { if (S && g?.v) S.enviar({ v: P.vista(1), id: pend?.id || 0, pet: pend?.pet || null, x: g.artes, y: ligera(a.mesa.leer()) }); };
     try {
       const vieja = localStorage.getItem(K_SALA); if (vieja) { localStorage.removeItem(K_SALA); a.cuenta().vivo().then(({ F, db }) => F.deleteDoc(F.doc(db, 'salas', vieja))).catch(() => {}); }
       const s = await abrirSala(a.cuenta(), codigo, true, m => {
+        if (m.diseno) { fotos = m.diseno; if (g) viste(g, 1, fotos); return; }
         if (m.adios) { if (jugando() && G === g) { P.fin = { gana: 0, porque: 'salido' }; g.muerta = true; g.v = { ...P.vista(0), fin: P.fin }; g.pet = null; mesa(); } return; }
-        if (m.mazo && !listo) { const n = { l: m.mazo.l, c: m.mazo.c }; if (!vale(n)) return s.enviar({ mal: 1 }); listo = true; empieza({ ...n, x: artes(m.mazo.x), nombre: String(m.nombre || 'Rival').slice(0, 20) }); }
+        if (m.mazo && !listo) { const n = { l: m.mazo.l, c: m.mazo.c }; if (!vale(n)) return s.enviar({ mal: 1 }); listo = true; empieza({ ...n, x: artes(m.mazo.x), nombre: String(m.nombre || 'Rival').slice(0, 20), y: m.y }); }
         if (pend && m.id === pend.id && 'r' in m) { const f = pend.res; pend = null; f(m.r); } else if (m.id !== undefined && m.id > hechos) hechos = m.id;
       }, e => { if (e === 'cerrada' && jugando()) avisar('Se ha cerrado la sala'); if (e === 'directo' && g) manda(); });
-      if (pagina !== 'espera') return s.cerrar(true); s.mia = true; S = s; localStorage.setItem(K_SALA, codigo);
+      if (pagina !== 'espera') return s.cerrar(true); s.mia = true; S = s; { const m = a.mesa.leer(); if (conFotos(m)) s.extra(m); } localStorage.setItem(K_SALA, codigo);
     } catch (e) { fallo(e); }
     function empieza(suyo) {
       g = G = { tipo: 'online', yo: 0, artes: [artes(mazo.x), suyo.x] }; const remoto = pet => new Promise(r => { pend = { id: ++id, pet, res: r }; manda(); });
       const alCambiar = async p => { if (g.muerta) return new Promise(() => {}); g.v = p.vista(0); mesa(); manda(); };
-      P = new Partida({ D, EF, mazos: [{ ...mazo, nombre: apodo() === 'Tú' ? 'Anfitrión' : apodo() }, suyo], jug: [humano(g), remoto], alCambiar }); g.v = P.vista(0); mesa(); P.jugar();
+      P = new Partida({ D, EF, mazos: [{ ...mazo, nombre: apodo() === 'Tú' ? 'Anfitrión' : apodo() }, suyo], jug: [humano(g), remoto], alCambiar }); g.v = P.vista(0); hoja0.textContent = ''; mesa(); viste(g, 0, a.mesa.leer()); viste(g, 1, fotos || suyo.y); P.jugar();
     }
   }
   async function unirse() {
-    error = ''; pagina = 'uniendo'; pintar(); let g = null, ultima = 0;
+    error = ''; pagina = 'uniendo'; pintar(); let g = null, ultima = 0, fotos = null;
     try {
       const s = await abrirSala(a.cuenta(), codigo, false, m => {
+        if (m.diseno) { fotos = m.diseno; if (g) viste(g, 0, fotos); return; }
         if (m.mal) return fallo(new Error('El anfitrión no puede usar tu mazo. Elige otro')); if (m.adios) { if (g && G === g && !g.v.fin) { g.v = { ...g.v, fin: { gana: 1, porque: 'salido' } }; g.pet = null; mesa(); } else if (!g) fallo(new Error('El anfitrión ha salido')); return; }
-        if (!m.v || G && G !== g || !S && g) return; if (!g) g = G = { tipo: 'online', yo: 1 }; g.artes ||= [artes(m.x?.[0]), artes(m.x?.[1])]; g.v = m.v;
+        if (!m.v || G && G !== g || !S && g) return; const nueva = !g; if (!g) { g = G = { tipo: 'online', yo: 1 }; hoja0.textContent = ''; } g.artes ||= [artes(m.x?.[0]), artes(m.x?.[1])]; g.v = m.v; if (nueva) { viste(g, 1, a.mesa.leer()); viste(g, 0, fotos || m.y); }
         if (m.id && m.id !== ultima && m.pet) { ultima = m.id; const n = m.id; g.pet = m.pet; g.sel = []; g.don = 0; g.ata = null; g.abierta = null; g.res = r => { S?.enviar({ id: n, r }); }; } else if (!m.id) { g.pet = null; g.res = null; } mesa();
       }, e => { if (e === 'cerrada' && (!g || !g.v.fin)) { if (g && G === g) { g.v = { ...g.v, fin: { gana: 1, porque: 'salido' } }; g.pet = null; mesa(); } else if (!g) fallo(new Error('El anfitrión ha cerrado la sala')); } });
-      if (pagina !== 'uniendo') return s.cerrar(false); S = s; s.enviar({ mazo: { l: mazo.l, c: mazo.c, x: artes(mazo.x) }, nombre: apodo() === 'Tú' ? 'Rival' : apodo() });
+      if (pagina !== 'uniendo') return s.cerrar(false); S = s; const miMesa = a.mesa.leer(); if (conFotos(miMesa)) s.extra(miMesa); s.enviar({ y: ligera(miMesa), mazo: { l: mazo.l, c: mazo.c, x: artes(mazo.x) }, nombre: apodo() === 'Tú' ? 'Rival' : apodo() });
     } catch (e) { fallo(e); }
   }
 
@@ -94,7 +102,7 @@ export function iniciarCombate(a) {
     const p = G.pet, ops = G.don && p?.k === 'turno' ? aDon() : p?.k === 'elegir' || p?.k === 'bloquear' || p?.k === 'counter' ? p.ops : G.ata ? p?.atacar?.[G.ata] || [] : null, puede = ops?.includes(c.u), t = p?.k === 'turno' && !G.ata && !G.don && (p.jugar.includes(c.u) || p.atacar[c.u] || p.act.some(y => y[0] === c.u)), b = G.v.batalla, lc = 'LC'.includes(clase(c.n));
     return `<button class="cz-c ${x}${c.g ? ' girada' : ''}${puede ? ' puede' : ops ? ' no' : ''}${t ? ' lista' : ''}${G.sel?.includes(c.u) ? ' sel' : ''}${b?.de === c.u ? ' ataca' : b?.a === c.u ? ' blanco' : ''}${G.ata === c.u ? ' ataca' : ''}" data-u="${c.u}" data-f="${c.u}" aria-label="${esc(nom(c.n))}${c.g ? ', girada' : ''}">${x !== 'mano' && c.don ? '<s></s>'.repeat(Math.min(3, c.don)) : ''}${figura(c)}${x !== 'mano' && lc ? `<b class="cz-p${c.p > (D.cartas[c.n]?.[3] || 0) ? ' mas' : c.p < (D.cartas[c.n]?.[3] || 0) ? ' menos' : ''}">${MIL(c.p)}</b>` : ''}${c.don ? `<b class="cz-d">+${c.don}</b>` : ''}${c.k?.includes('bloqueador') ? '<i class="cz-k">Blocker</i>' : ''}${EF[c.n]?.[4] ? '<i class="cz-m" title="Una parte de su efecto aún no funciona">!</i>' : ''}</button>`;
   }
-  const aDon = () => [G.v.j[G.yo].lider, ...G.v.j[G.yo].campo].map(c => c.u), DORSO = '<i class="cz-dorso"></i>';
+  const aDon = () => [G.v.j[G.yo].lider, ...G.v.j[G.yo].campo].map(c => c.u), DORSO = '<i class="cz-dorso"></i>', dorsoDe = l => `<i class="cz-dorso cz-d${l}"></i>`;
   // El tapete: vidas a un lado, personajes delante, líder en el centro, mazo y descarte al otro lado y DON!! abajo. El del rival va girado
   function lado(l) {
     const v = G.v, j = v.j[l], yo = l === G.yo, pet = G.pet, tr = pet?.p === 'trigger' && yo, tocaDon = yo && pet?.k === 'turno' && !G.ata, tope = j.basura.at(-1), n = j.vida.length, ult = pet?.atacar?.[G.ata]?.includes(j.lider.u);
@@ -105,7 +113,7 @@ export function iniciarCombate(a) {
     const bas = `<button class="cz-pila bas" data-z="basura" data-l="${l}" aria-label="Descarte: ${j.basura.length} cartas">${tope ? `<span data-f="${tope.u}">${figura(tope)}</span>` : ''}<b>${j.basura.length}</b><small>Descarte</small></button>`;
     const D1 = (i, g) => tocaDon && !g ? `<button class="cz-don${i < (G.don || 0) ? ' sel' : ''}" data-z="coge-don" data-i="${i}" aria-label="DON!! activo"><i></i></button>` : `<span class="cz-don${g ? ' g' : ''}"><i></i></span>`;
     const don = `<div class="cz-fdon"><div class="cz-dmazo" title="Mazo de DON!!">${j.donMazo ? '<i></i>' : ''}<b>${j.donMazo}</b></div><div class="cz-coste cz-zona" data-nz="DON!!">${Array.from({ length: j.donA }, (_, i) => D1(i)).join('')}${Array.from({ length: j.donG }, (_, i) => D1(i, 1)).join('')}</div><div class="cz-quien${v.activo === l ? ' turno' : ''}" data-q="${l}"><b>${esc(j.nombre)}</b><small>${j.donA} DON!! activos</small>${yo ? '' : `<span class="cz-dorsos" title="${j.mano} cartas en la mano">${DORSO.repeat(Math.min(10, j.mano))}<em>${j.mano}</em></span>`}</div></div>`;
-    return `<section class="cz-lado ${yo ? 'yo' : 'el'}" style="--tap:var(--c${(D.cartas[j.lider.n]?.[0] || 'U')[0]},#2a7fb9)">${campo}${vida}${centro}${mz}${bas}${don}</section>`;
+    return `<section class="cz-lado cz-d${l} ${yo ? 'yo' : 'el'}" style="--tap:${(yo || verSuyo()) && G.dis?.[l]?.tap?.c || `var(--c${(D.cartas[j.lider.n]?.[0] || 'U')[0]},#2a7fb9)`}">${campo}${vida}${centro}${mz}${bas}${don}</section>`;
   }
   // Qué se pregunta y con qué botones se responde
   function pregunta() {
@@ -127,7 +135,7 @@ export function iniciarCombate(a) {
     const antes = fotoMesa();
     caja.innerHTML = `<header class="cz-arriba"><button data-z="menu" aria-label="Menú de la partida">${ico('ajustes')}</button><b class="cz-turno">${v.turno ? `Turno ${v.turno} · ${v.activo === G.yo ? 'te toca' : 'rival'}` : 'Preparación'}</b><button data-z="historial" aria-label="Qué ha pasado">${ico('grafica')}<span>Historial</span></button></header>
       <div class="cz-mesa">${lado(1 - G.yo)}<div class="cz-medio">${bat?.[0] && bat[1] ? `<b>${esc(nom(bat[0].n))}</b> <em>${MIL(b.at)}</em> ⚔ <em>${MIL(b.df)}</em> <b>${esc(nom(bat[1].n))}</b>` : `<span>${esc(v.log.at(-1)?.[2] || '')}</span>`}</div>${lado(G.yo)}</div>
-      <aside class="cz-log">${registro()}</aside><div class="cz-pide cz-abajo" role="status">${p?.oculta ? `<p>${esc(p.texto)}</p><button data-z="ver-mesa" class="pri">Volver a las cartas</button>` : pregunta()}</div><div class="cz-mano">${mano.map(c => carta(c, 'mano')).join('')}</div>
+      <aside class="cz-log">${registro()}</aside><div class="cz-pide cz-abajo" role="status">${p?.oculta ? `<p>${esc(p.texto)}</p><button data-z="ver-mesa" class="pri">Volver a las cartas</button>` : pregunta()}</div><div class="cz-mano" style="--k:${mano.length}">${mano.map(c => carta(c, 'mano')).join('')}</div>
       ${lista ? `<div class="cz-capa"><div class="cz-hoja${trig ? ' trig' : ''}">${lista}<div class="cz-pide">${trig ? '<button data-z="no">A la mano</button><button data-z="si" class="pri">Usar el Trigger</button>' : pregunta()}<button data-z="ver-mesa">Ver la mesa</button></div></div></div>` : ''}${v.limbo ? `<div class="cz-limbo">${/Trigger/.test(v.log.slice(-4).map(x => x[2]).join()) ? '<b>¡Trigger!</b>' : ''}${figura(v.limbo, 400)}</div>` : ''}${G.abierta && !lista ? hoja() : ''}${fin || ''}`;
     caja.querySelector('.cz-mano').scrollLeft = corre; mueve(antes);
   }
@@ -139,7 +147,7 @@ export function iniciarCombate(a) {
     const v = G.v, ya = G.fue, mano = Array.isArray(v.j[G.yo].mano) ? v.j[G.yo].mano : []; G.fue = { vida: v.j.map(j => j.vida.length), mano: new Set(mano.map(c => c.u)), dadas: (ya?.dadas || new Set()) }; if (G.pet?.p === 'trigger') G.fue.dadas.add(G.pet.cartas?.[0]?.u); flecha();
     if (!ya || !antes.size || quieto.matches || document.hidden) return; const menos = v.j.map((j, l) => ya.vida[l] - j.vida.length);
     for (const e of caja.querySelectorAll('[data-f]')) { const u = Number(e.dataset.f), mia = e.closest('.cz-mano'), l = mia ? G.yo : e.closest('.cz-lado.yo') ? G.yo : 1 - G.yo, de = antes.get(e.dataset.f) || (mia ? antes.get(menos[G.yo] > 0 ? `lv${l}` : `mz${l}`) : antes.get(l === G.yo ? `mz${l}` : `q${l}`)); if (!de) continue; const [x, y] = centro(e), dx = de[0] - x, dy = de[1] - y; if (Math.hypot(dx, dy) > 14) e.animate([{ translate: `${dx}px ${dy}px`, zIndex: 5 }, { translate: '0 0', zIndex: 5 }], { duration: 300, easing: 'cubic-bezier(.3,.7,.3,1)' }); }
-    if (menos[1 - G.yo] > 0) { const q = caja.querySelector('.cz-lado.el .cz-quien'); if (q) vuela(DORSO, antes.get(`lv${1 - G.yo}`), centro(q)); }
+    if (menos[1 - G.yo] > 0) { const q = caja.querySelector('.cz-lado.el .cz-quien'); if (q) vuela(dorsoDe(1 - G.yo), antes.get(`lv${1 - G.yo}`), centro(q)); }
     // La vida que acabas de perder se enseña un momento antes de ir a tu mano
     if (menos[G.yo] > 0) for (const c of mano) if (!ya.mano.has(c.u) && !G.fue.dadas.has(c.u)) { const f = document.createElement('div'); f.className = 'cz-perdida'; f.innerHTML = `<b>Vida perdida</b>${figura(c, 400)}<small>Va a tu mano</small>`; document.body.append(f); f.animate([{ opacity: 0, scale: .5 }, { opacity: 1, scale: 1, offset: .16 }, { opacity: 1, scale: 1, offset: .82 }, { opacity: 0, scale: .7 }], { duration: 1300 }).finished.finally(() => f.remove()); }
   }
@@ -154,7 +162,7 @@ export function iniciarCombate(a) {
   });
   const suelta = () => { arr?.f?.remove(); caja.querySelectorAll('.cae').forEach(e => e.classList.remove('cae')); if (arr?.el) arr.el.style.opacity = ''; arr = null; };
   addEventListener('pointermove', e => {
-    if (!arr || e.pointerId !== arr.id) return; if (G?.pet !== arr.pet) return suelta(); if (!arr.f) { if (Math.hypot(e.clientX - arr.x, e.clientY - arr.y) < 9) return; const f = arr.f = document.createElement('div'); f.className = 'cz-vuela arr'; const m = arr.el.cloneNode(true); m.removeAttribute('data-u'); m.style.cssText = ''; f.append(m); f.style.setProperty('--w', `${arr.el.offsetWidth}px`); if (arr.t === 'don') f.innerHTML = `<i class="cz-dcarta"></i>${arr.n > 1 ? `<b>×${arr.n}</b>` : ''}`; else f.innerHTML = arr.el.querySelector('img,.cz-sin')?.outerHTML || ''; document.body.append(f); arr.el.style.opacity = .35; if (arr.t === 'mano') caja.querySelector('.cz-lado.yo').classList.add('cae'); else for (const u of destinos(arr)) caja.querySelector(`.cz-mesa [data-u="${u}"]`)?.classList.add('cae'); }
+    if (!arr || e.pointerId !== arr.id) return; if (G?.pet !== arr.pet) return suelta(); if (!arr.f) { if (Math.hypot(e.clientX - arr.x, e.clientY - arr.y) < 9) return; const f = arr.f = document.createElement('div'); f.className = 'cz-vuela arr'; const m = arr.el.cloneNode(true); m.removeAttribute('data-u'); m.style.cssText = ''; f.append(m); f.style.setProperty('--w', `${arr.el.offsetWidth}px`); if (arr.t === 'don') f.innerHTML = `<i class="cz-dcarta cz-d${G.yo}"></i>${arr.n > 1 ? `<b>×${arr.n}</b>` : ''}`; else f.innerHTML = arr.el.querySelector('img,.cz-sin')?.outerHTML || ''; document.body.append(f); arr.el.style.opacity = .35; if (arr.t === 'mano') caja.querySelector('.cz-lado.yo').classList.add('cae'); else for (const u of destinos(arr)) caja.querySelector(`.cz-mesa [data-u="${u}"]`)?.classList.add('cae'); }
     arr.f.style.transform = `translate(${e.clientX}px,${e.clientY}px) translate(-50%,-60%)`;
   });
   addEventListener('pointerup', e => {
@@ -169,7 +177,7 @@ export function iniciarCombate(a) {
   const efectos = n => { const [, , kw, ab, m] = EF[n] || [0, 0, [], [], 0]; const l = [...(kw.length ? [`<p><b>${kw.map(claveTxt).join(', ')}</b></p>`] : []), ...ab.filter(x => TIEMPO[x.k[0]] && (x.l.length || x.c || fijo(x))).map(x => `<p><b>${x.k.map(k => TIEMPO[k]).filter(Boolean).join(' / ')}${x.don ? ` · DON!! x${x.don}` : ''}${x.una ? ' · 1 vez por turno' : ''}</b> ${esc([x.si?.length ? `Si ${x.si.map(dicond).join(' y ')}` : '', dilo(x.c), dilo(x.l), fijo(x)].filter(Boolean).join(' → '))}</p>`)]; return (l.join('') || (m ? '' : '<p class="cz-nota">Sin efecto</p>')) + (m ? '<p class="cz-nota">Una parte del efecto de esta carta aún no funciona en la mesa: no se aplicará.</p>' : ''); };
   function hoja() {
     const x = G.abierta, v = G.v, p = G.pet, B = (z, t, e = '') => `<button data-z="${z}" ${e}>${t}</button>`, cap = (h, k = '') => `<div class="cz-capa" data-cierra><div class="cz-hoja ${k}">${h}<button class="cz-x" data-z="cierra" aria-label="Cerrar">${ico('cerrar')}</button></div></div>`;
-    if (x === 'historial') return cap(`<h2>Qué ha pasado</h2><div class="cz-reg">${registro()}</div>`); if (x === 'menu') return cap(`<h2>Partida</h2><div class="cz-ops">${p ? B('rendirse', 'Rendirme') : ''}${B('salir', 'Salir de la partida')}</div>${p ? '' : '<p class="cz-nota">Para rendirte, espera a que te toque decidir.</p>'}`);
+    if (x === 'historial') return cap(`<h2>Qué ha pasado</h2><div class="cz-reg">${registro()}</div>`); if (x === 'menu') return cap(`<h2>Partida</h2><div class="cz-ops">${G.tipo === 'online' ? B('ver-suyo', verSuyo() ? 'Ocultar el diseño del rival' : 'Ver el diseño del rival') : ''}${p ? B('rendirse', 'Rendirme') : ''}${B('salir', 'Salir de la partida')}</div>${p ? '' : '<p class="cz-nota">Para rendirte, espera a que te toque decidir.</p>'}`);
     if (x.basura != null) return cap(`<h2>Descarte de ${esc(v.j[x.basura].nombre)}</h2><div class="cz-rejilla">${v.j[x.basura].basura.slice().reverse().map(c => `<button data-u="${c.u}" data-ver aria-label="${esc(nom(c.n))}">${figura(c)}</button>`).join('') || '<p class="cz-nota">Vacío</p>'}</div>`);
     const c = dela(v, x.u); if (!c) return ''; const d = D.cartas[c.n], mia = enMesa(v, G.yo).some(y => y.u === c.u), enMano = v.j[G.yo].mano.some?.(y => y.u === c.u), sobre = todas(v).some(y => y.u === c.u); let o = '';
     { const t = p?.k === 'turno', L = []; if (t && enMano) L.push(p.jugar.includes(c.u) ? B('jugar', `Jugar · ${c.c} DON!!`, 'class="pri"') : `<p class="cz-nota">Ahora no puedes jugarla (cuesta ${c.c})</p>`); if (t && mia && p.atacar[c.u]) L.push(B('atacar', 'Atacar', 'class="pri"')); if (t && mia && p.don && 'LC'.includes(clase(c.n))) L.push(B('don', 'Dar 1 DON!!', 'data-n="1"'), ...(p.don > 1 ? [B('don', `Dar los ${p.don}`, `data-n="${p.don}"`)] : [])); if (t) for (const [u, i, txt] of p.act) if (u === c.u) L.push(B('act', `Usar efecto: ${esc(txt)}`, `data-i="${i}"`)); o = `<div class="cz-ops">${L.join('')}</div>`; }
@@ -179,6 +187,7 @@ export function iniciarCombate(a) {
   /* ---------- Mazos y meta ---------- */
   function usar(m, callado) { if (!vale(m)) return avisar('Ese mazo no se puede jugar: revisa que lleve 50 cartas permitidas'); mazo = m; localStorage.setItem(K_MAZO, JSON.stringify(m)); if (callado) return; pagina = 'inicio'; pintar(); avisar(`Mazo equipado: ${m.nombre}`); }
   const T = iniciarTaller({ a, D: () => D, EF: () => EF, nom, imagen, efectos, caja, mios, usar, pintar, pagina: () => pagina, equipado: () => mazo, ir: p => { pagina = p; pintar(); } });
+  const M = iniciarMesa({ a: { ...a, lider: () => artLider(mazo.l, mazo.x), color: () => `var(--c${D.cartas[mazo.l][0][0]},#2a7fb9)`, fotoLider: () => imagen(mazo.l, 200, mazo.x?.[mazo.l]) }, caja, pintar, activa: () => dentro && !G && pagina === 'diseno' });
   addEventListener('deshecho', () => { if (dentro && !G && pagina === 'mazos') pintar(true); });
 
   /* ---------- Toques ---------- */
@@ -198,15 +207,16 @@ export function iniciarCombate(a) {
     const d = z.dataset, ab = G?.abierta;
     switch (k) {
       case 'salir': return salir(); case 'meta': T.alMeta(); // sigue
-      case 'inicio': case 'mazos': case 'privada': error = ''; pagina = k; return pintar(); case 'cuenta': return a.pedirCuenta(false, pintar); case 'crear-cuenta': return a.pedirCuenta(true, pintar); case 'ia': return contraIA(); case 'crear': return crear(); case 'cancelar': terminar(); pagina = 'privada'; return pintar();
+      case 'inicio': case 'mazos': case 'diseno': case 'privada': error = ''; pagina = k; return pintar(); case 'cuenta': return a.pedirCuenta(false, pintar); case 'crear-cuenta': return a.pedirCuenta(true, pintar); case 'ia': return contraIA(); case 'crear': return crear(); case 'cancelar': terminar(); pagina = 'privada'; return pintar();
       case 'usar': return usar(metas()[d.i]);
       case 'compartir': { const u = `${location.origin}${location.pathname}#sala=${codigo}`; if (navigator.share) return navigator.share({ title: 'Partida en CartDex', text: `Juega conmigo en CartDex. Código: ${codigo}`, url: u }).catch(() => {}); try { await navigator.clipboard.writeText(u); avisar('Enlace copiado'); } catch { prompt('Copia el enlace', u); } return; }
       case 'revancha': terminar(); return contraIA(); case 'acabar': terminar(); pagina = 'inicio'; return pintar();
       case 'menu': case 'historial': G.abierta = k; return mesa(); case 'ver-mesa': if (G.pet) G.pet.oculta = !G.pet.oculta; return mesa(); case 'cierra': G.abierta = null; return mesa(); case 'basura': G.abierta = { basura: Number(d.l) }; return mesa();
-      case 'rendirse': if (confirm('¿Rendirte?')) responder({ rendirse: 1 }); return; case 'fin': return responder({ t: 'fin' }); case 'si': return responder(true); case 'no': return responder(false); case 'nada': return responder(null); case 'op': return responder(Number(d.i)); case 'vale': return responder(G.sel);
+      case 'ver-suyo': localStorage.setItem(K_VER, verSuyo() ? '0' : '1'); G.abierta = null; mesa(); return viste(G, 1 - G.yo, G.dis?.[1 - G.yo]); case 'rendirse': if (confirm('¿Rendirte?')) responder({ rendirse: 1 }); return; case 'fin': return responder({ t: 'fin' }); case 'si': return responder(true); case 'no': return responder(false); case 'nada': return responder(null); case 'op': return responder(Number(d.i)); case 'vale': return responder(G.sel);
       case 'jugar': return responder({ t: 'jugar', u: ab.u }); case 'atacar': G.ata = ab.u; G.abierta = null; return mesa(); case 'coge-don': { const i = Number(d.i), n = G.don || 0; G.abierta = G.ata = null; G.don = i < n ? n - 1 : Math.min(n + 1, G.pet?.don || 0); return mesa(); } case 'soltar': G.ata = null; G.don = 0; return mesa(); case 'don': return responder({ t: 'don', u: ab.u, n: Number(d.n) }); case 'act': return responder({ t: 'act', u: ab.u, i: Number(d.i) });
     }
   };
+  addEventListener('resize', () => { if (dentro && G?.v?.batalla) { caja.querySelector('.cz-flecha')?.remove(); flecha(); } });
   addEventListener('keydown', e => { if (e.key === 'Escape' && dentro && !G) T.cierra(); if (e.key === 'Escape' && dentro && G && (G.abierta || G.ata || G.don)) { G.abierta = G.ata = null; G.don = 0; mesa(); } });
   return { abrir, cambiaCuenta: () => { if (dentro && !G) pintar(); }, dentro: () => dentro };
 }

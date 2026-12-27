@@ -1,6 +1,7 @@
 // Perfil personalizable: foto, lema, color, vitrina con las mejores cartas y logros. Se comparte en un enlace que lleva los datos dentro.
 import { textoAEnlace, enlaceATexto } from './juego.js';
 import { leerImagen, propia, vars, encuadrar, reducir, pedir } from './imagenes.js';
+import { leerMesa } from './mesa.js';
 import { BANNERS, MARCOS, FONDOS, RANGOS, rango, titulos } from './adornos.js';
 export const TOPE = 9;
 const COLORES = { mar: ['Mar', '#1b7fc0', '#0b3a66'], fuego: ['Fuego', '#e0523a', '#7a1626'], bosque: ['Bosque', '#2f9e68', '#0f4a3a'], uva: ['Uva', '#8a5bd0', '#3a1d70'], noche: ['Noche', '#4a5668', '#141b26'], oro: ['Oro', '#b87a12', '#5c3403'], rosa: ['Rosa', '#d6539a', '#6d1c55'] };
@@ -11,7 +12,7 @@ export function leerPerfil(p) {
     vitrina: [...new Set((Array.isArray(p?.vitrina) ? p.vitrina : []).filter(Number.isInteger))].slice(0, TOPE), mazo: typeof p?.mazo === 'string' && /^[a-z0-9]{6,24}$/.test(p.mazo) ? p.mazo : '', valor: p?.valor ? 1 : 0,
     banner: de(BANNERS, p?.banner), marco: de(MARCOS, p?.marco), fondo: de(FONDOS, p?.fondo), titulo: typeof p?.titulo === 'string' && /^[\w-]{1,24}$/.test(p.titulo) ? p.titulo : '', arte: Number.isInteger(p?.arte) ? p.arte : 0,
     iCara: leerImagen(p?.iCara, 'iCara'), iBanner: leerImagen(p?.iBanner, 'iBanner'), iFondo: leerImagen(p?.iFondo, 'iFondo'), pag: p?.pag === 'color' || p?.pag === 'imagen' ? p.pag : '', fonT: p?.fonT ? 1 : 0,
-    alias: typeof p?.alias === 'string' && /^[a-z0-9._-]{3,20}$/.test(p.alias) ? p.alias : '', noCmp: p?.noCmp ? 1 : 0 };
+    alias: typeof p?.alias === 'string' && /^[a-z0-9._-]{3,20}$/.test(p.alias) ? p.alias : '', noCmp: p?.noCmp ? 1 : 0, mesa: leerMesa(p?.mesa) };
 }
 // id: [icono, nombre, cómo se consigue, ¿lo tiene?]
 const LOGROS = {
