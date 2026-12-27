@@ -1,8 +1,9 @@
 // Red primero (precios y app al día); si no hay conexión, lo último guardado. El OCR no cambia: caché primero.
+importScripts('avisos-sw.js');
 const CACHE = 'op-5';
-const BASE = ['./', 'app.js', 'ocr.js', 'sync.js', 'mazos.js', 'simulador.js', 'extras.js', 'juego.js', 'vision.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'firebase-config.js', 'privacidad.html', 'estilo.css', 'lib/archivo.woff2', 'manifest.webmanifest', 'icono-192.png', 'datos/cartas.json', 'datos/mazos.json', 'datos/meta.json'];
+const BASE = ['./', 'app.js', 'ocr.js', 'sync.js', 'mazos.js', 'simulador.js', 'extras.js', 'juego.js', 'vision.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'avisos-sw.js', 'firebase-config.js', 'privacidad.html', 'estilo.css', 'lib/archivo.woff2', 'manifest.webmanifest', 'icono-192.png', 'datos/cartas.json', 'datos/mazos.json', 'datos/meta.json', 'datos/calendario.json'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE && x !== 'op-avisos').map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;

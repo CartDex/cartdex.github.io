@@ -15,6 +15,9 @@ fs.writeFileSync(path.join(DIAS, hoy + '.json'), JSON.stringify(Object.fromEntri
 
 const todos = fs.readdirSync(DIAS).filter(f => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort().map(f => f.slice(0, 10));
 const dias = todos.filter((f, i) => i >= todos.length - DIARIOS || i === 0 || Math.floor(Date.parse(f) / 6048e5) !== Math.floor(Date.parse(todos[i - 1]) / 6048e5));
+// Precios de hace una semana, para el resumen semanal: el día guardado más cercano, entre 6 y 9 días atrás
+const hace = f => Math.round((Date.parse(hoy) - Date.parse(f)) / 864e5), sem = todos.filter(f => hace(f) >= 6 && hace(f) <= 9).sort((a, b) => Math.abs(hace(a) - 7) - Math.abs(hace(b) - 7))[0], SEM = path.join(RAIZ, 'web/datos/semana.json');
+if (sem) fs.writeFileSync(SEM, `{"f":"${sem}","p":${fs.readFileSync(path.join(DIAS, sem + '.json'), 'utf8')}}`); else fs.rmSync(SEM, { force: true });
 const trozos = Array.from({ length: TROZOS }, () => ({ f: dias, p: {} }));
 dias.forEach((f, i) => {
   for (const [id, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(DIAS, f + '.json'), 'utf8')))) (trozos[id % TROZOS].p[id] ??= Array(dias.length).fill(0))[i] = v;

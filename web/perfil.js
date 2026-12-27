@@ -10,7 +10,8 @@ export function leerPerfil(p) {
   return { nombre: texto(p?.nombre, 24), lema: texto(p?.lema, 120), color: Object.hasOwn(COLORES, p?.color) ? p.color : 'mar', cara: Number.isInteger(p?.cara) ? p.cara : 0,
     vitrina: [...new Set((Array.isArray(p?.vitrina) ? p.vitrina : []).filter(Number.isInteger))].slice(0, TOPE), mazo: typeof p?.mazo === 'string' && /^[a-z0-9]{6,24}$/.test(p.mazo) ? p.mazo : '', valor: p?.valor ? 1 : 0,
     banner: de(BANNERS, p?.banner), marco: de(MARCOS, p?.marco), fondo: de(FONDOS, p?.fondo), titulo: typeof p?.titulo === 'string' && /^[\w-]{1,24}$/.test(p.titulo) ? p.titulo : '', arte: Number.isInteger(p?.arte) ? p.arte : 0,
-    iCara: leerImagen(p?.iCara, 'iCara'), iBanner: leerImagen(p?.iBanner, 'iBanner'), iFondo: leerImagen(p?.iFondo, 'iFondo'), pag: p?.pag === 'color' || p?.pag === 'imagen' ? p.pag : '', fonT: p?.fonT ? 1 : 0 };
+    iCara: leerImagen(p?.iCara, 'iCara'), iBanner: leerImagen(p?.iBanner, 'iBanner'), iFondo: leerImagen(p?.iFondo, 'iFondo'), pag: p?.pag === 'color' || p?.pag === 'imagen' ? p.pag : '', fonT: p?.fonT ? 1 : 0,
+    alias: typeof p?.alias === 'string' && /^[a-z0-9._-]{3,20}$/.test(p.alias) ? p.alias : '', noCmp: p?.noCmp ? 1 : 0 };
 }
 // id: [icono, nombre, cómo se consigue, ¿lo tiene?]
 const LOGROS = {
@@ -169,10 +170,11 @@ export function iniciarPerfil(x) {
     const v = p.vitrina.filter(i => carta(i)); if (v.length >= TOPE) return avisar(`Tu vitrina está llena (${TOPE}). Cambia alguna en tu perfil`); p.vitrina = [...v, id]; guardar(); avisar('Puesta en tu vitrina');
   }
 
+  const aLista = v => [1, v.nombre, v.lema, v.color, v.cara, v.vitrina, v.num, v.valor, v.lider, v.logros, v.banner, v.marco, v.fondo, v.titulo, v.arte, v.puntos, v.medallas];
   async function compartir() {
-    const v = visible(), num = v.num; let url;
-    try { url = `${location.origin}${location.pathname}#perfil=${await textoAEnlace(JSON.stringify([1, v.nombre, v.lema, v.color, v.cara, v.vitrina, num, v.valor, v.lider, v.logros, v.banner, v.marco, v.fondo, v.titulo, v.arte, v.puntos, v.medallas]))}`; } catch { return avisar('Este navegador no permite crear el enlace'); }
-    ficha.innerHTML = `${cab('Compartir perfil')}<p>Quien abra el enlace verá tu nombre, tu título, tu vitrina, tus medallas, tus logros y tus números${v.valor != null ? ', también <b>cuánto vale tu colección</b>' : ''}. No necesita cuenta.</p><p class="suave">Es una foto de hoy: si cambias tu perfil, comparte otro enlace.</p>${v.iCara || v.iBanner ? '<p class="suave">En el enlace no caben las imágenes que has subido: en su lugar salen tus cartas y tu color. En «Imagen» sí se ven.</p>' : ''}<div class="acc"><button class="pri" data-enlace>${navigator.share ? 'Compartir enlace' : 'Copiar enlace'}</button><button data-imagen>Imagen</button></div>`;
+    const v = visible(); let url;
+    try { url = `${location.origin}${location.pathname}#perfil=${await textoAEnlace(JSON.stringify(aLista(v)))}`; } catch { return avisar('Este navegador no permite crear el enlace'); }
+    ficha.innerHTML = `${cab('Compartir perfil')}<p>Quien abra el enlace verá tu nombre, tu título, tu vitrina, tus medallas, tus logros y tus números${v.valor != null ? ', también <b>cuánto vale tu colección</b>' : ''}. No necesita cuenta.</p><p class="suave">Es una foto de hoy: si cambias tu perfil, comparte otro enlace${v.alias ? '' : ', o activa tu perfil público en Amigos para que esté siempre al día'}.</p>${v.iCara || v.iBanner ? '<p class="suave">En el enlace no caben las imágenes que has subido: en su lugar salen tus cartas y tu color. En «Imagen» sí se ven.</p>' : ''}<div class="acc"><button class="pri" data-enlace>${navigator.share ? 'Compartir enlace' : 'Copiar enlace'}</button><button data-imagen>Imagen</button></div>`;
     ficha.onclick = async e => {
       const b = e.target.closest('[data-enlace],[data-imagen]'); if (!b) return comunes(e);
       try {
@@ -203,12 +205,18 @@ export function iniciarPerfil(x) {
     k.forEach((c, i) => { const F = Math.floor(i / col), en = F === fil - 1 ? n - F * col : col, X = (W - en * w - aire * (en - 1)) / 2 + i % col * (w + aire), y = y0 + F * (h + aire); g.save(); g.beginPath(); g.roundRect(X, y, w, h, w * .045); g.shadowColor = '#0008'; g.shadowBlur = 24; g.shadowOffsetY = 8; g.fillStyle = '#0003'; g.fill(); g.shadowColor = 'transparent'; g.clip(); if (fotos[i]) g.drawImage(fotos[i], X, y, w, h); else letra(c.nombre, X + 14, y + 20, 26, 700, 1, w - 28); g.restore(); });
     letra(location.host, M, H - 62, 28, 700, .85); return new Promise((s, e) => z.toBlob(o => o ? s(o) : e(new Error('imagen')), 'image/png'));
   }
-  // Perfil que llega en un enlace: se valida todo, lo ha podido escribir cualquiera
+  // Perfil de otra persona: se valida todo, lo ha podido escribir cualquiera
+  function leerPublico(l) {
+    try {
+      const [ver, nombre, lema, color, cara, vitrina, num, valor, lider, logros, banner, marco, fondo, titulo, arte, puntos, medallas] = l; if (ver !== 1) return null;
+      const v = { ...leerPerfil({ nombre, lema, color, cara, vitrina, banner, marco, fondo, titulo, arte }), puntos: puntos == null ? null : entero(puntos), medallas: sets().map(s => s.id).filter(i => Array.isArray(medallas) && medallas.includes(i)), num: [0, 1, 2, 3, 4].map(i => entero(num?.[i])), valor: valor == null ? null : entero(valor), lider: COD.test(lider?.[0]) ? [lider[0], texto(lider[1], 40)] : null, logros: Object.keys(LOGROS).filter(k => Array.isArray(logros) && logros.includes(k)) };
+      v.tit = titulos(sets()).find(t => t.id === v.titulo); v.nombre ||= 'Perfil'; v.vitrina = v.vitrina.filter(i => carta(i));
+      return v;
+    } catch { return null; }
+  }
   async function desdeEnlace() {
     if (!location.hash.startsWith('#perfil=') || !cartas().length) return false; const h = location.hash.slice(8); history.replaceState(null, '', location.pathname);
-    let v; try { const [ver, nombre, lema, color, cara, vitrina, num, valor, lider, logros, banner, marco, fondo, titulo, arte, puntos, medallas] = JSON.parse(await enlaceATexto(h)); if (ver !== 1) throw 0;
-      v = { ...leerPerfil({ nombre, lema, color, cara, vitrina, banner, marco, fondo, titulo, arte }), puntos: puntos == null ? null : entero(puntos), medallas: sets().map(s => s.id).filter(i => Array.isArray(medallas) && medallas.includes(i)), num: [0, 1, 2, 3, 4].map(i => entero(num?.[i])), valor: valor == null ? null : entero(valor), lider: COD.test(lider?.[0]) ? [lider[0], texto(lider[1], 40)] : null, logros: Object.keys(LOGROS).filter(k => Array.isArray(logros) && logros.includes(k)) };
-      v.tit = titulos(sets()).find(t => t.id === v.titulo); v.nombre ||= 'Perfil'; v.vitrina = v.vitrina.filter(i => carta(i)); } catch { avisar('Ese enlace está cortado o no se puede leer'); return true; }
+    let v = null; try { v = leerPublico(JSON.parse(await enlaceATexto(h))); } catch { /* cortado */ } if (!v) { avisar('Ese enlace está cortado o no se puede leer'); return true; }
     ficha.innerHTML = `${cab('Perfil compartido')}<div class="ajeno">${pinta(v, false)}</div>`; ficha.onclick = comunes; mostrar(); return true;
   }
   $('#b-perfil').onclick = $('#b-yo').onclick = () => { irA('perfil'); pintar(); };
@@ -225,5 +233,6 @@ export function iniciarPerfil(x) {
     for (const t of ['pointerleave', 'pointerup', 'pointercancel']) document.addEventListener(t, suelta);
   }
   addEventListener('hashchange', desdeEnlace);
-  return { pintar, desdeEnlace, enVitrina, alternar };
+  const mini = (v, a, nota) => `${retrato(v)}<span><b>${esc(v.nombre)}</b>${chapa(v.tit)}<small>${esc(a)}</small><small>${esc(nota)}</small></span>`;
+  return { pintar, desdeEnlace, enVitrina, alternar, leerPublico, mini, publico: () => aLista(visible()), ajeno: v => pinta(v, false) };
 }

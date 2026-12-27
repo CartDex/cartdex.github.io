@@ -14,9 +14,15 @@ export async function comprimir(d) {
   const t = JSON.stringify(d); if (typeof CompressionStream === 'undefined') return 'j' + t;
   const u = await flujo(new TextEncoder().encode(t), new CompressionStream('deflate-raw')); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return 'z' + btoa(s);
 }
-export async function abrir(s) {
+// Con tope: lo que escriben otros podría ocupar muchísimo al descomprimirse
+async function inflar(u, tope) {
+  const r = new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), l = []; let n = 0;
+  for (;;) { const { done, value } = await r.read(); if (done) break; if ((n += value.length) > tope) { r.cancel(); throw new Error('Los datos no son válidos'); } l.push(value); }
+  return new Uint8Array(await new Blob(l).arrayBuffer());
+}
+export async function abrir(s, tope = 6e7) {
   if (s[0] === 'j') return JSON.parse(s.slice(1)); if (typeof DecompressionStream === 'undefined') throw new Error('Este navegador es demasiado antiguo');
-  return JSON.parse(new TextDecoder().decode(await flujo(Uint8Array.from(atob(s.slice(1)), c => c.charCodeAt(0)), new DecompressionStream('deflate-raw'))));
+  return JSON.parse(new TextDecoder().decode(await inflar(Uint8Array.from(atob(s.slice(1)), c => c.charCodeAt(0)), tope)));
 }
 const TEXTOS = { 'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request': '', 'auth/user-cancelled': '', 'auth/popup-blocked': 'El navegador ha bloqueado la ventana de Google. Permite las ventanas emergentes y prueba otra vez', 'auth/network-request-failed': 'Sin conexión',
   'auth/unauthorized-domain': 'Desde esta dirección no se puede entrar con Google', 'auth/operation-not-supported-in-this-environment': 'Abre CartDex en Chrome o Safari para entrar con Google', 'auth/web-storage-unsupported': 'El navegador bloquea las cookies y no se puede entrar', 'auth/user-mismatch': 'Has elegido otra cuenta de Google',
@@ -72,7 +78,14 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
   };
   c.salir = async () => { const { U, auth } = await c.preparar(); await U.signOut(auth); poner(null); };
   // Se confirma quién es antes de borrar; los datos se borran antes que la cuenta
-  c.borrar = async actual => { const { U, F, auth, db } = await c.preparar(); try { const u = auth.currentUser; await confirmar(U, u, actual); await F.deleteDoc(F.doc(db, 'usuarios', u.uid)); await U.deleteUser(u); poner(null); } catch (e) { throw traducir(e); } };
+  // Perfil público: un documento por nombre, que cualquiera puede abrir si lo conoce
+  c.verPublico = async a => { const { F, db } = await c.preparar(); let s; try { s = await F.getDoc(F.doc(db, 'publicos', a)); } catch (e) { throw traducir(e); } return s.exists() ? abrir(String(s.data().z || ''), 4e6) : null; };
+  c.publicar = async (a, datos) => {
+    const { F, db } = await c.preparar(), uid = c.quien?.uid; if (!uid) throw new Error('Entra en tu cuenta'); const ref = F.doc(db, 'publicos', a), z = await comprimir(datos); if (z.length > 390000) throw new Error('Tienes demasiadas cartas para publicarlas');
+    try { const s = await F.getDoc(ref); if (s.exists() && s.data().uid !== uid) throw new Error('Ese nombre ya está cogido, prueba otro'); await F.setDoc(ref, { uid, v: 1, z, t: F.serverTimestamp() }); } catch (e) { throw traducir(e); }
+  };
+  c.despublicar = async a => { const { F, db } = await c.preparar(); try { await F.deleteDoc(F.doc(db, 'publicos', a)); } catch (e) { throw traducir(e); } };
+  c.borrar = async (actual, alias) => { const { U, F, auth, db } = await c.preparar(); try { const u = auth.currentUser; await confirmar(U, u, actual); if (alias) await F.deleteDoc(F.doc(db, 'publicos', alias)); await F.deleteDoc(F.doc(db, 'usuarios', u.uid)); await U.deleteUser(u); poner(null); } catch (e) { throw traducir(e); } };
   // Una vuelta de sincronización: mezcla lo de aquí con la nube sin perder cambios de ningún lado
   c.vuelta = async (st, { leer, poner: aplicar, limpiar, guardarEstado }) => {
     const { F, db } = await c.preparar(), sigue = () => c.quien?.uid === st.uid; if (!sigue()) return false;

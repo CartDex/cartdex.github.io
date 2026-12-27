@@ -8,5 +8,14 @@ service cloud.firestore {
       allow create, update: if mia() && request.resource.data.keys().hasOnly(['v', 'z', 't']) && request.resource.data.v is int
         && request.resource.data.z is string && request.resource.data.z.size() < 1000000 && request.resource.data.t == request.time;
     }
+    // Perfil público, solo si la persona lo activa. Se abre sabiendo el nombre, pero no se puede pedir la lista entera.
+    // El nombre es de quien lo coge primero; solo esa persona puede cambiarlo o borrarlo
+    match /publicos/{alias} {
+      allow get: if true;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create, update: if request.auth != null && request.resource.data.uid == request.auth.uid && (resource == null || resource.data.uid == request.auth.uid)
+        && alias.matches('^[a-z0-9._-]{3,20}$') && request.resource.data.keys().hasOnly(['uid', 'v', 'z', 't']) && request.resource.data.v == 1
+        && request.resource.data.z is string && request.resource.data.z.size() < 400000 && request.resource.data.t == request.time;
+    }
   }
 }

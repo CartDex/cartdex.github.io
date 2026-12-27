@@ -19,6 +19,8 @@ jobs:
       - run: node mazos.js
       - id: h
         run: node historial.js historial
+      # Fechas de lanzamiento; si la web oficial no responde se usa lo último guardado
+      - run: node calendario.js historial
       # Miniaturas para reconocer las cartas de un mazo en una foto; las nuevas se guardan en el historial
       - continue-on-error: true
         timeout-minutes: 3

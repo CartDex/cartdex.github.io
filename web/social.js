@@ -1,0 +1,80 @@
+// Amigos: perfiles públicos y comparación de repetidas y faltantes. Solo compara, no gestiona cambios.
+export const ALIAS = /^[a-z0-9._-]{3,20}$/;
+export const limpiarAlias = t => String(t || '').trim().toLowerCase().replace(/^@/, '');
+// Lista [[carta, cantidad]] que ha podido escribir cualquiera
+export const leerCartas = l => new Map((Array.isArray(l) ? l : []).slice(0, 20000).filter(x => Number.isInteger(x?.[0]) && Number.isInteger(x[1]) && x[1] > 0).map(([i, n]) => [i, Math.min(9999, n)]));
+export function comparar(mias, suyas) {
+  const sobra = (a, b) => [...a].filter(([i, n]) => n > 1 && !b.has(i)).map(([i, n]) => [i, n - 1]);
+  return { tiene: sobra(suyas, mias), tengo: sobra(mias, suyas), comun: [...mias.keys()].filter(i => suyas.has(i)).length };
+}
+
+export function iniciarSocial(x) {
+  const { $, esc, ico, eur, avisar, guardar, fila, carta, perfil, ficha, mostrar, comunes } = x, P = () => x.mis().perfil, cache = new Map();
+  const URLde = a => `${location.origin}${location.pathname}#u=${a}`, cab = (t, s = '') => `<div class="cab"><h2>${t}${s && `<small class="suave">${s}</small>`}</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>`;
+  async function traer(a, fresco) {
+    const c = cache.get(a); if (c && !fresco && Date.now() - c.t < 3e5) return c.d; const d = await x.cuenta.verPublico(a); let r = null;
+    if (d) { const v = perfil.leerPublico(d.p); r = v && { v, f: /^\d{4}-\d\d-\d\d$/.test(d.f) ? d.f : '', cartas: Array.isArray(d.r) ? leerCartas(d.r) : null }; }
+    cache.set(a, { t: Date.now(), d: r }); return r;
+  }
+  /* ---------- Mi perfil público ---------- */
+  let pub = null, reloj, ultimo = 0;
+  function datosPublicos() { const m = [...x.mias()].map(([i, n]) => [i, n]); return { p: perfil.publico(), f: new Date().toISOString().slice(0, 10), ...(P().noCmp ? {} : { r: m }) }; }
+  // Se sube solo cuando algo ha cambiado, y como mucho una vez cada 30 segundos
+  async function publicar(ya) {
+    const q = x.quien(), a = P().alias; if (!q || !a || !x.hay()) return; const k = 'op-pub-' + q.uid, d = datosPublicos(), s = JSON.stringify([a, d]); let h = 0; for (let i = 0; i < s.length; i++) h = Math.imul(h, 31) + s.charCodeAt(i) | 0; h = `${a} ${h} ${s.length}`;
+    if (!ya && localStorage.getItem(k) === h) return; const falta = ultimo + 3e4 - Date.now(); if (!ya && falta > 0) { clearTimeout(reloj); reloj = setTimeout(publicar, falta); return; }
+    ultimo = Date.now(); try { await x.cuenta.publicar(a, d); localStorage.setItem(k, h); pub = ''; } catch (e) { pub = e.message; if (ya) throw e; }
+  }
+  function formAlias() {
+    const p = P(), ya = p.alias; ficha.innerHTML = `${cab(ya ? 'Mi perfil público' : 'Activar mi perfil público')}<p>Cualquiera que sepa tu nombre público podrá ver tu perfil, siempre al día: nombre, vitrina, medallas, logros y números. <b>Nunca se ve lo que pagaste, tus ventas ni tu correo.</b></p>
+      <form><div class="campos una"><label>Nombre público<input name="alias" required maxlength="20" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="Por ejemplo: zoro92" value="${esc(ya || x.quien()?.usuario || '')}"></label></div>
+      <label class="rapido"><span>Dejar que comparen cartas<small>Se verá qué cartas tienes y cuántas repetidas</small></span><input type="checkbox" role="switch" name="cmp"${p.noCmp ? '' : ' checked'}></label><p class="suave">${p.valor ? 'También se ve cuánto vale tu colección, porque lo tienes activado en tu perfil. ' : ''}Las imágenes que has subido no salen: en su lugar se ven tus cartas.</p>
+      <p class="baja" role="alert" hidden></p><div class="acc varias"><button class="pri">${ya ? 'Guardar' : 'Activar'}</button>${ya ? '<button type="button" class="baja" data-apagar>Dejar de ser público</button>' : ''}</div></form>`;
+    const f = ficha.querySelector('form'), e = f.querySelector('[role=alert]'), b = f.querySelector('.pri'), mal = t => { e.textContent = t + '.'; e.hidden = false; b.disabled = false; };
+    ficha.onclick = async y => { if (!y.target.closest('[data-apagar]')) return comunes(y); try { await x.cuenta.despublicar(P().alias); P().alias = ''; localStorage.removeItem('op-pub-' + x.quien().uid); ficha.close(); guardar(); pintar(); avisar('Tu perfil ya no es público'); } catch (z) { mal(z.message); } };
+    f.onsubmit = async y => {
+      y.preventDefault(); if (!x.quien()) return; e.hidden = true; b.disabled = true; const a = limpiarAlias(f.alias.value); if (!ALIAS.test(a)) return mal('Entre 3 y 20 caracteres: letras sin acentos, números, puntos o guiones');
+      const antes = P().alias, no = P().noCmp; P().alias = a; P().noCmp = f.cmp.checked ? 0 : 1;
+      try { await publicar(true); if (antes && antes !== a) await x.cuenta.despublicar(antes).catch(() => {}); } catch (z) { P().alias = antes; P().noCmp = no; return mal(z.message); }
+      ficha.close(); guardar(); pintar(); avisar(antes ? 'Guardado' : 'Tu perfil ya es público');
+    };
+    mostrar();
+  }
+  async function compartir() { const url = URLde(P().alias); try { if (navigator.share) await navigator.share({ title: 'Mi perfil en CartDex', url }); else { await navigator.clipboard.writeText(url); avisar('Enlace copiado'); } } catch (e) { if (e.name !== 'AbortError') prompt('Copia el enlace:', url); } }
+
+  /* ---------- Página de amigos ---------- */
+  function pintar() {
+    const c = $('#amigos'); if (!c) return; if (!x.quien()) { c.innerHTML = x.muro(); return; } const a = P().alias, l = x.mis().amigos;
+    c.innerHTML = `<div class="panel publico">${a ? `<p><b>Tu nombre público es @${esc(a)}</b><small class="suave">${P().noCmp ? 'No dejas comparar tus cartas' : 'Tus amigos pueden comparar cartas contigo'}${pub ? `. No se ha podido actualizar: ${esc(pub)}` : ''}</small></p><div class="acc varias"><button data-compartir-yo class="pri">Compartir</button><button data-alias>Cambiar</button></div>` : `<p><b>Tu perfil es privado</b><small class="suave">Actívalo para que tus amigos te encuentren y comparen cartas contigo.</small></p><div class="acc"><button class="pri" data-alias>Activar perfil público</button></div>`}</div>
+      <form id="f-amigo"><input name="a" placeholder="Nombre público de tu amigo" autocapitalize="none" spellcheck="false" autocomplete="off" maxlength="21" aria-label="Nombre público de tu amigo" required><button class="pri">Buscar</button></form>
+      <h2 class="sub">Mis amigos <small>${l.length}</small></h2><div class="amigos">${l.map(i => `<button class="amigo" data-ver="${esc(i)}"><span class="suave">@${esc(i)}</span></button>`).join('') || '<p class="suave">Todavía no sigues a nadie. Pídele a un amigo su nombre público y búscalo aquí. No se le avisa de que lo añades.</p>'}</div>`;
+    for (const b of c.querySelectorAll('.amigo')) traer(b.dataset.ver).then(d => { if (d) b.innerHTML = perfil.mini(d.v, '@' + b.dataset.ver, d.cartas ? (k => `${k.tiene.length} repetidas que te faltan · ${k.tengo.length} tuyas que le faltan`)(comparar(x.mias(), d.cartas)) : 'No comparte sus cartas'); else b.innerHTML = `<span><b>@${esc(b.dataset.ver)}</b><small>Ya no es público</small></span>`; }, e => { b.innerHTML = `<span><b>@${esc(b.dataset.ver)}</b><small>${esc(e.message)}</small></span>`; });
+  }
+  async function ver(a) {
+    a = limpiarAlias(a); if (!ALIAS.test(a)) return avisar('Ese nombre no es válido'); ficha.innerHTML = `${cab('@' + a)}<p class="suave">Buscando…</p>`; ficha.onclick = comunes; mostrar(); let d;
+    try { d = await traer(a, true); } catch (e) { ficha.innerHTML = `${cab('@' + a)}<p class="aviso">No se ha podido abrir: ${esc(e.message)}.</p>`; return; }
+    if (!d) { ficha.innerHTML = `${cab('@' + a)}<p>No hay ningún perfil público con ese nombre.</p><p class="suave">Comprueba que está bien escrito y que esa persona ha activado su perfil público en Portafolio → Amigos.</p>${x.mis().amigos.includes(a) ? '<div class="acc"><button data-quitar>Quitar de mis amigos</button></div>' : ''}`; ficha.onclick = e => e.target.closest('[data-quitar]') ? quitar(a) : comunes(e); return; }
+    const yo = P().alias === a, es = x.mis().amigos.includes(a);
+    ficha.innerHTML = `${cab('@' + esc(a), d.f ? `Al día del ${new Date(d.f + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}` : '')}<div class="acc varias">${yo ? '<p class="suave">Así te ven los demás.</p>' : `${d.cartas ? `<button class="pri" data-comparar${x.quien() ? '' : ' data-acceso'}>Comparar cartas</button>` : ''}<button data-${es ? 'quitar' : 'seguir'}${x.quien() ? '' : ' data-acceso'}>${es ? 'Quitar de amigos' : 'Añadir a amigos'}</button>`}</div><div class="ajeno">${perfil.ajeno(d.v)}</div>`;
+    ficha.onclick = e => { if (e.target.closest('[data-seguir]')) { if (x.mis().amigos.length >= 100) return avisar('Puedes tener hasta 100 amigos'); x.mis().amigos.push(a); ficha.close(); guardar(); pintar(); return avisar(`@${a} está en tus amigos`); } if (e.target.closest('[data-quitar]')) return quitar(a); if (e.target.closest('[data-comparar]')) return verComparacion(a, d); comunes(e); };
+  }
+  function quitar(a) { x.mis().amigos = x.mis().amigos.filter(i => i !== a); ficha.close(); guardar(`@${a} ya no está en tus amigos`); pintar(); }
+  function verComparacion(a, d) {
+    const k = comparar(x.mias(), d.cartas), quiero = new Set(x.mis().deseos); let lado = 'tiene', set = '', tope = 40; const nombre = esc(d.v.nombre);
+    const cartas = l => l.filter(([i]) => carta(i)).map(([i, n]) => ({ c: carta(i), n })).sort((p, q) => quiero.has(q.c.id) - quiero.has(p.c.id) || (q.c.precio || 0) - (p.c.precio || 0)), L = { tiene: cartas(k.tiene), tengo: cartas(k.tengo) };
+    const dibujar = () => {
+      const sets = [...new Set(L[lado].map(y => y.c.set))].sort((p, q) => p.localeCompare(q, 'es', { numeric: true })); if (!sets.includes(set)) set = ''; const l = L[lado].filter(y => !set || y.c.set === set);
+      ficha.innerHTML = `${cab('Comparar con ' + nombre, `${k.comun} ${k.comun === 1 ? 'carta' : 'cartas'} en común`)}<div class="idioma"><button data-lado="tiene" aria-pressed="${lado === 'tiene'}">Te faltan (${L.tiene.length})</button><button data-lado="tengo" aria-pressed="${lado === 'tengo'}">Le faltan (${L.tengo.length})</button></div>
+        <p class="suave">${lado === 'tiene' ? `Cartas que ${nombre} tiene repetidas y tú no tienes.` : `Cartas que tú tienes repetidas y ${nombre} no tiene.`} Cada versión e idioma cuenta por separado.</p>
+        ${sets.length > 1 ? `<label class="campo">Colección<select><option value="">Todas</option>${sets.map(s => `<option${s === set ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label>` : ''}
+        <div>${l.slice(0, tope).map(y => fila(y.c, y.c.precio ? eur(y.c.precio) : '', `<small>${y.n} ${y.n === 1 ? 'repetida' : 'repetidas'}</small>${lado === 'tiene' && quiero.has(y.c.id) ? '<small class="sube">✓ La buscas</small>' : ''}`)).join('') || '<p class="suave">Ninguna por ahora.</p>'}</div>${l.length > tope ? `<div class="acc"><button data-mas>Ver más (${l.length - tope})</button></div>` : ''}<div class="acc"><button data-volver>Volver a su perfil</button></div>`;
+      const s = ficha.querySelector('select'); if (s) s.onchange = () => { set = s.value; tope = 40; dibujar(); };
+    };
+    ficha.onclick = e => { const b = e.target.closest('button'); if (b?.dataset.lado) { lado = b.dataset.lado; tope = 40; return dibujar(); } if (b && 'mas' in b.dataset) { tope += 100; return dibujar(); } if (b && 'volver' in b.dataset) return ver(a); comunes(e); }; dibujar(); mostrar();
+  }
+  $('#v-otra').addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (!d) return; if ('alias' in d) formAlias(); if ('compartirYo' in d) compartir(); if (d.ver) ver(d.ver); });
+  $('#v-otra').addEventListener('submit', e => { if (e.target.id !== 'f-amigo') return; e.preventDefault(); ver(e.target.a.value); });
+  function desdeEnlace() { if (!location.hash.startsWith('#u=') || !x.hay()) return false; let a = ''; try { a = decodeURIComponent(location.hash.slice(3)); } catch { /* no vale */ } history.replaceState(null, '', location.pathname); if (!x.cuenta) return false; ver(a); return true; }
+  addEventListener('hashchange', desdeEnlace);
+  return { pintar, publicar, desdeEnlace, ver };
+}
