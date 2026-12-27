@@ -43,6 +43,7 @@ export function iniciarPerfil(x) {
   function pintar() {
     const p = P(), v = { ...p, vitrina: p.vitrina.filter(i => carta(i)) };
     $('#b-perfil').innerHTML = `${retrato(v)}<span><b>${esc(p.nombre || x.apodo() || 'Tu perfil')}</b><small>${p.vitrina.length ? 'Ver mi perfil y mi vitrina' : 'Crea tu perfil y enseña tus mejores cartas'}</small></span>`; $('#b-perfil').style = `--c1:${COLORES[p.color][1]};--c2:${COLORES[p.color][2]}`;
+    $('#b-yo').innerHTML = `${retrato(v)}<span>${esc(p.nombre || x.apodo() || 'Mi perfil')}</span>`; $('#b-yo').style = $('#b-perfil').getAttribute('style');
     if (!$('#v-perfil').hidden && cartas().length) $('#perfil').innerHTML = pinta(visible(), true);
   }
   const cab = (t, nota = '') => `<div class="cab"><h2>${t}${nota && `<small class="suave">${nota}</small>`}</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>`;
@@ -127,7 +128,7 @@ export function iniciarPerfil(x) {
       v.nombre ||= 'Perfil'; v.vitrina = v.vitrina.filter(i => carta(i)); } catch { avisar('Ese enlace está cortado o no se puede leer'); return true; }
     ficha.innerHTML = `${cab('Perfil compartido')}<div class="ajeno">${pinta(v, false)}</div>`; ficha.onclick = comunes; mostrar(); return true;
   }
-  $('#b-perfil').onclick = () => { irA('perfil'); pintar(); };
+  $('#b-perfil').onclick = $('#b-yo').onclick = () => { irA('perfil'); pintar(); };
   $('#v-perfil').onclick = e => {
     const d = e.target.closest('button')?.dataset; if (!d) return;
     if ('volver' in d) return irA('portafolio'); if ('editar' in d) return editar(); if ('compartir' in d) return compartir(); if ('vitrina' in d) return elegir(); if ('escanear' in d) return irA('escanear');

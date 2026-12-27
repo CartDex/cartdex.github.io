@@ -698,8 +698,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && flu
 
 /* ---------- Resto de pantallas ---------- */
 function irA(v) {
-  for (const b of document.querySelectorAll('nav button')) { const si = b.dataset.v === v; si ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); $('#v-' + b.dataset.v).hidden = !si; }
-  $('#v-perfil').hidden = v !== 'perfil'; if (v === 'perfil') document.querySelector('nav [data-v=portafolio]').setAttribute('aria-current', 'page');
+  for (const b of document.querySelectorAll('nav [data-v]')) { const si = b.dataset.v === v; si ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); $('#v-' + b.dataset.v).hidden = !si; }
+  $('#v-perfil').hidden = v !== 'perfil'; v === 'perfil' ? $('#b-yo').setAttribute('aria-current', 'page') : $('#b-yo').removeAttribute('aria-current');
+  if (v === 'perfil' && !matchMedia('(min-width:900px)').matches) document.querySelector('nav [data-v=portafolio]').setAttribute('aria-current', 'page');
   if (v !== 'escanear' && flujo) apagar();
   scrollTo(0, 0); if (v === 'mazos') mazos.pintar(); if (v === 'buscar') { buscar(); if (matchMedia('(hover:hover)').matches) $('#q').focus(); }
 }
@@ -903,6 +904,7 @@ if (cuenta) {
   };
   if (cuenta.quien) cuenta.preparar().then(pintarSinc, () => {});
 }
+$('#b-ajustes2').onclick = () => $('#b-ajustes').click();
 $('#privacidad').hidden = !cuenta; ponerCuenta();
 
 try {
