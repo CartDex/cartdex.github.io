@@ -43,3 +43,4 @@ dialog::backdrop{background:#000a}
 .rejilla b{display:block;font-size:.82rem;margin-top:4px}.rejilla small{display:block;font-size:.78rem;color:var(--suave);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #album h3{font-size:1rem;margin:18px 0 0}#album h3 small{color:var(--suave);font-weight:400}.set small{text-align:right}
 .rejilla small:nth-of-type(1):not(:last-child){white-space:normal}.cuenta{margin-top:10px}
+.tipos{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.tipos button{padding:6px 11px;min-height:40px;border-radius:20px;font-size:.88rem;gap:5px}.tipos small{color:var(--suave)}.tipos [aria-pressed=true]{background:var(--oro);border-color:var(--oro);color:#1a1405;font-weight:700}.tipos [aria-pressed=true] small{color:inherit}
