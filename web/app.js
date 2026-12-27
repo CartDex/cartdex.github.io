@@ -1,5 +1,6 @@
 import { ZONA, variantes, extraerCodigo } from './ocr.js';
 import { iniciarMazos } from './mazos.js';
+import { iniciarCombate } from './combate.js';
 import { empaquetar, desempaquetar } from './juego.js';
 import { iniciarEmpezar } from './empezar.js';
 import { veredicto } from './inicio.js';
@@ -749,6 +750,9 @@ const ajustes = $('#ajustes');
 /* ---------- Mazos ---------- */
 const mazos = iniciarMazos({ $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, preferida, ficha, mostrar, comunes, irA, libre, muro: () => muro('mazos'), pedirCuenta: () => pedirCuenta(), lector, porNum: () => porNum, mis: () => mis, carta: id => porId.get(id), versiones: n => porNum.get(n), idioma: () => idiomaPref,
   masBarata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), m = l.filter(c => c.idioma === idiomaPref), x = (m.length ? m : l).sort((a, b) => a.precio - b.precio)[0]; return x ? x.id : porNum.has(n) ? preferida(n) : null; } });
+/* ---------- Combate ---------- */
+const combate = iniciarCombate({ $, esc, ico, avisar, foto, libre, datos: () => mazos.datos(), mis: () => mis, cuenta: () => cuenta, carta: n => porId.get(preferida(n)), apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '', pedirCuenta: (crear, luego) => pedirCuenta(luego, crear) });
+$('#b-combate').onclick = () => { if (flujo) apagar(); combate.abrir(); };
 /* ---------- Guía para empezar ---------- */
 const empezar = iniciarEmpezar({ $, esc, ico, img, eur, irA, abrirCarta, avisar, sinTildes, hay: () => porId.size > 0, carta: n => { const l = porNum.get(n) || [], p = l.filter(c => c.idioma === 'EN' && c.img && c.precio > 0).sort((a, b) => a.precio - b.precio)[0]; return p || porId.get(preferida(n)); }, sellado: id => sellados[id] || 0,
   trae: cod => new Set(cartas.filter(c => c.idioma === 'EN' && c.set.startsWith(cod + ':') && c.num).map(c => c.num)), tengo: () => { const m = new Map(); if (libre()) for (const k of mis.carteras) for (const y of k.cartas) { const n = porId.get(y.id)?.num; if (n) m.set(n, (m.get(n) || 0) + y.n); } return m; },
@@ -904,7 +908,7 @@ function pedirCuenta(despues = null, crear = false) {
 function alCambiarCuenta(q) {
   CLAVE = q ? 'op-datos-' + q.uid : SUELTOS; SINC = 'op-nube-' + (q?.uid || ''); aviso = ''; mis = deAqui(); previo = JSON.stringify(mis); vista = 'todos'; ultima = mis.carteras[0].id; sinc = leerSinc();
   if (q) { anotar(); escribir(); } else if (!$('#v-perfil').hidden) irA('portafolio');
-  ponerCuenta(); mazos.cambiaCuenta(); pintar(); pintarLote(); pintarSinc();
+  ponerCuenta(); mazos.cambiaCuenta(); combate.cambiaCuenta(); pintar(); pintarLote(); pintarSinc();
   if (q) { if (acceso.open) acceso.close(); avisar(`Hola${q.nombre || q.usuario ? ', ' + (q.nombre.split(' ')[0] || q.usuario) : ''}. Tus cartas se guardan en tu cuenta`); const f = luego; luego = null; f?.(); sincronizar().finally(() => { if (!f && cuenta.quien?.uid === q.uid && !cuenta.quien.usuario && !localStorage.getItem('op-usuario-visto') && !document.querySelector('dialog[open]')) formUsuario(true); }); }
 }
 // Usuario y contraseña de esta cuenta, para entrar sin pasar por Google
@@ -988,6 +992,8 @@ pintar(); pintarSinc(); pintarLote(); sincronizar();
 if (location.hash.startsWith('#mazo=') && porId.size) mazos.desdeEnlace();
 else if (location.hash.startsWith('#cartera=')) verCartera();
 else if (location.hash.startsWith('#perfil=')) perfil.desdeEnlace();
+else if (location.hash.startsWith('#sala=')) { const x = location.hash.slice(6); history.replaceState(null, '', location.pathname); combate.abrir(x); }
+else if (location.hash === '#combate') { history.replaceState(null, '', location.pathname); combate.abrir(); }
 else if (location.hash === '#empezar') { history.replaceState(null, '', location.pathname); empezar.abrir(); }
 else if (location.hash === '#avisos') { history.replaceState(null, '', location.pathname); vista = 'avisos'; pintarPortafolio(); irA('portafolio'); }
 else if (!social?.desdeEnlace() && !verLista()) {
@@ -998,7 +1004,7 @@ else if (!social?.desdeEnlace() && !verLista()) {
 }
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'simulador.js', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'simulador.js', 'motor.js', 'rival.js', 'sala.js', 'combate.js', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); huellas().then(h => { huella = h; }, () => {});
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();

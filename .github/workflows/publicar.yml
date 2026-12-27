@@ -17,6 +17,8 @@ jobs:
         with: { node-version: 22 }
       - run: node actualizar.js
       - run: node mazos.js
+      # Efectos de las cartas para la zona de combate
+      - run: node efectos.js
       - id: h
         run: node historial.js historial
       # Fechas de lanzamiento; si la web oficial no responde se usa lo último guardado

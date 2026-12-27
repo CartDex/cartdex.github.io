@@ -42,8 +42,10 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
   c.preparar = () => motor ??= (async () => {
     const base = config.sdk || SDK, [A, U, F] = await Promise.all(['app', 'auth', 'firestore-lite'].map(x => import(/* @vite-ignore */ `${base}firebase-${x}.js`)));
     const app = A.initializeApp(config), auth = U.getAuth(app); auth.languageCode = 'es'; await auth.authStateReady(); poner(auth.currentUser); U.onAuthStateChanged(auth, poner);
-    return { U, F, auth, db: F.getFirestore(app) };
+    return { U, F, auth, app, base, db: F.getFirestore(app) };
   })().catch(e => { motor = null; throw traducir(e); });
+  // Firestore con avisos al momento: solo para las partidas privadas
+  c.vivo = async () => { const { auth, app, base } = await c.preparar(); if (!auth.currentUser) throw new Error('Vuelve a entrar en tu cuenta'); try { const F = await import(/* @vite-ignore */ `${base}firebase-firestore.js`); return { F, db: F.getFirestore(app), uid: auth.currentUser.uid }; } catch (e) { throw traducir(e); } };
   const google = U => { const p = new U.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; };
   c.entrar = async () => { const { U, auth } = await c.preparar(); try { poner((await U.signInWithPopup(auth, google(U))).user); } catch (e) { throw traducir(e); } };
   c.entrarUsuario = async (nombre, clave) => {

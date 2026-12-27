@@ -17,5 +17,19 @@ service cloud.firestore {
         && alias.matches('^[a-z0-9._-]{3,20}$') && request.resource.data.keys().hasOnly(['uid', 'v', 'z', 't']) && request.resource.data.v == 1
         && request.resource.data.z is string && request.resource.data.z.size() < 400000 && request.resource.data.t == request.time;
     }
+    // Partidas privadas: solo las ven y las cambian los dos jugadores. Con el código se puede entrar mientras falte uno
+    match /salas/{codigo} {
+      function yo() { return request.auth.uid; }
+      function dentro() { return yo() == resource.data.a || yo() == resource.data.b; }
+      function toca(l) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(l); }
+      function txt(k, n) { return !(k in request.resource.data) || (request.resource.data[k] is string && request.resource.data[k].size() < n); }
+      allow get: if request.auth != null && (resource == null || resource.data.b == null || dentro());
+      allow create: if request.auth != null && codigo.matches('^[A-Z0-9]{6}$') && request.resource.data.keys().hasOnly(['a', 'b', 't'])
+        && request.resource.data.a == yo() && request.resource.data.b == null && request.resource.data.t == request.time;
+      allow update: if request.auth != null && request.resource.data.t == request.time && txt('sa', 20000) && txt('sb', 20000) && txt('ma', 120000) && txt('mb', 20000)
+        && ((resource.data.b == null && resource.data.a != yo() && toca(['b', 't']) && request.resource.data.b == yo())
+          || (resource.data.a == yo() && toca(['sa', 'ma', 't'])) || (resource.data.b == yo() && toca(['sb', 'mb', 't'])));
+      allow delete: if request.auth != null && dentro();
+    }
   }
 }
