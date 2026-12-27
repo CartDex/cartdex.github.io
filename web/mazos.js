@@ -157,6 +157,7 @@ export function iniciarMazos(a) {
   const MOTIVO = {
     uso: (p, n, l) => `La llevan ${p} de cada 100 mazos de torneo con este líder (${dec(n, 1)} copias de media, ${l} listas)`, otro: (l, p) => `Muy jugada en torneos con ${nombre(l)} (${p} %)`, afin: t => `Encaja con el tipo «${t}» de tu líder`,
     nombre: () => 'está hecha para tu líder', atributo: t => `tiene el atributo ${t}, que piden otras cartas de tu mazo`, gira: () => 'gira personajes del rival para que tu líder los ataque', remata: () => 'remata personajes girados', otrolider: () => 'está hecha para otro líder', counter: () => 'counter 2000', quita: () => 'quita personajes al rival', busca: () => 'busca cartas en el mazo', roba: () => 'roba cartas', bloquea: () => 'bloquea ataques', rapida: () => 'ataca el turno que entra', defiende: () => 'sirve para defender',
+    actual: () => 'Es la que se usa ahora con este líder', relevo: n => `Ahora se usa ${nombre(n)} ${n} en su lugar`,
     ilegal: t => `No vale: ${t}`, copias: n => `Máximo ${plural(n, 'copia')}`, nadie: n => n === 1 ? 'No sale en la lista de torneo de este líder' : `No sale en ninguna de las ${n} listas de torneo de este líder`, pocos: p => `Solo la llevan ${p} de cada 100 mazos de torneo con este líder`, tipo: () => 'no comparte tipo con tu líder', sincounter: () => 'no tiene counter', basica: () => 'no tiene efecto', media: n => `en torneos llevan ${dec(n, 1)} copias de media`
   };
   const motivos = l => { const t = l.map(([k, ...d]) => MOTIVO[k](...d)).join(', '); return esc(t.charAt(0).toUpperCase() + t.slice(1)); };
@@ -164,7 +165,7 @@ export function iniciarMazos(a) {
   const saleEn = n => [...new Set((a.versiones(n) || []).filter(c => c.set !== 'Promos y especiales').map(c => c.set.split(':')[0]))].slice(0, 4).join(', ') || 'promos';
   let plan = null;
   const libre = (n, k, m, tengo) => { const hay = Math.max(0, (tengo.get(n) || 0) - (m.c.find(x => x[0] === n)?.[1] || 0)); return hay >= k ? '<span class="sube">La tienes</span>' : eur(barata(n) * (k - hay)); };
-  const porque = o => o.base ? 'La lleva ese mazo' : o.uso ? `La lleva el ${o.uso[0]} %` : o.relevo ? `Más nueva que ${o.relevo}, que llevan otros` : `Se usa con ${esc(nombre(o.otro[0]))} (${o.otro[1]} %)`;
+  const porque = o => o.base ? 'La lleva ese mazo' : o.actual ? 'La que se usa ahora' : o.uso ? `La lleva el ${o.uso[0]} %` : o.relevo ? `Más nueva que ${o.relevo}, que llevan otros` : `Se usa con ${esc(nombre(o.otro[0]))} (${o.otro[1]} %)`;
   // Una opción: la foto abre la carta y el botón la pone
   const opcion = (o, m, tengo, accion, texto) => { const c = muestra(o.n); return `<div class="op"><button ${c ? `data-id="${c.id}"` : 'disabled'} aria-label="Ver ${esc(nombre(o.n))}"><span class="cromo">${c ? img(c, 200) : `<span class="vacia">${o.n}</span>`}<em>×${o.k}</em></span></button><b>${esc(nombre(o.n))}</b><small>${o.n}</small><small class="${o.uso || o.base ? '' : 'suave'}">${porque(o)}</small><small>${libre(o.n, o.k, m, tengo)}</small><button class="poner" ${accion}>${texto}</button></div>`; };
   function consejos(m, tengo) {
