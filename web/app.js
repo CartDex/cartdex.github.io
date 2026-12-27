@@ -857,7 +857,7 @@ function modoAcceso(crear) {
   $('#f-usuario').hidden = $('#acceso-olvido').hidden = crear; $('#f-registro').hidden = !crear; $('#acceso-error').hidden = true; acceso.querySelector('h2').textContent = crear ? 'Crea tu cuenta' : 'Entra en CartDex';
   for (const b of $('#acceso-modo').children) b.setAttribute('aria-pressed', (b.dataset.modo === 'crear') === crear);
 }
-const errorAcceso = e => { if (e.nada) return; const p = $('#acceso-error'); p.textContent = (e.red ? 'No hay conexión. Prueba más tarde' : e.message) + '.'; p.hidden = false; };
+const errorAcceso = e => { if (e.nada) return; const p = $('#acceso-error'); p.textContent = (e.red ? 'No hay conexión. Prueba más tarde' : e.message) + '.'; p.hidden = false; if (e.fuera) p.insertAdjacentHTML('beforeend', ` Estás en ${esc(location.host)}. <a href="https://cartdex.github.io/">Abre cartdex.github.io</a> y entra desde ahí.`); };
 function pedirCuenta(despues = null, crear = false) {
   luego = despues; const b = $('#b-google'), r = $('#f-registro .pri'); modoAcceso(crear); $('#f-usuario').clave.value = $('#f-registro').clave.value = ''; reglas($('#f-registro')); b.disabled = r.disabled = true; b.innerHTML = 'Preparando…'; if (!acceso.open) acceso.showModal();
   // Se prepara antes de pulsar: si no, el navegador bloquearía la ventana de Google
