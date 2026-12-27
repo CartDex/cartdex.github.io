@@ -686,7 +686,7 @@ for (const s of ['#lista', '#resultados']) $(s).onclick = e => {
 $('#lista').onchange = e => { const m = e.target.dataset.marca; if (!m) return; e.target.checked ? fuera.delete(m) : fuera.add(m); const s = aCompartir(); for (const b of document.querySelectorAll('[data-compartir]')) b.disabled = !(s.t.length + s.b.length); };
 const ajustes = $('#ajustes');
 /* ---------- Mazos ---------- */
-const mazos = iniciarMazos({ $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, preferida, mis: () => mis, carta: id => porId.get(id), versiones: n => porNum.get(n), idioma: () => idiomaPref,
+const mazos = iniciarMazos({ $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, preferida, ficha, mostrar, comunes, irA, mis: () => mis, carta: id => porId.get(id), versiones: n => porNum.get(n), idioma: () => idiomaPref,
   masBarata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), m = l.filter(c => c.idioma === idiomaPref), x = (m.length ? m : l).sort((a, b) => a.precio - b.precio)[0]; return x ? x.id : porNum.has(n) ? preferida(n) : null; } });
 const idiomaMazos = () => { $('#maz-idioma').innerHTML = [['EN', 'Inglés'], ['JP', 'Japonés']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join(''); };
 $('#maz-idioma').onclick = e => { const i = e.target.dataset.idioma; if (i) { ponerIdioma(i); pintarColeccion(); } };
@@ -809,7 +809,8 @@ if (location.hash.startsWith('#cartas=')) {
 }
 sinc = leerSinc(); if (anotar()) escribir();
 pintar(); pintarSinc(); pintarLote(); sincronizar();
-if (!verLista()) {
+if (location.hash.startsWith('#mazo=') && porId.size) mazos.desdeEnlace();
+else if (!verLista()) {
   const n = Object.entries(mis.alertas).filter(cumplida).length;
   if (!poseidas().size && !localStorage.getItem('op-visto') && !ficha.open) bienvenida();
   else if (n) avisar(n === 1 ? 'Se ha cumplido un aviso de precio' : `Se han cumplido ${n} avisos de precio`, 'Ver', () => { vista = 'avisos'; pintarPortafolio(); irA('portafolio'); });

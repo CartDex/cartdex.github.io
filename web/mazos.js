@@ -1,10 +1,10 @@
 // Pantalla «Mazos»: con mis cartas, de torneo y guardados. app.js le pasa sus herramientas en `a`.
-import { COLOR, ESTILOS, armar, contar, cubrir, resumen, errores, robar, liderVale, maximo } from './simulador.js';
+import { COLOR, ESTILOS, armar, contar, cubrir, resumen, errores, robar, liderVale, leerMazo, textoMazo, mejorar, aplicar } from './simulador.js';
 
 export function iniciarMazos(a) {
-  const { $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta } = a;
+  const { $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, ficha, mostrar, comunes } = a;
   let D = null, cargando = null, fallo = false;
-  const est = { modo: 'mios', lider: null, origen: 'mios', estilo: 'equilibrado', estandar: true, todos: false, lista: 0, orden: 'uso', color: '', guardado: null, mano: null };
+  const est = { modo: 'mios', lider: null, origen: 'mios', estilo: 'equilibrado', estandar: true, todos: false, lista: 0, orden: 'uso', color: '', guardado: null, mano: null, soloMias: false };
   const caja = $('#mazos'), dec = (n, d = 0) => n.toLocaleString('es-ES', { maximumFractionDigits: d });
   const plural = (n, s, p = s + 's') => `${n} ${n === 1 ? s : p}`, dia = f => new Date(f + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 
@@ -101,15 +101,85 @@ export function iniciarMazos(a) {
   /* ---------- Guardados ---------- */
   function vistaGuardados(tengo) {
     const l = a.mis().mazos.filter(m => D.cartas[m.l]);
-    return l.length ? `<div class="hojas">${[...l].sort((x, y) => y.f - x.f).map(m => { const n = cubrir(m.c, tengo), e = errores(D, m.l, m.c).length; return fila(m.l, `${n}<small>de ${contar(new Map(m.c))}</small>`, `<small>${e ? '<span class="baja">Ya no es legal en Estándar</span>' : n === 50 && tengo.has(m.l) ? '<span class="sube">Lo tienes entero</span>' : 'Te faltan cartas'}</small>${barra(n, 50)}`).replace(`data-lider="${m.l}"`, `data-mazo="${m.m}"`).replace(/<b>.*?<\/b>/, `<b>${esc(m.nombre)}</b>`); }).join('')}</div>` : '<p class="suave">Todavía no has guardado ningún mazo. Ábrelo en «Con mis cartas» o en «De torneo» y pulsa «Guardar mazo».</p>';
+    return `<div class="acc"><button class="pri" data-importar>${ico('subir')}Importar un mazo</button></div>` + (l.length ? `<div class="hojas">${[...l].sort((x, y) => y.f - x.f).map(m => { const n = cubrir(m.c, tengo), e = errores(D, m.l, m.c).length; return fila(m.l, `${n}<small>de ${contar(new Map(m.c))}</small>`, `<small>${e ? '<span class="baja">Ya no es legal en Estándar</span>' : n === 50 && tengo.has(m.l) ? '<span class="sube">Lo tienes entero</span>' : 'Te faltan cartas'}</small>${barra(n, 50)}`).replace(`data-lider="${m.l}"`, `data-mazo="${m.m}"`).replace(/<b>.*?<\/b>/, `<b>${esc(m.nombre)}</b>`); }).join('')}</div>` : '<p class="suave">Todavía no tienes mazos. Importa el tuyo y te digo cómo mejorarlo, o guarda uno de «Con mis cartas» o «De torneo».</p>');
   }
   function detalleGuardado(tengo) {
     const m = a.mis().mazos.find(x => x.m === est.guardado), n = cubrir(m.c, tengo), falta = m.c.map(([c, k]) => [c, k - Math.min(k, tengo.get(c) || 0)]).filter(x => x[1]), e = errores(D, m.l, m.c);
     actual = { l: m.l, c: m.c, nombre: m.nombre, faltan: [...(tengo.has(m.l) ? [] : [[m.l, 1]]), ...falta] };
     return `${portada(m.l, '', `<p class="cuenta"><span><b>${n}</b> / ${contar(new Map(m.c))} tienes</span><span>${actual.faltan.length ? `Te falta: unos ${eur(coste(actual.faltan))}` : '¡Lo puedes montar!'}</span></p>${barra(n, 50)}`)}
       <h3>${esc(m.nombre)}</h3>${e.length ? `<p class="aviso">No es legal en Estándar: ${e.slice(0, 6).map(x => `${esc(x[0])} (${x[1]})`).join(', ')}${e.length > 6 ? '…' : ''}</p>` : ''}
-      <div class="acc varias"><button data-copiar>Copiar lista</button>${actual.faltan.length ? `<button data-deseos>${ico('corazon')}A deseos</button>` : ''}<button data-nombre>${ico('editar')}Nombre</button><button data-borrar>Borrar</button></div>
-      ${rejilla(m.c, tengo)}${analisis(m.c)}${mano(m.c)}`;
+      <div class="acc varias"><button data-exportar>${ico('bajar')}Exportar</button>${actual.faltan.length ? `<button data-deseos>${ico('corazon')}A deseos</button>` : ''}<button data-nombre>${ico('editar')}Nombre</button><button data-borrar>Borrar</button></div>
+      ${consejos(m, tengo)}<h3>Cartas del mazo <small>${contar(new Map(m.c))}</small></h3>${rejilla(m.c, tengo)}${analisis(m.c)}${mano(m.c)}`;
+  }
+  /* ---------- Cómo mejorarlo ---------- */
+  const AVISOS = {
+    numero: n => n < 50 ? `Tiene ${n} cartas: ${50 - n === 1 ? 'falta 1' : `faltan ${50 - n}`} para llegar a 50.` : `Tiene ${n} cartas: ${n - 50 === 1 ? 'sobra 1' : `sobran ${n - 50}`}.`,
+    ilegal: n => `${plural(n, 'problema')} de reglas para jugar en Estándar.`,
+    counter: (x, y) => `Pocos counters (${x} de 2000 y ${y} de 1000): te costará defenderte.`,
+    lento: n => `Solo ${plural(n, 'carta')} de coste 0 a 2: puedes quedarte sin jugar nada los primeros turnos.`,
+    caro: n => `${n} cartas de coste 7 o más: son muchas y se atascan en la mano.`,
+    eventos: n => `${n} eventos: son muchos; los personajes atacan y defienden.`
+  };
+  const MOTIVO = {
+    uso: (p, n, l) => `La llevan ${p} de cada 100 mazos de torneo con este líder (${dec(n, 1)} copias de media, ${l} listas)`, otro: (l, p) => `Muy jugada en torneos con ${nombre(l)} (${p} %)`, afin: t => `Encaja con el tipo «${t}» de tu líder`,
+    counter: () => 'counter 2000', quita: () => 'quita personajes al rival', busca: () => 'busca cartas en el mazo', roba: () => 'roba cartas', bloquea: () => 'bloquea ataques', rapida: () => 'ataca el turno que entra', defiende: () => 'sirve para defender',
+    ilegal: t => `No vale: ${t}`, copias: n => `Máximo ${plural(n, 'copia')}`, nadie: n => `No sale en ninguna de las ${n} listas de torneo de este líder`, tipo: () => 'no comparte tipo con tu líder', sincounter: () => 'no tiene counter', basica: () => 'no tiene efecto', media: n => `en torneos llevan ${dec(n, 1)} copias de media`
+  };
+  const motivos = l => { const t = l.map(([k, ...d]) => MOTIVO[k](...d)).join(', '); return esc(t.charAt(0).toUpperCase() + t.slice(1)); };
+  // En qué colecciones sale, para saber qué sobre o mazo comprar
+  const saleEn = n => [...new Set((a.versiones(n) || []).filter(c => c.set !== 'Promos y especiales').map(c => c.set.split(':')[0]))].slice(0, 4).join(', ') || 'promos';
+  let plan = null;
+  function consejos(m, tengo) {
+    plan = mejorar(D, { lider: m.l, lista: m.c, tengo, soloMias: est.soloMias, precio: barata }); const { cambios, avisos, igual, nl } = plan;
+    const lado = ([n, k], por, entra) => { const c = muestra(n), hay = entra ? Math.max(0, (tengo.get(n) || 0) - (m.c.find(x => x[0] === n)?.[1] || 0)) : 0; return `<button class="carta" ${c ? `data-id="${c.id}"` : 'disabled'}>${foto(n)}<span class="t"><small class="${entra ? 'sube' : 'baja'}">${entra ? 'Pon' : 'Quita'} ${k}</small><b>${esc(nombre(n))}</b><small>${n}${entra ? ` · sale en ${esc(saleEn(n))}` : ''}</small>${por.length ? `<small>${motivos(por)}</small>` : ''}</span>${entra ? `<span class="p">${hay >= k ? '<span class="sube">La tienes</span>' : `${eur(barata(n) * (k - hay))}<small>${hay ? `faltan ${k - hay}` : k > 1 ? `las ${k}` : ''}</small>`}</span>` : ''}</button>`; };
+    const cuesta = cambios.filter(c => c.pon).reduce((s, { pon: [n, k] }) => s + barata(n) * Math.max(0, k - Math.max(0, (tengo.get(n) || 0) - (m.c.find(x => x[0] === n)?.[1] || 0))), 0);
+    return `<h3>Cómo mejorarlo</h3><p class="suave">${igual == null ? 'No hay listas de torneo de este líder: me fijo en los tipos, los efectos, los counters y lo que se juega con otros líderes.' : `Coincide en ${igual} de 50 cartas con la lista de torneo que más se le parece${nl < 3 ? '. Hay pocas listas de este líder, así que tómalo con cautela' : ` (comparado con ${nl})`}.`}</p>
+      ${avisos.length ? `<ul class="avisos">${avisos.map(([k, ...d]) => `<li>${AVISOS[k](...d)}</li>`).join('')}</ul>` : ''}
+      ${pulsa('solomias', [['0', 'Con cualquier carta'], ['1', 'Solo con las mías']], est.soloMias ? '1' : '0')}
+      ${cambios.length ? `${cambios.map((c, i) => `<div class="cambio">${c.quita ? lado(c.quita, c.porQuita) : ''}${c.pon ? lado(c.pon, c.porPon, true) : ''}<button data-aplicar="${i}">Hacer este cambio</button></div>`).join('')}
+        <div class="acc"><button class="pri" data-aplicar="todos">Hacer ${cambios.length === 1 ? 'el cambio' : `los ${cambios.length} cambios`}${cuesta ? ` · ${eur(cuesta)}` : ''}</button></div>` : `<p class="sube">${est.soloMias ? 'Con tus cartas no veo ningún cambio claro.' : 'No veo ningún cambio claro: está muy bien ajustado.'}</p>`}`;
+  }
+  /* ---------- Importar y exportar ---------- */
+  const enlace = m => `${location.origin}${location.pathname}#mazo=${encodeURIComponent([m.nombre.slice(0, 40), m.l, ...m.c.map(([n, k]) => `${k}x${n}`)].join('~'))}`;
+  const cab = t => `<div class="cab"><h2>${t}</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>`;
+  function formImportar(texto = '', titulo = '') {
+    ficha.innerHTML = `${cab('Importar un mazo')}<form><p class="suave">Pega la lista de tu simulador, de una web o escrita a mano. Tiene que llevar los códigos y el líder, por ejemplo:<br><b>1xOP17-039<br>4xOP17-040</b></p>
+      <div class="campos una"><label>Nombre<input name="nombre" maxlength="40" autocomplete="off" placeholder="Mi mazo" value="${esc(titulo)}"></label><label>Lista<textarea name="lista" rows="9" spellcheck="false" autocapitalize="off" placeholder="1xOP17-039&#10;4xOP17-040&#10;4 Kaido (OP17-042)">${esc(texto)}</textarea></label></div>
+      <p id="imp-estado" class="suave" role="status"></p><div class="acc varias"><button class="pri">Importar</button><button type="button" data-pegar>Pegar</button><label class="btn">Abrir archivo<input type="file" accept=".txt,.csv,.json,.dek,.deck,text/plain" hidden></label></div></form>`;
+    const f = ficha.querySelector('form'), ver = () => {
+      const r = leerMazo(D, f.lista.value), n = contar(new Map(r.lista)), p = $('#imp-estado'); p.className = 'suave';
+      p.textContent = !f.lista.value.trim() ? '' : !r.lider && !n ? 'No encuentro ningún código de carta.' : `${r.lider ? `Líder: ${nombre(r.lider)}` : 'Falta el líder: añade su código en una línea'} · ${plural(n, 'carta')}${n !== 50 ? ' (lo normal son 50)' : ''}${r.raras.length ? ` · No conozco ${r.raras.slice(0, 4).join(', ')}` : ''}`; return { ...r, n };
+    };
+    f.lista.oninput = ver; f.querySelector('[type=file]').onchange = async e => { const x = e.target.files[0]; e.target.value = ''; if (!x) return; if (x.size > 2e5) return avisar('Ese archivo es demasiado grande'); f.lista.value = await x.text(); f.nombre.value ||= x.name.replace(/\.\w+$/, '').slice(0, 40); ver(); };
+    ficha.onclick = async e => { if (e.target.closest('[data-pegar]')) { try { f.lista.value = await navigator.clipboard.readText(); ver(); } catch { f.lista.focus(); avisar('Mantén pulsado en la lista y elige «Pegar»'); } return; } comunes(e); };
+    f.onsubmit = e => {
+      e.preventDefault(); const r = ver(); if (!r.lider || !r.n) { $('#imp-estado').className = 'baja'; if (!f.lista.value.trim()) $('#imp-estado').textContent = 'Pega aquí tu lista.'; return; }
+      est.modo = 'guardados'; est.lider = null; est.guardado = nuevo(r.lider, r.lista, f.nombre.value.trim() || nombre(r.lider)); est.mano = null;
+      ficha.close(); guardar('Mazo importado'); a.irA('mazos');
+    };
+    ver(); mostrar();
+  }
+  function nuevo(l, c, titulo) {
+    const mis = a.mis(), m = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); let n = titulo.slice(0, 40), i = 2; while (mis.mazos.some(x => x.nombre === n)) n = `${titulo.slice(0, 36)} ${i++}`;
+    mis.mazos.push({ m, l, nombre: n, c: [...c].sort(orden), f: Date.now() }); return m;
+  }
+  function formExportar(m) {
+    ficha.innerHTML = `${cab('Exportar mazo')}<p class="suave">La lista en texto sirve para otras webs y simuladores. El enlace abre el mazo en CartDex.</p><textarea rows="9" readonly aria-label="Lista del mazo">${textoMazo(m.l, m.c)}</textarea><div class="acc varias"><button class="pri" data-x="copiar">Copiar lista</button><button data-x="enlace">Compartir enlace</button><button data-x="archivo">Guardar archivo</button></div>`;
+    ficha.onclick = async e => {
+      const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return comunes(e); const t = textoMazo(m.l, m.c);
+      try {
+        if (x === 'copiar') { await navigator.clipboard.writeText(t); ficha.close(); avisar('Lista copiada'); }
+        else if (x === 'enlace') { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: m.nombre, url: enlace(m) }); else { await navigator.clipboard.writeText(enlace(m)); ficha.close(); avisar('Enlace copiado'); } }
+        else { const q = document.createElement('a'); q.href = URL.createObjectURL(new Blob([t], { type: 'text/plain' })); q.download = `${m.nombre.replace(/[^\p{L}\p{N} ._-]+/gu, '').trim() || m.l}.txt`; q.click(); setTimeout(() => URL.revokeObjectURL(q.href), 5000); ficha.close(); avisar('Archivo guardado'); }
+      } catch (err) { if (err.name !== 'AbortError') { ficha.querySelector('textarea').select(); avisar('No se ha podido: copia la lista a mano'); } }
+    };
+    mostrar();
+  }
+  // Un mazo que llega por enlace: se enseña antes de guardarlo
+  async function desdeEnlace() {
+    if (!location.hash.startsWith('#mazo=')) return false; let p = []; try { p = decodeURIComponent(location.hash.slice(6)).split('~'); } catch { /* roto */ } history.replaceState(null, '', location.pathname);
+    est.modo = 'guardados'; a.irA('mazos'); await (cargando ||= cargar()); if (!D) return true;
+    formImportar(p.slice(1).join('\n').slice(0, 3000), (p[0] || '').slice(0, 40)); return true;
   }
 
   function pintar() {
@@ -119,7 +189,7 @@ export function iniciarMazos(a) {
     if (est.lider && est.modo === 'meta' && !D.meta?.mazos.some(m => m.l === est.lider)) est.lider = null;
     const t = tuyas(), dentro = est.guardado || est.lider; actual = null; $('#maz-cab').hidden = !!dentro;
     caja.innerHTML = est.guardado ? detalleGuardado(t) : est.lider ? (est.modo === 'meta' ? detalleMeta(t) : detalleMio(t))
-      : pulsa('modo', [['mios', 'Con mis cartas'], ['meta', 'De torneo'], ['guardados', `Guardados${a.mis().mazos.length ? ` ${a.mis().mazos.length}` : ''}`]], est.modo) + { mios: vistaMios, meta: vistaMeta, guardados: vistaGuardados }[est.modo](t);
+      : pulsa('modo', [['mios', 'Con mis cartas'], ['meta', 'De torneo'], ['guardados', `Mis mazos${a.mis().mazos.length ? ` ${a.mis().mazos.length}` : ''}`]], est.modo) + { mios: vistaMios, meta: vistaMeta, guardados: vistaGuardados }[est.modo](t);
   }
   let altura = 0;
   const entrar = f => { if (!est.lider && !est.guardado) altura = scrollY; f(); est.mano = null; pintar(); scrollTo(0, 0); };
@@ -130,6 +200,8 @@ export function iniciarMazos(a) {
     if ('reintentar' in d) { fallo = false; return pintar(); }
     if (d.id) return abrirCarta(Number(d.id));
     if ('volver' in d) return salir();
+    if ('importar' in d) return formImportar();
+    if (d.solomias) { est.soloMias = d.solomias === '1'; const y = scrollY; pintar(); return scrollTo(0, y); }
     if (d.modo) { est.modo = d.modo; return pintar(); }
     if (d.todos) { est.todos = d.todos === '1'; return pintar(); }
     if ('color' in d) { est.color = d.color; return pintar(); }
@@ -144,11 +216,10 @@ export function iniciarMazos(a) {
     const mis = a.mis();
     if ('guardar' in d) {
       const c = [...actual.c].sort(orden), igual = mis.mazos.find(m => m.l === actual.l && JSON.stringify(m.c) === JSON.stringify(c)); if (igual) return avisar(`Ya lo tenías guardado como «${igual.nombre}»`);
-      let n = actual.nombre.slice(0, 40), i = 2; while (mis.mazos.some(m => m.nombre === n)) n = `${actual.nombre.slice(0, 36)} ${i++}`;
-      mis.mazos.push({ m: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), l: actual.l, nombre: n, c, f: Date.now() }); return guardar(`Mazo guardado: ${n}`);
+      nuevo(actual.l, c, actual.nombre); return guardar(`Mazo guardado: ${mis.mazos.at(-1).nombre}`);
     }
     if ('copiar' in d) {
-      const t = [[actual.l, 1], ...[...actual.c].sort(orden)].map(([n, k]) => `${k}x${n}`).join('\n');
+      const t = textoMazo(actual.l, [...actual.c].sort(orden));
       try { await navigator.clipboard.writeText(t); avisar('Lista copiada'); } catch { prompt('Copia la lista:', t.replace(/\n/g, ' ')); } return;
     }
     if ('deseos' in d) {
@@ -156,8 +227,13 @@ export function iniciarMazos(a) {
       mis.deseos.push(...l); return guardar(`${plural(l.length, 'carta')} en tu lista de deseos`);
     }
     const g = mis.mazos.find(m => m.m === est.guardado); if (!g) return;
+    if ('exportar' in d) return formExportar(g);
+    if (d.aplicar) {
+      const l = d.aplicar === 'todos' ? plan.cambios : [plan.cambios[Number(d.aplicar)]], y = scrollY; g.c = aplicar(g.c, l).sort(orden); g.f = Date.now(); est.mano = null;
+      guardar(l.length === 1 ? 'Cambio hecho' : `${l.length} cambios hechos`); return scrollTo(0, y);
+    }
     if ('nombre' in d) { const n = prompt('Nombre del mazo:', g.nombre)?.trim().slice(0, 40); if (n && n !== g.nombre) { g.nombre = n; g.f = Date.now(); guardar('Nombre cambiado'); } return; }
     if ('borrar' in d) { mis.mazos = mis.mazos.filter(m => m !== g); est.guardado = null; return guardar(`Mazo borrado: ${g.nombre}`); }
   };
-  return { pintar, inicio: () => { est.lider = est.guardado = est.mano = null; pintar(); } };
+  return { pintar, desdeEnlace, inicio: () => { est.lider = est.guardado = est.mano = null; pintar(); } };
 }

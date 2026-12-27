@@ -89,3 +89,79 @@ export function resumen(D, lista) {
 export const errores = (D, lider, lista, estandar = true) => [...(liderVale(D, lider, estandar) ? [] : [[lider, 'el líder no es legal']]), ...lista.map(([n]) => [n, pega(D, lider, n, estandar)]).filter(x => x[1]),
   ...(D.veto?.pares || []).filter(p => p.every(x => lista.some(([n]) => n === x))).map(p => [p.join(' + '), 'pareja prohibida'])];
 export function robar(lista, n = 5) { const m = lista.flatMap(([c, k]) => Array(k).fill(c)); for (let i = 0; i < Math.min(n, m.length); i++) { const j = i + Math.floor(Math.random() * (m.length - i)); [m[i], m[j]] = [m[j], m[i]]; } return m.slice(0, n); }
+
+/* ---------- Importar y exportar ---------- */
+const INI = '(?:(?<![A-Za-z])|(?<=\\d\\s*[x×]))', COD = INI + '((?:OP|ST|EB|PRB)\\d\\d|P)[-_ ]?(\\d{3})(?!\\d)(?:_[a-z]\\d+)?', TRAS = '["\')\\]]*\\s*[x×*:=]\\s*(\\d{1,2})(?!\\d)';
+// Entiende «4xOP17-040», «4 Kaido (OP17-042)», «OP17-040 x4», códigos repetidos, JSON de simuladores…
+export function leerMazo(D, texto) {
+  const suma = new Map(), raras = new Set(); let lider = '';
+  const poner = (a, b, n) => {
+    const c = `${a.toUpperCase()}-${b}`, r = D.cartas[c]; n = Math.max(1, Number(n) || 1);
+    if (!r) raras.add(c); else if (r[CLASE] === 'L') lider ||= c; else suma.set(c, Math.min(50, (suma.get(c) || 0) + n));
+  };
+  for (const linea of String(texto).slice(0, 20000).split(/[\r\n]+/)) {
+    const l = [...linea.matchAll(new RegExp(COD, 'gi'))]; if (!l.length) continue;
+    if (l.length === 1) {
+      const m = l[0], tras = linea.slice(m.index + m[0].length), antes = linea.slice(0, m.index);
+      poner(m[1], m[2], tras.match(/^["')\]]*\s*[x×*:=]\s*(\d{1,2})(?!\d)/i)?.[1] || antes.match(/^\W*(\d{1,2})\s*(?:[x×*,;]\s*|\s|$|(?=["'(\[]))/i)?.[1] || tras.match(/^["')\]]*[\s,;]+(\d{1,2})(?!\d)/)?.[1]);
+    } else for (const m of linea.matchAll(new RegExp(`(?<![\\dA-Za-z-])(\\d{1,2})\\s*[x×*]?\\s*${COD.slice(INI.length)}|${COD}(?:${TRAS})?`, 'gi'))) m[2] ? poner(m[2], m[3], m[1]) : poner(m[4], m[5], m[6]);
+  }
+  return { lider, lista: [...suma], raras: [...raras] };
+}
+export const textoMazo = (lider, lista) => [[lider, 1], ...lista].map(([n, k]) => `${k}x${n}`).join('\n');
+
+/* ---------- Mejorar un mazo ---------- */
+// Propone cambios «quita X, pon Y» con sus motivos. Los motivos son [clase, datos] y la pantalla los redacta.
+export function mejorar(D, { lider, lista, tengo = new Map(), soloMias = false, estandar = true, precio = () => 0, max = 8 }) {
+  const nota = puntuar(D, lider, 'equilibrado'), m = D.meta?.mazos.find(x => x.l === lider), fiable = m && m.nl >= 3, L = D.cartas[lider], mazo = new Map(lista), afines = new Set([...L[TIPOS], ...L[NOMBRA]]);
+  const total = contar(mazo), r = resumen(D, lista), pocos = r.c2 * 2 + r.c1 < 24, tipoL = c => c[TIPOS].filter(t => afines.has(t));
+  // Copias de más que lleva el mazo frente a lo que conviene
+  const sobran = [];
+  for (const [n, k] of mazo) {
+    const c = D.cartas[n], mal = pega(D, lider, n, estandar), tope = maximo(D, n), u = m?.uso[n];
+    if (mal) { sobran.push({ n, k, v: -99, por: [['ilegal', mal]] }); continue; }
+    const par = D.veto?.pares.find(p => p.includes(n) && p.some(x => x !== n && mazo.has(x)) && p[1] === n); if (par) { sobran.push({ n, k, v: -98, por: [['ilegal', `pareja prohibida con ${par[0]}`]] }); continue; }
+    if (k > tope) sobran.push({ n, k: k - tope, v: -97, por: [['copias', tope]] });
+    const por = []; if (fiable && !u) por.push(['nadie', m.nl]); if (!tipoL(c).length) por.push(['tipo']); if (c[CLASE] === 'C' && !c[COUNTER]) por.push(['sincounter']); if (!c[MARCAS] && c[CLASE] === 'C') por.push(['basica']);
+    const justas = u && u[0] >= 30 ? Math.min(tope, Math.round(u[1])) : 0, q = Math.min(k, tope);
+    if (q > justas) sobran.push({ n, k: q - justas, v: nota(n) + (u ? u[0] / 100 * 2 : 0), por: justas ? [['media', u[1]], ...por] : por });
+  }
+  sobran.sort((a, b) => a.v - b.v);
+  const entran = [];
+  for (const n in D.cartas) {
+    if (pega(D, lider, n, estandar) || D.veto?.pares.some(p => p.includes(n) && p.some(x => x !== n && mazo.has(x)))) continue;
+    const c = D.cartas[n], u = m?.uso[n], tope = Math.min(4, maximo(D, n)), hay = mazo.get(n) || 0, mias = tengo.get(n) || 0;
+    if (soloMias ? mias <= hay : !(precio(n) > 0) && mias <= hay) continue;
+    let k = (u && u[0] >= 30 ? Math.min(tope, Math.round(u[1])) : tope) - hay; if (soloMias) k = Math.min(k, mias - hay); if (k < 1) continue;
+    const por = []; if (u && fiable) por.push(['uso', u[0], u[1], m.nl]);
+    else { const f = (D.meta?.mazos || []).filter(x => x.nl >= 3 && x.uso[n]?.[0] >= 40).sort((a, b) => b.n - a.n)[0]; if (f) por.push(['otro', f.l, f.uso[n][0]]); }
+    const t = tipoL(c); if (t.length) por.push(['afin', D.tipos[t[0]]]); if (c[COUNTER] === 2) por.push(['counter']); for (const [x, y] of [['k', 'quita'], ['m', 'busca'], ['d', 'roba'], ['b', 'bloquea'], ['r', 'rapida'], ['c', 'defiende']]) if (c[MARCAS].includes(x)) por.push([y]);
+    entran.push({ n, k, v: nota(n) + (u && fiable ? u[0] / 100 * 2 : 0) + (pocos ? c[COUNTER] * .7 : 0) + (mias > hay ? .5 : 0), por: por.slice(0, 4) });
+  }
+  entran.sort((a, b) => b.v - a.v);
+  const cambios = [], poner = (e, s, k) => { cambios.push({ quita: s ? [s.n, k] : null, pon: e ? [e.n, k] : null, porQuita: s?.por || [], porPon: e?.por || [] }); if (e) e.k -= k; if (s) s.k -= k; };
+  // Primero el número: ni más ni menos de 50. Luego lo que no es legal y, al final, lo mejorable.
+  let falta = 50 - total;
+  for (const s of sobran) { if (falta >= 0) break; const k = Math.min(s.k, -falta); if (k > 0) { poner(null, s, k); falta += k; } }
+  for (const e of entran) { if (falta <= 0) break; const k = Math.min(e.k, falta); poner(e, null, k); falta -= k; }
+  const nuevas = new Set(cambios.filter(c => c.pon).map(c => c.pon[0]));
+  for (const s of sobran) while (s.k > 0 && (cambios.length < max || s.v < -90)) {
+    // Mejor que cueste parecido, para no estropear la curva
+    const cs = D.cartas[s.n][COSTE]; let e = null, g = 1.6;
+    for (const x of entran) { if (x.k < 1 || x.n === s.n || D.veto?.pares.some(p => p.includes(x.n) && p.some(y => y !== x.n && nuevas.has(y)))) continue; const d = x.v - Math.max(s.v, -50) - Math.abs(D.cartas[x.n][COSTE] - cs) * .22; if (d > g) { g = d; e = x; } }
+    if (!e) { if (s.v < -90) poner(null, s, s.k); break; }
+    nuevas.add(e.n); poner(e, s, Math.min(e.k, s.k));
+  }
+  // Un mismo «pon» repartido en varias líneas o al revés se entiende igual: se deja tal cual
+  const avisos = [], ilegales = errores(D, lider, lista, estandar);
+  if (total !== 50) avisos.push(['numero', total]); if (ilegales.length) avisos.push(['ilegal', ilegales.length]);
+  const igual = m?.listas.length ? Math.max(...m.listas.map(x => cubrir(x.c, mazo))) : null;
+  // Si ya se parece mucho a una lista de torneo, su reparto es el que funciona con ese líder
+  const probado = igual >= 40; if (pocos && !probado) avisos.push(['counter', r.c2, r.c1]);
+  const baratas = r.curva[0] + r.curva[1] + r.curva[2], caras = r.curva.slice(7).reduce((a, b) => a + b, 0); if (!probado && total >= 40 && baratas < 10) avisos.push(['lento', baratas]); if (!probado && caras > 14) avisos.push(['caro', caras]); if (!probado && r.E > 16) avisos.push(['eventos', r.E]);
+  return { cambios, avisos, igual, nl: m?.nl || 0 };
+}
+export function aplicar(lista, cambios) {
+  const m = new Map(lista); for (const { quita, pon } of cambios) { if (quita) { const k = (m.get(quita[0]) || 0) - quita[1]; k > 0 ? m.set(quita[0], k) : m.delete(quita[0]); } if (pon) m.set(pon[0], (m.get(pon[0]) || 0) + pon[1]); }
+  return [...m];
+}
