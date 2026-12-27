@@ -32,7 +32,7 @@ async function leerTCG() {
       for (const x of pr.results) usd.set(x.productId, Math.max(usd.get(x.productId) || 0, x.marketPrice || x.midPrice || 0));
       const cartas = p.results.flatMap(x => {
         const n = x.extendedData?.find(e => e.name === 'Number')?.value?.match(NUM)?.[1];
-        return n ? [{ id: x.productId, nombre: x.name, num: n, p: usd.get(x.productId) || 0 }] : [];
+        return n ? [{ id: x.productId, nombre: x.name, num: n, rareza: x.extendedData.find(e => e.name === 'Rarity')?.value, p: usd.get(x.productId) || 0 }] : [];
       });
       porGrupo.set(g.groupId, { g, cartas, porNum: agrupar(cartas, c => c.num) });
     }
@@ -40,19 +40,33 @@ async function leerTCG() {
   return porGrupo;
 }
 
-function etiqueta(nombre) {
-  const n = nombre.toLowerCase(), e = [];
-  if (n.includes('manga')) e.push('Manga');
-  else if (n.includes('wanted')) e.push('Wanted');
-  else if (/\(sp\)/.test(n)) e.push('SP');
-  else if (n.includes('treasure') || /\(tr\)/.test(n)) e.push('TR');
-  else if (/alternate art|parallel/.test(n)) e.push('Alt Art');
-  if (n.includes('gold')) e.push('Gold');
-  if (n.includes('serial')) e.push('Numerada');
-  if (n.includes('jolly roger')) e.push('Jolly Roger');
-  else if (n.includes('foil')) e.push('Foil');
-  if (n.includes('reprint')) e.push('Reimpresión');
-  return e.join(' ');
+// Empareja dos listas ordenadas por precio cuando tienen distinto tamaño, sin cruzar parejas: Map(carta -> imagen)
+function alinear(a, b) {
+  const dif = (x, y) => x.p && y.p ? Math.abs(Math.log(x.p / y.p)) : 3, memo = new Map(), pares = Math.min(a.length, b.length);
+  const f = (i, j, n) => { // mejor forma de hacer n parejas con a[i..] y b[j..]
+    if (!n) return [0, null]; if (a.length - i < n || b.length - j < n) return [Infinity, null];
+    const k = i + ',' + j + ',' + n; if (memo.has(k)) return memo.get(k);
+    const r = [f(i + 1, j, n), f(i, j + 1, n)].reduce((m, x) => x[0] < m[0] ? x : m), u = f(i + 1, j + 1, n - 1), c = u[0] + dif(a[i], b[j]);
+    const v = c < r[0] ? [c, { i, j, sig: u[1] }] : r; memo.set(k, v); return v;
+  };
+  const m = new Map(); for (let e = f(0, 0, pares)[1]; e; e = e.sig) if (dif(a[e.i], b[e.j]) < 1) m.set(a[e.i], b[e.j]);
+  return m;
+}
+// Nombre visible de la versión y tipo de especial ('' = carta normal)
+function clasificar({ nombre, rareza }) {
+  const n = nombre.toLowerCase(), metal = /\(gold/.test(n) ? 'Gold' : /\(silver\)/.test(n) ? 'Silver' : '', alt = /alternate art|alt art|parallel/.test(n);
+  if (n.includes('manga')) return ['Manga', 'manga'];
+  if (n.includes('holy knights')) return ['Super Alt · Caballeros Sagrados', 'super'];
+  if (/super (leader |rare )?(alternate|alt)/.test(n)) return [n.includes('red super') ? 'Super Alt roja' : n.includes('super rare') ? 'SR Alt Art' : 'Super Alt', n.includes('super rare') ? 'alt' : 'super'];
+  if (/\(sp\)/.test(n)) return [metal ? 'SP ' + metal : 'SP', metal ? 'oro' : 'sp'];
+  if (/\(tr\)/.test(n) || rareza === 'TR') return ['Treasure Rare', 'tr'];
+  if (n.includes('wanted')) return ['Wanted', 'wanted'];
+  if (metal || n.includes('serial')) return [metal ? 'Alt Art ' + metal : 'Numerada', 'oro'];
+  if (alt) return rareza === 'L' ? ['Líder Alt Art', 'lider'] : ['Alt Art', 'alt'];
+  if (n.includes('full art')) return ['Full Art', 'alt'];
+  if (n.includes('foil')) return [n.includes('jolly') ? 'Jolly Roger Foil' : n.includes('pirate') ? 'Pirate Foil' : 'Foil', 'foil'];
+  if (n.includes('box topper')) return ['Box Topper', 'otras'];
+  return [n.includes('reprint') ? 'Reimpresión' : '', ''];
 }
 
 export async function actualizar() {
@@ -101,11 +115,13 @@ export async function actualizar() {
     const propias = e.set?.porNum.get(n), cand = propias || todas.get(n) || [];
     if (!cand.length) continue;
     const a = [...l].sort((x, y) => x.p - y.p), b = [...cand].sort((x, y) => x.p - y.p);
+    const pares = propias && a.length !== b.length ? alinear(a, b) : new Map();
     a.forEach((c, i) => {
-      const exacto = propias && a.length === b.length;
-      const t = exacto ? b[i] : b.reduce((m, x) => Math.abs(Math.log((x.p || .1) / (c.p || .1))) < Math.abs(Math.log((m.p || .1) / (c.p || .1))) ? x : m);
-      c.img = t.id; c.seguro = exacto && (a.length === 1 || c.p > 0) ? 1 : 0;
-      if (c.seguro) c.et = etiqueta(t.nombre);
+      // Sin precio no hay orden fiable entre versiones
+      const exacto = propias && a.length === b.length && (a.length === 1 || [...a, ...b].every(z => z.p > 0));
+      const t = exacto ? b[i] : pares.get(c) || b.reduce((m, x) => Math.abs(Math.log((x.p || .1) / (c.p || .1))) < Math.abs(Math.log((m.p || .1) / (c.p || .1))) ? x : m);
+      c.img = t.id; c.seguro = exacto ? 1 : 0;
+      if (c.seguro || pares.has(c)) [c.et, c.tipo] = clasificar(t);
     });
   }
 
@@ -113,8 +129,8 @@ export async function actualizar() {
   const datos = {
     fecha: guia.createdAt,
     exps: lista.map(e => [e.nombre, e.idioma]),
-    // id, número, nombre, expansión, tendencia, desde, media 7d, media 30d, imagen, imagen segura, versión
-    cartas: cartas.map(c => [c.id, c.num, c.nombre, idx.get(c.exp), c.g.trend || 0, c.g.low || 0, c.g.avg7 || 0, c.g.avg30 || 0, c.img || 0, c.seguro || 0, c.et || c.v || ''])
+    // id, número, nombre, expansión, tendencia, desde, media 7d, media 30d, imagen, imagen segura, versión, tipo de especial
+    cartas: cartas.map(c => [c.id, c.num, c.nombre, idx.get(c.exp), c.g.trend || 0, c.g.low || 0, c.g.avg7 || 0, c.g.avg30 || 0, c.img || 0, c.seguro || 0, c.et || c.v || '', c.tipo || ''])
   };
   if (datos.cartas.length < 5000) throw new Error('Catálogo sospechosamente pequeño; no se sobrescribe');
   fs.mkdirSync(path.dirname(SALIDA), { recursive: true });

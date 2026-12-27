@@ -9,7 +9,7 @@ let porId = new Map(), porNum = new Map(), exps = [], cartas = [], fecha = '';
 /* ---------- Datos ---------- */
 function cargar(d) {
   exps = d.exps; fecha = d.fecha;
-  cartas = d.cartas.map(([id, num, nombre, e, trend, low, m7, m30, img, seguro, version]) => ({ id, num, nombre, set: exps[e][0], idioma: exps[e][1], trend, low, m7, m30, img, seguro, version, precio: trend || m30 || low, busca: sinTildes(`${nombre} ${num}`) }));
+  cartas = d.cartas.map(([id, num, nombre, e, trend, low, m7, m30, img, seguro, version, tipo = '']) => ({ id, num, nombre, set: exps[e][0], idioma: exps[e][1], trend, low, m7, m30, img, seguro, version, tipo, precio: trend || m30 || low, busca: sinTildes(`${nombre} ${num}`) }));
   porId = new Map(cartas.map(c => [c.id, c])); porNum = new Map();
   for (const c of cartas) if (c.num) porNum.set(c.num, [...(porNum.get(c.num) || []), c]);
 }
@@ -83,56 +83,80 @@ function formCartera(c) {
 }
 
 /* ---------- Colección (álbum) ---------- */
-let abierta = null, filtro = 'todas', completa = false; // completa = cada versión es un hueco
+let abierta = null, filtro = 'todas', parte = 'base', modo = 'sets';
+const TIPOS = { super: 'Super Alt Art', manga: 'Manga', oro: 'Gold y Silver', sp: 'SP', tr: 'Treasure Rare', wanted: 'Wanted', lider: 'Líderes Alt Art', alt: 'Alt Art', foil: 'Foil', otras: 'Otras versiones' };
 const clase = n => /^OP\d/.test(n) ? 0 : /^(EB|PRB)\d/.test(n) ? 1 : /^(ST|SD|LT)\d/.test(n) ? 2 : 3;
 const esEvento = n => /Release Event|Pre-?Release/i.test(n);
 function albumes(idioma) {
   const m = new Map();
   for (const c of cartas) if (c.idioma === idioma && c.num) { if (!m.has(c.set)) m.set(c.set, []); m.get(c.set).push(c); }
-  return [...m].map(([nombre, l]) => ({ nombre, l, k: esEvento(nombre) ? 3 : clase(nombre) })).sort((a, b) => a.k - b.k || b.nombre.localeCompare(a.nombre, 'es', { numeric: true }));
+  return [...m].map(([nombre, l]) => separar({ nombre, l, k: esEvento(nombre) ? 3 : clase(nombre) })).sort((a, b) => a.k - b.k || b.nombre.localeCompare(a.nombre, 'es', { numeric: true }));
 }
-function huecos(a) {
-  if (completa) return a.l.map(c => [c]).sort((x, y) => x[0].num.localeCompare(y[0].num) || x[0].id - y[0].id);
-  const m = new Map(), cuenta = {}; for (const c of a.l) { const p = c.num.split('-')[0]; cuenta[p] = (cuenta[p] || 0) + 1; }
-  // En los sobres, las cartas de otros sets son reimpresiones especiales: solo cuentan en «Todas las versiones» (los PRB son todo reimpresiones)
-  for (const c of a.l) if (a.k > 1 || a.nombre.startsWith('PRB') || cuenta[c.num.split('-')[0]] / a.l.length > .15) m.set(c.num, [...(m.get(c.num) || []), c]);
-  return [...m].sort(([x], [y]) => x.localeCompare(y)).map(([, l]) => l.sort((x, y) => x.id - y.id));
+// base = un hueco por número (vale cualquier versión); esp = cada carta especial es un hueco propio
+function separar(a) {
+  const m = new Map(), cuenta = {}; a.esp = [];
+  for (const c of a.l) { const p = c.num.split('-')[0]; cuenta[p] = (cuenta[p] || 0) + 1; }
+  for (const c of [...a.l].sort((x, y) => x.id - y.id)) {
+    // En los sobres, las cartas con código de otro set son reimpresiones especiales (los PRB lo son enteros)
+    if (a.k > 1 || a.nombre.startsWith('PRB') || cuenta[c.num.split('-')[0]] / a.l.length > .15) m.set(c.num, [...(m.get(c.num) || []), c]); else a.esp.push([c]);
+  }
+  a.base = [...m].sort(([x], [y]) => x.localeCompare(y)).map(([, l]) => {
+    const normal = l.find(c => !c.tipo) || l[0]; a.esp.push(...l.filter(c => c !== normal).map(c => [c])); return [normal, ...l.filter(c => c !== normal)];
+  });
+  a.esp.sort(([x], [y]) => x.num.localeCompare(y.num) || x.id - y.id);
+  return a;
 }
+const tipoDe = c => c.tipo || 'otras';
 const progreso = (h, tengo) => h.filter(l => l.some(c => tengo.has(c.id))).length;
 const barra = (n, t) => `<span class="barra"><i style="width:${t ? n / t * 100 : 0}%"></i></span>`;
+const pulsa = (attr, l, act) => `<div class="idioma">${l.map(([v, t]) => `<button data-${attr}="${v}" aria-pressed="${act === v}">${t}</button>`).join('')}</div>`;
+const lineaSet = (attr, v, t, h, tengo, extra = '') => { const n = progreso(h, tengo); return `<button class="set" data-${attr}="${esc(v)}"><span><b>${esc(t)}</b><small>${n} / ${h.length}${n === h.length ? ' · ¡Completa!' : ''}${extra}</small></span>${barra(n, h.length)}</button>`; };
+function cromo(l, tengo, especial) {
+  const mia = l.find(c => tengo.has(c.id)), c = mia || l[0], u = l.reduce((s, x) => s + enCartera(x.id), 0);
+  return `<button data-id="${c.id}" class="${mia ? '' : 'falta'}" aria-label="${esc(`${c.num} ${c.nombre} ${c.version}, ${mia ? 'la tienes' : 'te falta'}`)}"><span class="cromo">${c.img ? img(c, 200) : `<span class="vacia">${esc(c.nombre)}</span>`}${u > 1 ? `<em>×${u}</em>` : ''}</span><b>${c.num}</b>${especial ? `<small>${esc(c.version || 'Especial')}</small>` : ''}<small>${c.precio ? eur(c.precio) : 'Sin precio'}</small></button>`;
+}
+// Pantalla de detalle: grupos = [[título, huecos], ...]
+function detalle(titulo, grupos, tengo, especial, cabecera = '') {
+  const h = grupos.flatMap(g => g[1]), tiene = l => l.some(c => tengo.has(c.id)), n = h.filter(tiene).length;
+  const coste = h.filter(l => !tiene(l)).reduce((s, l) => { const p = l.map(c => c.precio).filter(Boolean); return s + (p.length ? Math.min(...p) : 0); }, 0);
+  const ver = grupos.map(([t, l]) => [t, l, l.filter(x => filtro === 'todas' || tiene(x) === (filtro === 'tengo'))]).filter(g => g[2].length);
+  return `<button data-volver>← Volver</button><h2>${esc(titulo)}</h2>${cabecera}
+    <p class="cuenta"><b>${n} / ${h.length}</b> ${n < h.length ? `· te faltan ${h.length - n} (unos ${eur(coste)})` : h.length ? '· ¡Completa!' : ''}</p>${barra(n, h.length)}
+    ${pulsa('filtro', [['todas', 'Todas'], ['faltan', 'Me faltan'], ['tengo', 'Tengo']], filtro)}
+    ${ver.map(([t, todas, l]) => `${t ? `<h3>${esc(t)} <small>${progreso(todas, tengo)} / ${todas.length}</small></h3>` : ''}<div class="rejilla">${l.map(x => cromo(x, tengo, especial)).join('')}</div>`).join('')
+      || `<p class="suave">${!h.length ? 'Esta colección no tiene cartas especiales.' : filtro === 'faltan' ? 'No te falta ninguna.' : 'Todavía no tienes ninguna.'}</p>`}`;
+}
 function pintarColeccion() {
-  const tengo = poseidas(), lista = albumes(idiomaPref), a = lista.find(x => x.nombre === abierta);
+  const tengo = poseidas(), lista = albumes(idiomaPref);
+  const porTipo = Object.keys(TIPOS).map(t => [t, lista.map(a => [a.nombre, a.esp.filter(([c]) => tipoDe(c) === t)]).filter(g => g[1].length)]).filter(x => x[1].length);
   $('#col-idioma').innerHTML = [['EN', 'Inglesas'], ['JP', 'Japonesas']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join('');
-  $('#col-modo').value = completa ? 'todo' : 'base';
-  if (!a) {
-    let k = -1;
-    $('#album').innerHTML = lista.map(x => {
-      const h = huecos(x), n = progreso(h, tengo), t = x.k === k ? '' : `<h2>${['Sobres', 'Extra y Premium', 'Mazos', 'Eventos y otros'][k = x.k]}</h2>`;
-      return `${t}<button class="set" data-set="${esc(x.nombre)}"><span><b>${esc(x.nombre)}</b><small>${n} / ${h.length}${n === h.length ? ' · ¡Completa!' : ''}</small></span>${barra(n, h.length)}</button>`;
-    }).join('');
-    return;
+  if (modo === 'especiales') {
+    const t = porTipo.find(x => x[0] === abierta);
+    if (t) { $('#album').innerHTML = detalle(TIPOS[t[0]], t[1], tengo, true); return; }
+  } else {
+    const a = lista.find(x => x.nombre === abierta);
+    if (a) {
+      const grupos = parte === 'base' ? [['', a.base]] : Object.entries(TIPOS).map(([t, n]) => [n, a.esp.filter(([c]) => tipoDe(c) === t)]).filter(g => g[1].length);
+      $('#album').innerHTML = detalle(a.nombre, grupos, tengo, parte === 'esp', pulsa('parte', [['base', `Base ${progreso(a.base, tengo)}/${a.base.length}`], ['esp', `★ Especiales ${progreso(a.esp, tengo)}/${a.esp.length}`]], parte));
+      return;
+    }
   }
-  const h = huecos(a), n = progreso(h, tengo), faltan = h.filter(l => !l.some(c => tengo.has(c.id)));
-  const coste = faltan.reduce((s, l) => s + Math.min(...l.map(c => c.precio || Infinity).concat(l.some(c => c.precio) ? [] : 0)), 0);
-  const ver = filtro === 'faltan' ? faltan : filtro === 'tengo' ? h.filter(l => !faltan.includes(l)) : h;
-  $('#album').innerHTML = `<button data-volver>← Colecciones</button><h2>${esc(a.nombre)}</h2>
-    <p class="cuenta"><b>${n} / ${h.length}</b> ${faltan.length ? `· te faltan ${faltan.length} (unos ${eur(coste)})` : '· ¡Completa!'}</p>${barra(n, h.length)}
-    <div class="idioma">${[['todas', 'Todas'], ['faltan', 'Me faltan'], ['tengo', 'Tengo']].map(([f, t]) => `<button data-filtro="${f}" aria-pressed="${filtro === f}">${t}</button>`).join('')}</div>
-    <div class="rejilla">${ver.map(l => {
-      const mia = l.find(c => tengo.has(c.id)), c = mia || l[0], u = l.reduce((s, x) => s + enCartera(x.id), 0);
-      return `<button data-id="${c.id}" class="${mia ? '' : 'falta'}" aria-label="${esc(`${c.num} ${c.nombre} ${c.version}, ${mia ? 'la tienes' : 'te falta'}`)}"><span class="cromo">${c.img ? img(c, 200) : `<span class="vacia">${esc(c.nombre)}</span>`}${u > 1 ? `<em>×${u}</em>` : ''}</span><b>${c.num}</b><small>${completa && c.version ? esc(c.version) + ' · ' : ''}${c.precio ? eur(c.precio) : '—'}</small></button>`;
-    }).join('') || `<p class="suave">${filtro === 'faltan' ? 'No te falta ninguna.' : 'Todavía no tienes ninguna.'}</p>`}</div>`;
+  let k = -1;
+  $('#album').innerHTML = pulsa('modo', [['sets', 'Por colección'], ['especiales', '★ Especiales']], modo) + (modo === 'especiales'
+    ? porTipo.map(([t, g]) => lineaSet('set', t, TIPOS[t], g.flatMap(x => x[1]), tengo)).join('')
+    : lista.map(x => (x.k === k ? '' : `<h2>${['Sobres', 'Extra y Premium', 'Mazos', 'Eventos y otros'][k = x.k]}</h2>`) + lineaSet('set', x.nombre, x.nombre, x.base, tengo, x.esp.length ? `<br>★ ${progreso(x.esp, tengo)} / ${x.esp.length}` : '')).join(''));
 }
 $('#v-coleccion').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.idioma) { ponerIdioma(d.idioma); }
-  else if (d.set) { abierta = d.set; filtro = 'todas'; scrollTo(0, 0); }
+  else if (d.set) { abierta = d.set; filtro = 'todas'; parte = 'base'; scrollTo(0, 0); }
+  else if (d.modo) { modo = d.modo; abierta = null; }
+  else if (d.parte) { parte = d.parte; filtro = 'todas'; }
   else if ('volver' in d) { abierta = null; scrollTo(0, 0); }
   else if (d.filtro) filtro = d.filtro;
   else if (d.id) return abrirCarta(Number(d.id));
   pintarColeccion();
 };
-$('#col-modo').onchange = e => { completa = e.target.value === 'todo'; pintarColeccion(); };
 
 /* ---------- Ficha ---------- */
 let idiomaPref = localStorage.getItem('op-idioma') || 'EN';
