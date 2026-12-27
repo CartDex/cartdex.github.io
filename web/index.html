@@ -1,48 +1,54 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d1b2a"><title>CartDex · Portafolio de cartas TCG</title>
+<meta name="theme-color" content="#0a1119"><title>CartDex · Portafolio de cartas TCG</title>
 <meta name="description" content="Escanea tus cartas de One Piece, completa colecciones y sigue el valor de tu portafolio con precios de Cardmarket. Gratis.">
 <meta property="og:title" content="CartDex"><meta property="og:description" content="Escáner, colección y portafolio de cartas con precios de Cardmarket"><meta property="og:image" content="https://cartdex.github.io/icono-512.png">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icono-192.png"><link rel="apple-touch-icon" href="icono-192.png">
-<link rel="stylesheet" href="estilo.css"></head><body>
+<link rel="preload" href="lib/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="estilo.css"></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="g-oro" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f5b82e" stop-opacity=".38"/><stop offset="1" stop-color="#f5b82e" stop-opacity="0"/></linearGradient></defs><symbol id="i-escanear" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2M9 8h6v8H9z"/></symbol><symbol id="i-coleccion" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol><symbol id="i-portafolio" viewBox="0 0 24 24"><path d="M4 8h16v11a1 1 0 01-1 1H5a1 1 0 01-1-1zM9 8V5a1 1 0 011-1h4a1 1 0 011 1v3M4 13h16"/></symbol><symbol id="i-buscar" viewBox="0 0 24 24"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l4.5 4.5"/></symbol><symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 100 4 2 2 0 000-4zM9 15a2 2 0 100 4 2 2 0 000-4z"/></symbol><symbol id="i-corazon" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.2A4.2 4.2 0 0112 7a4.2 4.2 0 018 2.2C20 15 12 20 12 20z"/></symbol><symbol id="i-campana" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1112 0v5l1.5 2h-15zM10 21h4"/></symbol><symbol id="i-cambio" viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4"/></symbol><symbol id="i-venta" viewBox="0 0 24 24"><path d="M20 12.5L12.5 20a1.5 1.5 0 01-2 0L4 13.5V4h9.5l6.5 6.5a1.5 1.5 0 010 2zM8.5 8.5h.01"/></symbol><symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-editar" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></symbol><symbol id="i-volver" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="i-abajo" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol><symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-camara" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7z"/></symbol><symbol id="i-imagen" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01"/></symbol><symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="i-sinc" viewBox="0 0 24 24"><path d="M20 11a8 8 0 00-14.5-3.5L4 9M4 4v5h5M4 13a8 8 0 0014.5 3.5L20 15M20 20v-5h-5"/></symbol><symbol id="i-bajar" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol><symbol id="i-subir" viewBox="0 0 24 24"><path d="M12 16V5M7 9l5-5 5 5M5 20h14"/></symbol><symbol id="i-ayuda" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.200-1.500 2.200M12 17h.01"/></symbol><symbol id="i-grafica" viewBox="0 0 24 24"><path d="M4 19h16M5 15l4-5 4 3 6-8"/></symbol></svg>
 <main>
   <section id="v-escanear">
+    <div class="cabeza"><b class="marca">Cart<i>Dex</i></b></div>
     <div id="visor"><video id="video" playsinline muted></video><div id="guia"><i></i></div>
-      <div id="inicio"><button id="b-camara" class="pri">Abrir cámara</button><label class="btn">Hacer o elegir foto<input id="foto" type="file" accept="image/*" capture="environment" hidden></label></div></div>
+      <div id="inicio"><span class="abanico" aria-hidden="true"><i></i><i></i><i>C</i></span><button id="b-camara" class="pri"><svg class="i" aria-hidden="true"><use href="#i-camara"/></svg>Abrir cámara</button><label class="btn"><svg class="i" aria-hidden="true"><use href="#i-imagen"/></svg>Usar una foto<input id="foto" type="file" accept="image/*" capture="environment" hidden></label></div></div>
     <label id="camaras" hidden>Cámara<select id="camara"></select></label>
-    <label class="rapido"><input type="checkbox" id="rapido"> Modo rápido: varias cartas seguidas</label>
     <p id="estado" role="status">Encaja la carta en el marco. El código de abajo a la derecha debe verse nítido.</p>
-    <form id="manual"><input id="codigo" placeholder="O escribe el código: OP05-119" autocomplete="off" autocapitalize="characters" aria-label="Código de la carta"><button>Ver</button></form>
-    <button id="es-don">Es un DON!! (no lleva código)</button>
+    <form id="manual"><input id="codigo" placeholder="Escribe el código: OP05-119" autocomplete="off" autocapitalize="characters" aria-label="Código de la carta"><button>Ver</button></form>
+    <label class="rapido"><span>Modo rápido<small>Pasa varias cartas y guárdalas al final</small></span><input type="checkbox" id="rapido" role="switch" aria-label="Modo rápido"></label>
+    <button id="es-don" class="llano">Es un DON!! (no lleva código)</button>
     <div id="lote" hidden></div>
   </section>
   <section id="v-coleccion" hidden>
-    <div class="idioma" id="col-idioma"></div>
-    <input id="buscar-set" type="search" placeholder="Buscar colección: OP18, Zoro, mazos…" autocomplete="off" aria-label="Buscar colección">
+    <div class="cabeza" id="col-cab"><h1>Colección</h1><div class="idioma" id="col-idioma"></div></div>
+    <div id="col-modo" class="idioma"></div>
+    <label class="lupa" id="caja-set"><svg class="i" aria-hidden="true"><use href="#i-buscar"/></svg><input id="buscar-set" type="search" autocomplete="off" aria-label="Buscar en la colección"></label>
     <div id="album"></div>
   </section>
   <section id="v-portafolio" hidden>
-    <div id="carteras"></div>
-    <div id="listas"></div>
-    <header><small id="etiqueta">Valor según Cardmarket</small><h1 id="total">0,00 €</h1><p id="resumen"></p></header>
-    <div id="grafica"></div>
-    <div class="acc"><button id="anadir" class="pri">Añadir carta</button><button id="editar">Editar</button><button id="b-ajustes">⚙ Ajustes</button></div>
-    <div class="fila sep"><select id="orden" aria-label="Ordenar"><option value="valor">Más valor</option><option value="ganancia">Más ganancia</option><option value="sube">Más suben</option><option value="baja">Más bajan</option><option value="reciente">Recientes</option><option value="nombre">Nombre</option></select></div>
-    <div id="lista"></div>
+    <div class="cabeza"><h1>Portafolio</h1><button id="b-ajustes" class="redondo" aria-label="Ajustes"><svg class="i" aria-hidden="true"><use href="#i-ajustes"/></svg></button></div>
+    <div class="dos"><div class="lado">
+      <div id="carteras"></div>
+      <div class="heroe"><span id="etiqueta">Valor según Cardmarket</span><p id="total">0,00 €</p><p id="resumen"></p><div id="grafica"></div></div>
+      <div id="listas"></div>
+    </div><div>
+      <div class="herr"><button id="anadir" class="pri"><svg class="i" aria-hidden="true"><use href="#i-mas"/></svg>Añadir carta</button><select id="orden" aria-label="Ordenar"><option value="valor">Más valor</option><option value="ganancia">Más ganancia</option><option value="sube">Más suben</option><option value="baja">Más bajan</option><option value="reciente">Recientes</option><option value="nombre">Nombre</option></select><button id="editar" class="redondo" aria-label="Editar portafolio"><svg class="i" aria-hidden="true"><use href="#i-editar"/></svg></button></div>
+      <div id="lista"></div>
+    </div></div>
   </section>
   <section id="v-buscar" hidden>
-    <input id="q" type="search" placeholder="Nombre o código" autocomplete="off" aria-label="Buscar carta">
+    <div class="cabeza"><h1>Buscar</h1></div>
+    <label class="lupa"><svg class="i" aria-hidden="true"><use href="#i-buscar"/></svg><input id="q" type="search" placeholder="Nombre o código" autocomplete="off" aria-label="Buscar carta"></label>
     <div id="resultados"></div><p id="fecha"></p>
   </section>
 </main>
 <div id="toast" role="status" hidden></div>
-<nav><b class="marca">Cart<i>Dex</i></b><button data-v="escanear" aria-current="page">Escanear</button><button data-v="coleccion">Colección</button><button data-v="portafolio">Portafolio</button><button data-v="buscar">Buscar</button></nav>
+<nav><b class="marca">Cart<i>Dex</i></b><button data-v="escanear" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-escanear"/></svg>Escanear</button><button data-v="coleccion"><svg class="i" aria-hidden="true"><use href="#i-coleccion"/></svg>Colección</button><button data-v="portafolio"><svg class="i" aria-hidden="true"><use href="#i-portafolio"/></svg>Portafolio</button><button data-v="buscar"><svg class="i" aria-hidden="true"><use href="#i-buscar"/></svg>Buscar</button></nav>
 <dialog id="ficha"></dialog>
-<dialog id="ajustes" aria-label="Ajustes"><div class="cab"><h2>Ajustes</h2><button data-cerrar aria-label="Cerrar">✕</button></div>
-  <button id="sinc"></button><p id="sinc-estado" class="suave" role="status"></p>
-  <button id="exportar">Guardar copia</button><label class="btn">Restaurar copia<input id="importar" type="file" accept=".json,application/json" hidden></label>
-  <button id="ayuda">Cómo funciona</button>
+<dialog id="ajustes" aria-label="Ajustes"><div class="cab"><h2>Ajustes</h2><button data-cerrar aria-label="Cerrar"><svg class="i" aria-hidden="true"><use href="#i-cerrar"/></svg></button></div>
+  <button class="opc" id="b-sinc"><svg class="i" aria-hidden="true"><use href="#i-sinc"/></svg><span id="sinc"></span></button><p id="sinc-estado" class="suave" role="status"></p>
+  <button class="opc" id="exportar"><svg class="i" aria-hidden="true"><use href="#i-bajar"/></svg>Guardar copia</button><label class="btn opc"><svg class="i" aria-hidden="true"><use href="#i-subir"/></svg>Restaurar copia<input id="importar" type="file" accept=".json,application/json" hidden></label>
+  <button class="opc" id="ayuda"><svg class="i" aria-hidden="true"><use href="#i-ayuda"/></svg>Cómo funciona</button>
   <p class="suave">CartDex es un proyecto de fans, sin relación con Bandai, Cardmarket ni TCGplayer.</p></dialog>
 <script src="lib/tesseract.min.js" defer></script><script type="module" src="app.js"></script>
 </body></html>
