@@ -1,6 +1,7 @@
 import { ZONA, variantes, extraerCodigo } from './ocr.js';
 import { iniciarMazos } from './mazos.js';
 import { empaquetar, desempaquetar } from './juego.js';
+import { iniciarPerfil, leerPerfil } from './perfil.js';
 import { conectar, vuelta as vueltaGist, mezclar, iguales } from './sync.js';
 import config from './firebase-config.js';
 import { crearCuenta } from './cuenta.js';
@@ -72,7 +73,7 @@ function leerDatos(d) {
     .map(z => [z.m, { m: z.m, l: z.l, nombre: String(z.nombre || z.l).slice(0, 40), c: z.c.filter(x => COD.test(x?.[0]) && x[1] >= 1).slice(0, 50).map(x => [x[0], Math.min(50, Math.floor(x[1]))]), f: Number(z.f) || 0 }])).values()];
   const partidas = [...new Map((Array.isArray(d?.partidas) ? d.partidas : []).filter(p => /^[a-z0-9]{6,24}$/.test(p?.v) && COD.test(p.l) && COD.test(p.r))
     .map(p => [p.v, { v: p.v, m: String(p.m || '').slice(0, 24), l: p.l, nombre: String(p.nombre || '').slice(0, 40), r: p.r, p: p.p === 1 || p.p === 2 ? p.p : 0, g: p.g ? 1 : 0, f: Number(p.f) || 0, nota: String(p.nota || '').slice(0, 200) }])).values()];
-  return { carteras: l.length ? l : [nuevaCartera()], album: lista(d?.album, Number.isInteger), favs: lista(d?.favs, x => typeof x === 'string'), deseos: lista(d?.deseos, Number.isInteger), hist, alertas, ventas, mazos, partidas };
+  return { carteras: l.length ? l : [nuevaCartera()], album: lista(d?.album, Number.isInteger), favs: lista(d?.favs, x => typeof x === 'string'), deseos: lista(d?.deseos, Number.isInteger), hist, alertas, ventas, mazos, partidas, perfil: leerPerfil(d?.perfil) };
 }
 // Lo guardado antes de que hubiera cuentas pasa a la primera cuenta que entre en este dispositivo
 const deAqui = () => { if (!libre()) return leerDatos(null); try { return leerDatos(JSON.parse(localStorage.getItem(CLAVE) ?? localStorage.getItem(SUELTOS) ?? localStorage.getItem(VIEJA))); } catch { return leerDatos(null); } };
@@ -83,7 +84,7 @@ const cartera = id => mis.carteras.find(c => c.id === id) || mis.carteras[0];
 const enCartera = id => mis.carteras.reduce((s, c) => s + c.cartas.reduce((t, x) => t + (x.id === id ? x.n : 0), 0), 0);
 const poseidas = () => new Set([...mis.album, ...mis.carteras.flatMap(c => c.cartas.map(x => x.id))]);
 function escribir() { if (!libre()) return; previo = JSON.stringify(mis); try { localStorage.setItem(CLAVE, previo); } catch { alert('El navegador no deja guardar datos. ¿Estás en modo incógnito?'); } }
-const pintar = () => { pintarPortafolio(); pintarColeccion(); mazos.pintar(); };
+const pintar = () => { pintarPortafolio(); pintarColeccion(); mazos.pintar(); perfil.pintar(); };
 // Añade un lote a un portafolio; si ya había uno igual, se suman
 function meter(k, y) {
   const x = k.cartas.find(m => m.id === y.id && m.estado === y.estado); if (!x) return k.cartas.push(y);
@@ -100,6 +101,7 @@ function guardar(mensaje) {
 let quitarAviso;
 function avisar(texto, boton, alPulsar) {
   const t = $('#toast'); t.innerHTML = `<span>${esc(texto)}</span>${boton ? `<button>${esc(boton)}</button>` : ''}`; t.hidden = false;
+  if (t.showPopover) { t.popover = 'manual'; try { t.hidePopover(); t.showPopover(); } catch { /* se ve igual, pero debajo de las ventanas */ } } // por encima de cualquier ventana abierta
   if (boton) t.querySelector('button').onclick = () => { t.hidden = true; alPulsar(); };
   clearTimeout(quitarAviso); quitarAviso = setTimeout(() => { t.hidden = true; }, boton ? 7000 : 2500);
 }
@@ -498,7 +500,7 @@ function abrirCarta(id, idCartera, estado) {
     <label class="ancho">Estado<select name="estado">${Object.entries(ESTADOS).map(([e, t]) => `<option value="${e}"${(x?.estado || '') === e ? ' selected' : ''}>${e ? `${t} (${e})` : t}</option>`).join('')}</select></label>
     <label>Cantidad<input name="n" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="${x?.n || 1}"></label>
     <label>Pagado por carta (€)<input name="pagado" inputmode="decimal" placeholder="Opcional" value="${x?.pagado != null ? String(x.pagado).replace('.', ',') : ''}"></label></div>
-    <div class="acc varias"><button class="pri">${x ? 'Guardar cambios' : 'Añadir al portafolio'}</button>${x ? '<button type="button" data-vender>Vender</button><button type="button" data-quitar>Quitar</button>' : ''}</div></form>${total ? '' : `<div class="acc"><button data-album class="llano">${album ? 'Quitar de la colección' : 'Registrar solo en la colección'}</button></div>`}</div>
+    <div class="acc varias"><button class="pri">${x ? 'Guardar cambios' : 'Añadir al portafolio'}</button>${x ? '<button type="button" data-vender>Vender</button><button type="button" data-quitar>Quitar</button>' : ''}</div></form>${total ? '' : `<div class="acc"><button data-album class="llano">${album ? 'Quitar de la colección' : 'Registrar solo en la colección'}</button></div>`}${total || album ? `<div class="acc"><button data-a-vitrina class="llano">${ico('imagen')}${perfil.enVitrina(id) ? 'Quitar de mi vitrina' : 'Poner en mi vitrina'}</button></div>` : ''}</div>
     <details class="solo-mio"${alerta ? ' open' : ''}><summary>${ico('campana')}Avisarme del precio</summary><form id="f-alerta"><div class="campos"><label>Cuando<select name="d"><option value="b">baje de</option><option value="s"${alerta?.d === 's' ? ' selected' : ''}>suba de</option></select></label><label>Precio (€)<input name="p" inputmode="decimal" required value="${alerta ? String(alerta.p).replace('.', ',') : ''}"></label></div><div class="acc"><button>${alerta ? 'Cambiar aviso' : 'Crear aviso'}</button>${alerta ? '<button type="button" data-sin-alerta>Quitar aviso</button>' : ''}</div></form></details>
     <div class="acc"><a class="btn" target="_blank" rel="noopener" href="https://www.cardmarket.com/es/OnePiece/Products?idProduct=${Math.abs(c.id)}">Ver en Cardmarket</a>${porNum.get(c.num)?.length > 1 ? '<button data-otras>Otras versiones</button>' : ''}</div></div></div>`;
   const f = ficha.querySelector('.panel form');
@@ -508,6 +510,7 @@ function abrirCarta(id, idCartera, estado) {
     if (e.target.closest('[data-deseo]')) { mis.deseos = mis.deseos.includes(id) ? mis.deseos.filter(i => i !== id) : [...mis.deseos, id]; guardar(); return abrirCarta(id, f.cartera.value, x ? x.estado : undefined); }
     const lote = e.target.closest('[data-lote]'); if (lote) return abrirCarta(id, k.id, lote.dataset.lote);
     if (e.target.closest('[data-otro]')) return abrirCarta(id, k.id, null);
+    if (e.target.closest('[data-a-vitrina]')) { perfil.alternar(id); return abrirCarta(id, k.id, x ? x.estado : undefined); }
     if (e.target.closest('[data-vender]')) return formVenta(k, x, c);
     if (e.target.closest('[data-sin-alerta]')) { delete mis.alertas[id]; ficha.close(); return guardar(`Aviso de ${c.nombre} quitado`); }
     if (e.target.closest('[data-otras]')) return abrirNumero(c.num);
@@ -696,6 +699,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && flu
 /* ---------- Resto de pantallas ---------- */
 function irA(v) {
   for (const b of document.querySelectorAll('nav button')) { const si = b.dataset.v === v; si ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); $('#v-' + b.dataset.v).hidden = !si; }
+  $('#v-perfil').hidden = v !== 'perfil'; if (v === 'perfil') document.querySelector('nav [data-v=portafolio]').setAttribute('aria-current', 'page');
   if (v !== 'escanear' && flujo) apagar();
   scrollTo(0, 0); if (v === 'mazos') mazos.pintar(); if (v === 'buscar') { buscar(); if (matchMedia('(hover:hover)').matches) $('#q').focus(); }
 }
@@ -723,6 +727,8 @@ const ajustes = $('#ajustes');
 /* ---------- Mazos ---------- */
 const mazos = iniciarMazos({ $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, preferida, ficha, mostrar, comunes, irA, libre, muro: () => muro('mazos'), pedirCuenta: () => pedirCuenta(), lector, porNum: () => porNum, mis: () => mis, carta: id => porId.get(id), versiones: n => porNum.get(n), idioma: () => idiomaPref,
   masBarata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), m = l.filter(c => c.idioma === idiomaPref), x = (m.length ? m : l).sort((a, b) => a.precio - b.precio)[0]; return x ? x.id : porNum.has(n) ? preferida(n) : null; } });
+/* ---------- Perfil ---------- */
+const perfil = iniciarPerfil({ $, esc, ico, img, foto, eur, etiqueta, avisar, guardar, ficha, mostrar, comunes, irA, abrirCarta, albumes, progreso, poseidas, sinTildes, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, versiones: n => porNum.get(n), idioma: () => idiomaPref, apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '' });
 const idiomaMazos = () => { $('#maz-idioma').innerHTML = [['EN', 'Inglés'], ['JP', 'Japonés']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join(''); };
 $('#maz-idioma').onclick = e => { const i = e.target.dataset.idioma; if (i) { ponerIdioma(i); pintarColeccion(); } };
 idiomaMazos();
@@ -847,7 +853,8 @@ function pedirCuenta(despues = null) {
 }
 function alCambiarCuenta(q) {
   CLAVE = q ? 'op-datos-' + q.uid : SUELTOS; SINC = 'op-nube-' + (q?.uid || ''); aviso = ''; mis = deAqui(); previo = JSON.stringify(mis); vista = 'todos'; ultima = mis.carteras[0].id; sinc = leerSinc();
-  if (q) { anotar(); escribir(); } ponerCuenta(); mazos.cambiaCuenta(); pintar(); pintarLote(); pintarSinc();
+  if (q) { anotar(); escribir(); } else if (!$('#v-perfil').hidden) irA('portafolio');
+  ponerCuenta(); mazos.cambiaCuenta(); pintar(); pintarLote(); pintarSinc();
   if (q) { if (acceso.open) acceso.close(); avisar(`Hola${q.nombre ? ', ' + q.nombre.split(' ')[0] : ''}. Tus cartas se guardan en tu cuenta`); const f = luego; luego = null; f?.(); sincronizar().finally(() => { if (!f && cuenta.quien?.uid === q.uid && !cuenta.quien.usuario && !localStorage.getItem('op-usuario-visto') && !document.querySelector('dialog[open]')) formUsuario(true); }); }
 }
 // Usuario y contraseña de esta cuenta, para entrar sin pasar por Google
@@ -914,6 +921,7 @@ sinc = leerSinc(); if (anotar()) escribir();
 pintar(); pintarSinc(); pintarLote(); sincronizar();
 if (location.hash.startsWith('#mazo=') && porId.size) mazos.desdeEnlace();
 else if (location.hash.startsWith('#cartera=')) verCartera();
+else if (location.hash.startsWith('#perfil=')) perfil.desdeEnlace();
 else if (!verLista()) {
   const n = Object.entries(mis.alertas).filter(cumplida).length;
   if (!poseidas().size && !localStorage.getItem('op-visto') && !ficha.open) bienvenida();
@@ -921,7 +929,7 @@ else if (!verLista()) {
 }
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'simulador.js', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'simulador.js', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); huellas().then(h => { huella = h; }, () => {});
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();

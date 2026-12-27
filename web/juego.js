@@ -69,14 +69,18 @@ export function retrato(D, l) {
 /* ---------- Enlace de un portafolio ---------- */
 const b64 = u => btoa(Array.from(u, x => String.fromCharCode(x)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const pasa = async (u, S) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(S)).arrayBuffer());
+export const textoAEnlace = async t => b64(await pasa(new TextEncoder().encode(t), new CompressionStream('deflate-raw')));
 export async function empaquetar(nombre, l) { // l = [[id, copias, estado], ...]; no lleva lo que pagaste
   let ant = 0; const t = [...l].sort((a, b) => a[0] - b[0]).map(([id, n, e]) => { const d = id - ant; ant = id; return d.toString(36) + (n > 1 || e ? '.' + n.toString(36) : '') + (e ? '.' + e : ''); }).join(',');
   return b64(await pasa(new TextEncoder().encode(`${new Date().toISOString().slice(0, 10)}\n${nombre}\n${t}`), new CompressionStream('deflate-raw')));
 }
-export async function desempaquetar(s) {
+export async function enlaceATexto(s) {
   if (s.length > 60000) throw new Error('largo'); const u = Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
   // Tope al descomprimir: un enlace malicioso no puede llenar la memoria
   const R = new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), p = []; let n = 0; for (;;) { const { done, value } = await R.read(); if (done) break; n += value.length; if (n > 5e5) { R.cancel(); throw new Error('largo'); } p.push(value); }
-  const [f, nombre, t] = new TextDecoder().decode(await new Blob(p).arrayBuffer()).split('\n'); let ant = 0;
+  return new TextDecoder().decode(await new Blob(p).arrayBuffer());
+}
+export async function desempaquetar(s) {
+  const [f, nombre, t] = (await enlaceATexto(s)).split('\n'); let ant = 0;
   return { f: /^\d{4}-\d\d-\d\d$/.test(f) ? f : '', nombre: String(nombre || '').slice(0, 40), l: (t || '').split(',').filter(Boolean).slice(0, 10000).map(x => { const [d, k, e] = x.split('.'); ant += parseInt(d, 36); return [ant, Math.max(1, Math.min(9999, parseInt(k || '1', 36) || 1)), e || '']; }).filter(x => Number.isInteger(x[0])) };
 }
