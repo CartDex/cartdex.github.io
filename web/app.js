@@ -6,6 +6,7 @@ const eur = n => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const ico = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const espera = ms => new Promise(r => setTimeout(r, ms));
+let idiomaPref = localStorage.getItem('op-idioma') || 'EN';
 let porId = new Map(), porNum = new Map(), exps = [], cartas = [], fecha = '';
 
 /* ---------- Datos ---------- */
@@ -22,10 +23,25 @@ function cargar(d) {
     for (const x of l) x.busca = sinTildes(`${nombre} ${num} ${ACABADO[x.ac] || ''} ${tipo === 'don' ? x.set : ''}`);
     return l;
   });
+  // Japonés: nombre e ilustración de la lista oficial. Los DON!! no llevan código: su nombre sale del personaje
+  const J = d.jp || { nombres: {}, sets: {}, imgs: {} }, personaje = new Map();
+  setsJp = J.sets;
+  for (const c of cartas) if (c.num && J.nombres[c.num]) personaje.set(c.nombre, J.nombres[c.num]);
+  for (const c of cartas) if (c.idioma !== 'EN') {
+    c.en = c.nombre; const don = c.tipo === 'don' && c.en.replace(/^DON!!\s*/, '');
+    c.nomJp = c.tipo === 'don' ? personaje.has(don) ? 'DON!! ' + personaje.get(don) : c.en : J.nombres[c.num] || c.en;
+    c.imgJp = J.imgs[c.img] || ''; c.busca += ' ' + sinTildes(c.nomJp);
+  }
+  segunIdioma();
   porId = new Map(cartas.map(c => [c.id, c])); porNum = new Map();
   for (const c of cartas) if (c.num) porNum.set(c.num, [...(porNum.get(c.num) || []), c]);
 }
-const sinTildes = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+let setsJp = {};
+// Las cartas japonesas van siempre en japonés; las promos, que no dicen su idioma, según el que tengas elegido
+function segunIdioma() { for (const c of cartas) if (c.idioma !== 'EN') { const si = c.idioma === 'JP' || idiomaPref === 'JP'; c.nombre = si ? c.nomJp : c.en; c.jp = si ? c.imgJp : ''; } }
+const codigoSet = n => n.match(/^[A-Z]{2,4}\d+/)?.[0] || '';
+const nomSet = (n, idioma) => idioma === 'JP' && setsJp[codigoSet(n)] ? `${n.split(':')[0]}: ${setsJp[codigoSet(n)]}` : n;
+const sinTildes = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\u3041-\u309c\u30a1-\u30fa\u30fc\u4e00-\u9fff]+/g, ' ').trim();
 
 /* ---------- Tus datos (en este dispositivo y, si se conecta, en su GitHub) ---------- */
 const CLAVE = 'op-datos', VIEJA = 'op-portafolio';
@@ -81,9 +97,14 @@ function anotar() {
   if (mis.hist[f] === v) return false; mis.hist[f] = v; return true;
 }
 
-const img = (c, t) => c?.img ? `<img src="https://tcgplayer-cdn.tcgplayer.com/product/${c.img}_in_${t}x${t}.jpg" alt="" loading="lazy">` : '<span class="sin"></span>';
-const datos = c => [c.num, c.idioma, etiqueta(c), c.set].filter(Boolean).map(esc).join(' · ');
-const fila = (c, der, extra = '') => `<button class="carta" data-id="${c.id}">${img(c, 200)}<span class="t"><b>${esc(c.nombre)}</b><small>${[c.num, etiqueta(c)].filter(Boolean).map(esc).join(' · ')}</small><small class="una">${[c.idioma, c.set].filter(Boolean).map(esc).join(' · ')}</small>${extra}</span><span class="p">${der}</span></button>`;
+const fotoEn = (c, t) => `https://tcgplayer-cdn.tcgplayer.com/product/${c.img}_in_${t}x${t}.jpg`;
+// La imagen japonesa es la oficial, reducida por wsrv.nl; si fallara, se enseña la inglesa
+const foto = (c, t) => c.jp ? `https://wsrv.nl/?url=www.onepiece-cardgame.com/images/cardlist/card/${c.jp}.png&w=${t === 200 ? 200 : 480}&output=webp` : fotoEn(c, t);
+const img = (c, t) => c?.img ? `<img src="${esc(foto(c, t))}" alt="" loading="lazy"${c.jp ? ` onerror="this.onerror=null;this.src='${fotoEn(c, t)}'"` : ''}>` : '<span class="sin"></span>';
+const datos = c => [c.num, c.idioma, etiqueta(c), nomSet(c.set, c.idioma)].filter(Boolean).map(esc).join(' · ');
+// Debajo del nombre japonés, el inglés
+const subtitulo = c => c.en && c.en !== c.nombre ? `<small class="una">${esc(c.en)}</small>` : '';
+const fila = (c, der, extra = '') => `<button class="carta" data-id="${c.id}">${img(c, 200)}<span class="t"><b>${esc(c.nombre)}</b>${subtitulo(c)}<small>${[c.num, etiqueta(c)].filter(Boolean).map(esc).join(' · ')}</small><small class="una">${[c.idioma, nomSet(c.set, c.idioma)].filter(Boolean).map(esc).join(' · ')}</small>${extra}</span><span class="p">${der}</span></button>`;
 const signo = n => `<span class="${n < 0 ? 'baja' : 'sube'}">${n < 0 ? '' : '+'}${eur(n)}</span>`;
 
 const pct = c => c?.precio && c.m7 ? (c.precio / c.m7 - 1) * 100 : null; // frente a la media de 7 días
@@ -214,7 +235,7 @@ async function imagenLista({ t, b }) {
   g.fillStyle = '#0d1b2a'; g.fillRect(0, 0, W, z.height); g.textBaseline = 'top';
   const letra = (txt, x, y, f, c, max) => { g.font = `${f} system-ui,sans-serif`; g.fillStyle = c; if (max) while (g.measureText(txt).width > max && txt.length > 2) txt = txt.replace(/.…?$/u, '…'); g.fillText(txt, x, y); return g.measureText(txt).width; };
   const an = letra('Cart', M, 38, '700 52px', '#f4ead5'); letra('Dex', M + an, 38, '700 52px', '#f2b632');
-  const carga = c => new Promise(r => { if (!c.img) return r(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(i); i.onerror = () => r(null); setTimeout(() => r(null), 12000); i.src = `https://tcgplayer-cdn.tcgplayer.com/product/${c.img}_in_400x400.jpg?c`; });
+  const carga = c => new Promise(r => { if (!c.img) return r(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(i); i.onerror = () => r(null); setTimeout(() => r(null), 12000); i.src = foto(c, 400) + (c.jp ? '&c' : '?c'); });
   let y = 130;
   for (const [titulo, l] of partes) {
     letra(`${titulo} (${l.reduce((s, x) => s + x[1], 0)})`, M, y + 14, '700 36px', '#f2b632'); y += 80;
@@ -271,7 +292,7 @@ function albumes(idioma) {
   // Las promos no dicen de qué colección o idioma son: se agrupan por su código y salen en los dos idiomas
   const donde = c => c.set !== 'Promos y especiales' ? c.set : c.num.startsWith('P-') ? 'Promos P (P-001, P-002…)' : `Promos de ${c.num.split('-')[0]}`;
   for (const c of cartas) if ((c.idioma === idioma || !c.idioma) && c.num) { const s = donde(c); if (!m.has(s)) m.set(s, []); m.get(s).push(c); }
-  return [...m].map(([nombre, l]) => separar({ nombre, l, k: nombre.startsWith('Promos') ? 4 : esEvento(nombre) ? 3 : clase(nombre) })).sort((a, b) => a.k - b.k || b.nombre.localeCompare(a.nombre, 'es', { numeric: true }));
+  return [...m].map(([nombre, l]) => separar({ nombre, titulo: nomSet(nombre, idioma), l, k: nombre.startsWith('Promos') ? 4 : esEvento(nombre) ? 3 : clase(nombre) })).sort((a, b) => a.k - b.k || b.nombre.localeCompare(a.nombre, 'es', { numeric: true }));
 }
 // base = un hueco por número (vale cualquier versión); esp = cada carta especial es un hueco propio
 function separar(a) {
@@ -309,7 +330,7 @@ const plegarTodo = claves => claves.length > 1 ? `<button class="llano todas" da
 const GRUPOS = ['Sobres', 'Extra y Premium', 'Mazos', 'Eventos y otros', 'Promos'];
 // «op 18», «OP-18» y «op18» encuentran lo mismo; también vale el grupo («mazos»)
 function coincide(a, texto) {
-  const p = sinTildes(texto), junto = s => s.replace(/ /g, ''), n = sinTildes(a.nombre), todo = `${n} ${sinTildes(GRUPOS[a.k])}`;
+  const p = sinTildes(texto), junto = s => s.replace(/ /g, ''), n = sinTildes(a.nombre), todo = `${n} ${sinTildes(a.titulo)} ${sinTildes(GRUPOS[a.k])}`;
   return p.split(' ').every(x => todo.includes(x)) || junto(n).includes(junto(p));
 }
 const categorias = (l, act) => `<div class="tipos">${l.map(([v, t, h, tengo]) => `<button data-tipo="${v}" aria-pressed="${act === v}">${t} <small>${progreso(h, tengo)}/${h.length}</small></button>`).join('')}</div>`;
@@ -323,7 +344,7 @@ function detalle(titulo, grupos, tengo, especial, cabecera = '', extra = '', art
   const h = grupos.flatMap(g => g[1]), tiene = l => l.some(c => tengo.has(c.id)), n = h.filter(tiene).length;
   const coste = h.filter(l => !tiene(l)).reduce((s, l) => { const p = l.map(c => c.precio).filter(Boolean); return s + (p.length ? Math.min(...p) : 0); }, 0);
   const ver = grupos.map(([t, l]) => [t, l, l.filter(x => filtro === 'todas' || tiene(x) === (filtro === 'tengo'))]).filter(g => g[2].length);
-  return `<div class="portada${arte === null ? ' lisa' : ''}">${arte === null ? '' : `${arte}<div class="sup"><button class="redondo" data-volver aria-label="Volver">${ico('volver')}</button>${extra}</div>`}${rotulo(titulo, 'h2')}
+  return `<div class="portada${arte === null ? ' lisa' : ''}">${arte === null ? '' : `${arte}<div class="sup"><button class="redondo" data-volver aria-label="Volver">${ico('volver')}</button>${pulsa('idioma', [['EN', 'Inglés'], ['JP', 'Japonés']], idiomaPref)}${extra || '<span class="redondo"></span>'}</div>`}${rotulo(titulo, 'h2')}
     <p class="cuenta"><span><b>${n}</b> / ${h.length}</span><span>${n < h.length ? `Te faltan ${h.length - n} · unos ${eur(coste)}` : h.length ? '¡Completa!' : ''}</span></p>${barra(n, h.length)}</div>${cabecera}
     ${pulsa('filtro', [['todas', 'Ambas'], ['faltan', 'Me faltan'], ['tengo', 'Tengo']], filtro)}
     ${plegarTodo(ver.filter(g => g[0]).map(g => 'g:' + g[0]))}${ver.map(([t, todas, l]) => `${t ? titular('h3', 'g:' + t, t, `${progreso(todas, tengo)} / ${todas.length}`) : ''}${t && plegadas.has('g:' + t) ? '' : `<div class="rejilla">${l.map(x => cromo(x, tengo, especial)).join('')}</div>`}`).join('')
@@ -340,8 +361,8 @@ function pintarColeccion() {
   if (modo === 'dones') {
     const p = sinTildes(caja.value).split(' '), m = new Map(), orden = n => /^PRB/.test(n) ? 0 : /^(OP|EB)/.test(n) ? 1 : n === 'Promos y especiales' ? 3 : 2;
     for (const c of cartas) if (c.tipo === 'don' && (c.idioma === idiomaPref || !c.idioma) && p.every(x => c.busca.includes(x))) m.set(c.set, [...(m.get(c.set) || []), [c]]);
-    const g = [...m].sort(([a], [b]) => orden(a) - orden(b) || b.localeCompare(a, 'es', { numeric: true }))
-      .map(([n, l]) => [n === 'Promos y especiales' ? 'Promos, packs y premios' : n, l.sort(([a], [b]) => a.nombre.localeCompare(b.nombre) || 'NFG'.indexOf(a.ac) - 'NFG'.indexOf(b.ac))]);
+    const g = [...m].map(([n, l]) => [n, l]).sort(([a], [b]) => orden(a) - orden(b) || b.localeCompare(a, 'es', { numeric: true }))
+      .map(([n, l]) => [n === 'Promos y especiales' ? 'Promos, packs y premios' : nomSet(n, idiomaPref), l.sort(([a], [b]) => a.nombre.localeCompare(b.nombre) || 'NFG'.indexOf(a.ac) - 'NFG'.indexOf(b.ac))]);
     $('#album').innerHTML = detalle('Cartas DON!!', g, tengo, true); return;
   }
   if (modo === 'especiales') {
@@ -353,13 +374,13 @@ function pintarColeccion() {
       const tipos = Object.entries(TIPOS).map(([t, n]) => [t, n, a.esp.filter(([c]) => tipoDe(c) === t), tengo]).filter(g => g[2].length);
       const act = tipos.some(t => t[0] === tipoVisto) ? tipoVisto : '';
       const grupos = parte === 'base' ? [['', a.base]] : tipos.filter(t => !act || t[0] === act).map(t => [t[1], t[2]]);
-      $('#album').innerHTML = detalle(a.nombre, grupos, tengo, parte === 'esp', pulsa('parte', [['base', `Base ${progreso(a.base, tengo)}/${a.base.length}`], ['esp', `Especiales ${progreso(a.esp, tengo)}/${a.esp.length}`]], parte) + (parte === 'esp' && tipos.length ? categorias([['', 'Todas', a.esp, tengo], ...tipos], act) : ''), estrella(a.nombre), portada(a.l));
+      $('#album').innerHTML = detalle(a.titulo, grupos, tengo, parte === 'esp', pulsa('parte', [['base', `Base ${progreso(a.base, tengo)}/${a.base.length}`], ['esp', `Especiales ${progreso(a.esp, tengo)}/${a.esp.length}`]], parte) + (parte === 'esp' && tipos.length ? categorias([['', 'Todas', a.esp, tengo], ...tipos], act) : ''), estrella(a.nombre), portada(a.l));
       return;
     }
   }
   const busca = caja.value.trim(); // al buscar se enseña todo, aunque esté plegado
   const vistas = lista.filter(a => coincide(a, $('#buscar-set').value)), esFav = a => mis.favs.includes(a.nombre);
-  const linea = x => `<div class="conjunto">${lineaSet('set', x.nombre, x.nombre, x.base, tengo, x.esp.length ? `★ ${progreso(x.esp, tengo)} / ${x.esp.length}` : '', x.l)}${estrella(x.nombre)}</div>`;
+  const linea = x => `<div class="conjunto">${lineaSet('set', x.nombre, x.titulo, x.base, tengo, x.esp.length ? `★ ${progreso(x.esp, tengo)} / ${x.esp.length}` : '', x.l)}${estrella(x.nombre)}</div>`;
   const bloques = [['Favoritas', vistas.filter(esFav)], ...GRUPOS.map((g, i) => [g, vistas.filter(a => a.k === i && !esFav(a))])].filter(b => b[1].length);
   $('#album').innerHTML = (modo === 'especiales'
     ? porTipo.map(([t, g]) => lineaSet('set', t, TIPOS[t], g.flatMap(x => x[1]), tengo)).join('')
@@ -375,7 +396,11 @@ $('#v-coleccion').onclick = e => {
     localStorage.setItem(PLEGADAS, JSON.stringify([...plegadas])); pintarColeccion();
     return d.plegar && $(`[data-plegar="${CSS.escape(d.plegar)}"]`)?.focus({ preventScroll: true });
   }
-  if (d.idioma) { ponerIdioma(d.idioma); }
+  if (d.idioma) {
+    // Se sigue viendo la misma colección, en el otro idioma
+    if (abierta && modo === 'sets') { const l = albumes(d.idioma), x = l.find(a => a.nombre === abierta) || l.find(a => codigoSet(a.nombre) && codigoSet(a.nombre) === codigoSet(abierta)); if (!x) return avisar(`Esta colección no está en ${d.idioma === 'JP' ? 'japonés' : 'inglés'}`); abierta = x.nombre; }
+    ponerIdioma(d.idioma);
+  }
   else if (d.set) { abierta = d.set; filtro = 'todas'; parte = 'base'; tipoVisto = acab = ''; altura = scrollY; subir = true; }
   else if ('tipo' in d) { if (modo === 'especiales') abierta = d.tipo; else tipoVisto = d.tipo; }
   else if (d.modo) { modo = d.modo; abierta = null; acab = ''; filtro = 'todas'; $('#buscar-set').value = ''; }
@@ -388,9 +413,13 @@ $('#v-coleccion').onclick = e => {
 };
 
 /* ---------- Ficha ---------- */
-let idiomaPref = localStorage.getItem('op-idioma') || 'EN';
 const ficha = $('#ficha');
-function ponerIdioma(i) { idiomaPref = i; localStorage.setItem('op-idioma', i); }
+function ponerIdioma(i) { idiomaPref = i; localStorage.setItem('op-idioma', i); segunIdioma(); pintarPortafolio(); pintarLote(); buscar(); }
+// La misma carta y versión en el otro idioma
+function gemela(c) {
+  if (!c.num || !c.idioma) return null; const p = x => (x.img === c.img ? 8 : 0) + (x.set === c.set ? 4 : codigoSet(x.set) === codigoSet(c.set) ? 3 : 0) + (x.ac === c.ac ? 1 : 0);
+  return porNum.get(c.num).filter(x => x.idioma && x.idioma !== c.idioma && (x.img === c.img || x.tipo === c.tipo && codigoSet(x.set) === codigoSet(c.set))).sort((a, b) => p(b) - p(a))[0];
+}
 // elegir: qué hacer con la versión pulsada (por defecto, abrir su ficha)
 function abrirNumero(num, elegir) {
   const l = porNum.get(num); if (!l) return;
@@ -417,13 +446,15 @@ function abrirCarta(id, idCartera, estado) {
   const k = cartera(idCartera || (vista !== 'todos' && !LISTAS[vista] && !$('#v-portafolio').hidden ? vista : dentro?.id || ultima));
   const lotes = k.cartas.filter(m => m.id === id), x = estado === null ? undefined : lotes.find(m => m.estado === estado) || lotes[0], alerta = mis.alertas[id];
   const v = n => n ? eur(n) : '—', total = enCartera(id), album = mis.album.includes(id);
-  ficha.innerHTML = `<div class="cab"><h2>${esc(c.nombre)}<small class="suave">${[c.num, c.idioma, etiqueta(c)].filter(Boolean).map(esc).join(' · ')}</small><small class="suave">${esc(c.set)}</small></h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>
-    <div class="det">${c.img ? `<div class="foto">${img(c, 200).replace('<img', '<img class="halo"')}${img(c, 400).replace('<img', `<img style="background:center/cover url(https://tcgplayer-cdn.tcgplayer.com/product/${c.img}_in_200x200.jpg)"`)}</div>` : '<span></span>'}<div>
-    <div class="linea-p"><div><p class="precio">${c.precio ? eur(c.precio) : 'Sin precio'}</p><small class="suave">Tendencia ${pct(c) == null ? '' : `${signoPct(pct(c))} en 7 días`}</small></div><button data-deseo aria-pressed="${mis.deseos.includes(id)}">${ico('corazon')}La quiero</button></div>
+  const otra = gemela(c);
+  ficha.innerHTML = `<div class="cab"><h2>${esc(c.nombre)}<small class="suave">${[c.en !== c.nombre && c.en, c.num, etiqueta(c)].filter(Boolean).map(esc).join(' · ')}</small><small class="suave">${esc(nomSet(c.set, c.idioma))}</small></h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>
+    <div class="det">${c.img ? `<div class="foto">${img(c, 200).replace('<img', '<img class="halo"')}${img(c, 400).replace('<img', `<img style="background:center/cover url(${esc(foto(c, 200)).replace(/[()]/g, '')})"`)}</div>` : '<span></span>'}<div>
+    ${otra ? pulsa('gemela', [['EN', 'Inglés'], ['JP', 'Japonés']], c.idioma) : ''}<div class="linea-p"><div><p class="precio">${c.precio ? eur(c.precio) : 'Sin precio'}</p><small class="suave">Tendencia ${pct(c) == null ? '' : `${signoPct(pct(c))} en 7 días`}</small></div><button data-deseo aria-pressed="${mis.deseos.includes(id)}">${ico('corazon')}La quiero</button></div>
     <dl><div><dt>Desde</dt><dd>${v(c.low)}</dd></div><div><dt>7 días</dt><dd>${v(c.m7)}</dd></div><div><dt>30 días</dt><dd>${v(c.m30)}</dd></div></dl>
     <p class="tengo ${total || album ? 'sube' : 'suave'}">${total || album ? ico('ok') : ''}${total ? `La tienes (${total} en portafolios)` : album ? 'Registrada en tu colección' : 'Te falta en la colección'}</p>
     ${hermanas(c).length > 1 ? `<div class="tipos" role="group" aria-label="Acabado">${hermanas(c).map(h => `<button data-hermana="${h.id}" aria-pressed="${h.id === id}">${esc(etiqueta(h))} <small>${h.precio ? eur(h.precio) : 'Sin precio'}</small></button>`).join('')}</div>` : ''}
     ${c.junto ? '<p class="aviso">Cardmarket da un solo precio para la normal y la foil de esta carta: la foil suele valer más.</p>' : ''}
+    ${c.idioma === 'JP' && c.img && !c.jp ? '<p class="aviso">Imagen de la versión inglesa: la japonesa aún no está identificada.</p>' : ''}
     ${c.img && !c.seguro ? '<p class="aviso">Imagen orientativa: comprueba la versión en Cardmarket antes de fiarte del precio.</p>' : ''}
     <div id="hist-carta" hidden></div>
     <div class="panel">    ${lotes.length ? `<div class="tipos" role="group" aria-label="Tus cartas">${lotes.map(m => `<button data-lote="${m.estado}" aria-pressed="${m === x}">${ESTADOS[m.estado]} <small>×${m.n}</small></button>`).join('')}<button data-otro aria-pressed="${!x}">+ En otro estado</button></div>` : ''}<form><div class="campos"><label class="ancho">Portafolio<select name="cartera">${mis.carteras.map(m => `<option value="${m.id}"${m === k ? ' selected' : ''}>${esc(m.nombre)}</option>`).join('')}</select></label>
@@ -435,6 +466,7 @@ function abrirCarta(id, idCartera, estado) {
     <div class="acc"><a class="btn" target="_blank" rel="noopener" href="https://www.cardmarket.com/es/OnePiece/Products?idProduct=${Math.abs(c.id)}">Ver en Cardmarket</a>${porNum.get(c.num)?.length > 1 ? '<button data-otras>Otras versiones</button>' : ''}</div></div></div>`;
   const f = ficha.querySelector('.panel form');
   ficha.onclick = e => {
+    const g = e.target.closest('[data-gemela]'); if (g) { if (g.dataset.gemela !== c.idioma) { ponerIdioma(otra.idioma); pintarColeccion(); abrirCarta(otra.id, f.cartera.value); } return; }
     const h = e.target.closest('[data-hermana]'); if (h) return abrirCarta(Number(h.dataset.hermana), f.cartera.value);
     if (e.target.closest('[data-deseo]')) { mis.deseos = mis.deseos.includes(id) ? mis.deseos.filter(i => i !== id) : [...mis.deseos, id]; guardar(); return abrirCarta(id, f.cartera.value, x ? x.estado : undefined); }
     const lote = e.target.closest('[data-lote]'); if (lote) return abrirCarta(id, k.id, lote.dataset.lote);
@@ -628,7 +660,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && flu
 function irA(v) {
   for (const b of document.querySelectorAll('nav button')) { const si = b.dataset.v === v; si ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); $('#v-' + b.dataset.v).hidden = !si; }
   if (v !== 'escanear' && flujo) apagar();
-  scrollTo(0, 0); if (v === 'buscar') { if (!$('#q').value) $('#resultados').innerHTML = valiosas(); if (matchMedia('(hover:hover)').matches) $('#q').focus(); }
+  scrollTo(0, 0); if (v === 'buscar') { buscar(); if (matchMedia('(hover:hover)').matches) $('#q').focus(); }
 }
 document.querySelector('nav').onclick = e => {
   const v = e.target.closest('[data-v]')?.dataset.v; if (!v) return;
@@ -670,11 +702,15 @@ function bienvenida() {
 $('#orden').onchange = pintarPortafolio;
 // Con el buscador vacío: las más valiosas en tu idioma
 const valiosas = () => { const t = poseidas(); return `<h2 class="sub">Las más valiosas</h2><div class="rejilla">${cartas.filter(c => c.idioma === idiomaPref && c.img && c.seguro).sort((a, b) => b.precio - a.precio).slice(0, 12).map(c => cromo([c], t, true).replace('class="falta"', '')).join('')}</div>`; };
-let pausa; $('#q').oninput = () => { clearTimeout(pausa); pausa = setTimeout(() => {
+function buscar() {
+  $('#q-idioma').innerHTML = [['EN', 'Inglés'], ['JP', 'Japonés']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join('');
   const p = sinTildes($('#q').value).split(' ').filter(Boolean);
-  const r = p.join('').length < 2 ? [] : cartas.filter(c => p.every(x => c.busca.includes(x))).sort((a, b) => (b.idioma === idiomaPref) - (a.idioma === idiomaPref) || b.precio - a.precio);
+  let r = p.join('').length < 2 ? [] : cartas.filter(c => p.every(x => c.busca.includes(x))).sort((a, b) => (b.idioma === idiomaPref) - (a.idioma === idiomaPref) || b.precio - a.precio);
+  if (r.some(c => c.idioma === idiomaPref)) r = r.filter(c => c.idioma === idiomaPref || !c.idioma);
   $('#resultados').innerHTML = p.join('').length < 2 ? valiosas() : r.slice(0, 60).map(c => fila(c, c.precio ? eur(c.precio) : 'Sin precio')).join('') + (r.length > 60 ? `<p class="suave">Mostrando 60 de ${r.length}. Escribe algo más para afinar.</p>` : !r.length && p.join('').length > 1 ? '<p class="suave">Ninguna carta coincide.</p>' : '');
-}, 150); };
+}
+let pausa; $('#q').oninput = () => { clearTimeout(pausa); pausa = setTimeout(buscar, 150); };
+$('#q-idioma').onclick = e => { const i = e.target.dataset.idioma; if (i) { ponerIdioma(i); pintarColeccion(); } };
 $('#exportar').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(mis)], { type: 'application/json' }));
   a.download = `cartdex-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);

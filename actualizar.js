@@ -185,8 +185,12 @@ export async function actualizar() {
   }
 
   const lista = [...exps.values()], idx = new Map(lista.map((e, i) => [e.id, i]));
+  // Nombres e imágenes japoneses (japones.py): el más reciente está en la rama del historial
+  const J = JSON.parse(fs.readFileSync(['historial/japones.json', 'japones.json'].map(f => path.join(path.dirname(fileURLToPath(import.meta.url)), f)).find(f => fs.existsSync(f)), 'utf8'));
+  const nums = new Set(cartas.map(c => c.num)), imgs = new Set(cartas.map(c => String(c.img)));
+  const jp = { nombres: Object.fromEntries(Object.entries(J.nombres).filter(([n]) => nums.has(n))), sets: J.sets, imgs: Object.fromEntries(Object.entries(J.imgs).filter(([i]) => imgs.has(i))) };
   const datos = {
-    fecha: guia.createdAt,
+    fecha: guia.createdAt, jp,
     exps: lista.map(e => [e.nombre, e.idioma]),
     // id, número, nombre, expansión, tendencia, desde, media 7d, media 30d, imagen, imagen segura, versión, tipo de especial, acabado (N normal, F foil, G gold, FN las dos juntas)
     cartas: cartas.map(c => [c.id, c.num, c.nombre, idx.get(c.exp), c.g.trend || 0, c.g.low || 0, c.g.avg7 || 0, c.g.avg30 || 0, c.img || 0, c.seguro || 0, c.et || c.v || '', c.tipo || '', c.ac || ''])
