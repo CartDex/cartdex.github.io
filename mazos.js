@@ -109,8 +109,10 @@ const archivo = path.join(RAIZ, 'mazos-antiguos.json'), viejos = fs.existsSync(a
 for (const [l, x] of Object.entries(antes.viejos || {})) (viejos[l] ??= []).push(...x);
 for (const m of antes.meta?.mazos || []) for (const x of m.listas) { const t = antes.meta.torneos[x.t]; if (t) (viejos[m.l] ??= []).push({ t: t[0], f: t[1], n: t[2], id: t[3], pos: x.pos, g: x.g, d: x.d, c: x.c }); }
 const hoy = new Date(), min = hoy.getFullYear() - 2024 - (hoy.getMonth() < 3 ? 1 : 0), malas = x => x.c.reduce((s, [n, k]) => s + (!r.cartas[n] || veto?.no.includes(n) || r.cartas[n][8] && r.cartas[n][8] < min ? k : 0), 0);
+// Mejor cuanto más gana, más grande es el torneo y más reciente
+const calidad = x => x.g / Math.max(1, x.g + x.d) * Math.log2(Math.max(2, x.n)) - (Date.now() - Date.parse(x.f)) / 2.6e9 * .15;
 for (const l of Object.keys(viejos)) {
-  const v = new Map(viejos[l].filter(x => !ahora.has(x.id)).map(x => [`${x.id}|${x.pos}|${JSON.stringify(x.c)}`, x])), x = [...v.values()].map(y => [malas(y), y]).filter(y => y[0] <= 20).sort((a, b) => Math.sign(a[0]) - Math.sign(b[0]) || b[1].f.localeCompare(a[1].f) || a[1].pos / a[1].n - b[1].pos / b[1].n).slice(0, 8).map(y => y[1]);
+  const v = new Map(viejos[l].filter(x => !ahora.has(x.id)).map(x => [`${x.id}|${x.pos}|${JSON.stringify(x.c)}`, x])), x = [...v.values()].map(y => [malas(y), y]).filter(y => y[0] <= 20).sort((a, b) => Math.sign(a[0]) - Math.sign(b[0]) || calidad(b[1]) - calidad(a[1])).slice(0, 10).map(y => y[1]);
   if (!r.cartas[l] || !x.length || (meta?.mazos.find(m => m.l === l)?.nl || 0) >= 3) delete viejos[l]; else viejos[l] = x;
 }
 fs.writeFileSync(SALIDA + '.tmp', JSON.stringify({ ...r, veto, meta, viejos })); fs.renameSync(SALIDA + '.tmp', SALIDA);

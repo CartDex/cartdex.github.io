@@ -1,10 +1,10 @@
 // Pantalla «Mazos»: con mis cartas, de torneo y guardados. app.js le pasa sus herramientas en `a`.
-import { COLOR, ESTILOS, armar, contar, cubrir, resumen, errores, robar, liderVale, leerMazo, textoMazo, mejorar, aplicar, metaDe, comparar } from './simulador.js';
+import { COLOR, ESTILOS, armar, contar, cubrir, resumen, errores, robar, liderVale, leerMazo, textoMazo, mejorar, aplicar, metaDe, comparar, ideal } from './simulador.js';
 
 export function iniciarMazos(a) {
   const { $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, ficha, mostrar, comunes } = a;
   let D = null, cargando = null, fallo = false;
-  const est = { modo: 'mios', lider: null, origen: 'mios', estilo: 'equilibrado', estandar: true, todos: false, lista: 0, orden: 'uso', color: '', guardado: null, mano: null, soloMias: false, rival: null, verRival: 'cambia' };
+  const est = { modo: 'mios', lider: null, origen: 'mios', estilo: 'meta', estandar: true, todos: false, lista: 0, orden: 'uso', color: '', guardado: null, mano: null, soloMias: false, rival: null, verRival: 'cambia' };
   const caja = $('#mazos'), dec = (n, d = 0) => n.toLocaleString('es-ES', { maximumFractionDigits: d });
   const plural = (n, s, p = s + 's') => `${n} ${n === 1 ? s : p}`, dia = f => new Date(f + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 
@@ -56,25 +56,36 @@ export function iniciarMazos(a) {
   /* ---------- Con mis cartas ---------- */
   function vistaMios(tengo) {
     const lid = Object.keys(D.cartas).filter(n => D.cartas[n][1] === 'L' && muestra(n) && liderVale(D, n, est.estandar) && (!est.color || D.cartas[n][0].includes(est.color)));
-    const propios = lid.filter(n => tengo.has(n)), uso = new Map((D.meta?.mazos || []).map(m => [m.l, m.n])), ver = (est.todos ? lid : propios).map(l => ({ l, r: simular(l, 'equilibrado', false, tengo) })).sort((x, y) => y.r.n - x.r.n || (uso.get(y.l) || 0) - (uso.get(x.l) || 0));
+    const propios = lid.filter(n => tengo.has(n)), uso = new Map((D.meta?.mazos || []).map(m => [m.l, m.n])), ver = (est.todos ? lid : propios).map(l => { const t = ideal(D, l, est.estandar); return { l, meta: t ? cubrir(t, tengo) : -1 }; }).sort((x, y) => y.meta - x.meta || (uso.get(y.l) || 0) - (uso.get(x.l) || 0));
     return `${pulsa('todos', [['0', 'Mis líderes'], ['1', 'Todos los líderes']], est.todos ? '1' : '0')}${filtroColor()}${formato()}
       ${tengo.size ? '' : '<p class="aviso">Aún no has guardado cartas. Escanéalas o añádelas al portafolio y aquí verás qué mazos puedes montar.</p>'}
-      ${ver.length ? `<div class="hojas">${ver.slice(0, 80).map(({ l, r }) => fila(l, `${r.n}<small>de 50</small>`, `<small>${tengo.has(l) ? '' : '<span class="baja">No tienes el líder</span>'}${r.n === 50 ? `${tengo.has(l) ? '' : ' · '}<span class="sube">Mazo completo</span>` : ''}</small>${barra(r.n, 50)}`)).join('')}</div>` : `<p class="suave">${est.color || propios.length || !tengo.size ? 'Ningún líder coincide.' : 'Todavía no tienes ningún líder.'} Prueba con «Todos los líderes».</p>`}`;
+      ${ver.length ? `<div class="hojas">${ver.slice(0, 80).map(({ l, meta }) => fila(l, meta < 0 ? '' : `${meta}<small>de 50</small>`, `<small>${tengo.has(l) ? '' : '<span class="baja">No tienes el líder</span> · '}${meta < 0 ? 'Sin mazos de torneo' : meta === 50 ? '<span class="sube">Tienes el mazo meta</span>' : 'cartas del mazo meta'}</small>${meta < 0 ? '' : barra(meta, 50)}`)).join('')}</div>` : `<p class="suave">${est.color || propios.length || !tengo.size ? 'Ningún líder coincide.' : 'Todavía no tienes ningún líder.'} Prueba con «Todos los líderes».</p>`}`;
   }
   const filtroColor = () => `<div class="tipos"><button data-color="" aria-pressed="${!est.color}">Todos</button>${Object.entries(COLOR).map(([c, t]) => `<button data-color="${c}" aria-pressed="${est.color === c}"><span class="colores"><i class="c${c}"></i></span>${t}</button>`).join('')}</div>`;
   const formato = () => `<label class="rapido"><span><b>Solo cartas legales en Estándar</b><small>Quita las que ya han rotado${D.veto?.fecha ? '' : '. Hoy no tengo la lista de prohibidas'}</small></span><input type="checkbox" role="switch" data-estandar ${est.estandar ? 'checked' : ''}></label>`;
   let actual = null; // lo que se está viendo: para guardar, copiar y robar
   function detalleMio(tengo) {
-    const l = est.lider, r = simular(l, est.estilo, true, tengo), mio = [...r.mazo], falta = [...r.faltan], junto = new Map(mio); for (const [n, k] of falta) junto.set(n, (junto.get(n) || 0) + k);
-    const m = D.meta?.mazos.find(x => x.l === l), L = m?.listas[0]; actual = { l, c: [...junto], nombre: `${nombre(l)} ${ESTILOS[est.estilo][0].toLowerCase()}`, faltan: [...(tengo.has(l) ? [] : [[l, 1]]), ...falta] };
+    const l = est.lider, M = metaDe(D, l), hayMeta = !!M?.nl, estilo = est.estilo === 'meta' && !hayMeta ? 'equilibrado' : est.estilo, esMeta = estilo === 'meta', r = simular(l, estilo, true, tengo), mio = [...r.mazo], falta = [...r.faltan], junto = new Map(mio); for (const [n, k] of falta) junto.set(n, (junto.get(n) || 0) + k);
+    const m = D.meta?.mazos.find(x => x.l === l), L = m?.listas[0]; actual = { l, c: [...junto], nombre: `${nombre(l)} ${esMeta ? 'meta' : ESTILOS[estilo][0].toLowerCase()}`, faltan: [...(tengo.has(l) ? [] : [[l, 1]]), ...falta] };
+    if (esMeta) {
+      const del = mio.map(([n, k]) => [n, Math.min(k, r.tipo.get(n) || 0)]).filter(x => x[1]), otras = mio.map(([n, k]) => [n, k - Math.min(k, r.tipo.get(n) || 0)]).filter(x => x[1]), aun = [...r.aun]; actual.faltan = [...(tengo.has(l) ? [] : [[l, 1]]), ...aun];
+      return `${portada(l, '', `<p class="cuenta"><span><b>${r.comun}</b> / 50 del mazo meta</span><span>${aun.length ? `Te falta: unos ${eur(coste(aun))}` : '¡Lo tienes entero!'}</span></p>${barra(r.comun, 50)}`)}
+        ${selEstilo(estilo, true)}${avisoLegal()}${tengo.has(l) ? '' : `<p class="aviso">No tienes este líder. Cuesta unos ${eur(barata(l))}.</p>`}
+        <p class="suave">Con tus cartas, lo más parecido a lo que se juega en torneos con este líder (${plural(M.nl, 'lista')}${M.viejo ? ', también de torneos anteriores porque ahora se juega poco' : ''}).</p>${acciones(actual.faltan.length)}
+        <h3>Del mazo meta, ya tienes <small>${contar(new Map(del))}</small></h3>${del.length ? rejilla(del) : '<p class="suave">Ninguna todavía.</p>'}
+        ${otras.length ? `<h3>Para completar, con lo que tienes <small>${contar(new Map(otras))}</small></h3><p class="suave">Ocupan el hueco de las que te faltan.</p>${rejilla(otras)}` : ''}
+        ${aun.length ? `<h3>Consigue estas para tener el mazo meta <small>${contar(r.aun)} · unos ${eur(coste(aun))}</small></h3>${rejilla(aun, new Map())}` : ''}
+        ${analisis(actual.c)}${mano(actual.c)}${L ? `<button class="opc" data-meta="${l}">${ico('grafica')}<span>Ver cómo lo juegan en torneos</span></button>` : ''}`;
+    }
     return `${portada(l, '', `<p class="cuenta"><span><b>${r.n}</b> / 50 con tus cartas</span><span>${falta.length ? `Completarlo: unos ${eur(coste(actual.faltan))}` : '¡Lo puedes montar!'}</span></p>${barra(r.n, 50)}`)}
-      ${pulsa('estilo', Object.entries(ESTILOS).map(([k, v]) => [k, v[0]]), est.estilo)}${avisoLegal()}${tengo.has(l) ? '' : `<p class="aviso">No tienes este líder. Cuesta unos ${eur(barata(l))}.</p>`}
+      ${selEstilo(estilo, hayMeta)}${hayMeta ? '' : '<p class="suave">No he encontrado mazos de torneo de este líder, así que lo monto por tipos, efectos y counters.</p>'}${avisoLegal()}${tengo.has(l) ? '' : `<p class="aviso">No tienes este líder. Cuesta unos ${eur(barata(l))}.</p>`}
       ${acciones(falta.length || !tengo.has(l))}${mio.length ? `<h3>Lo que ya tienes <small>${r.n}</small></h3>${rejilla(mio)}` : '<p class="suave">No tienes cartas de los colores de este líder.</p>'}
       ${falta.length ? `<h3>Para llegar a 50 <small>${contar(r.faltan)} cartas · unos ${eur(coste(falta))}</small></h3><p class="suave">Las que mejor encajan sin gastar mucho.</p>${rejilla(falta, new Map())}` : ''}
       ${analisis(actual.c)}${mano(actual.c)}
       ${L ? `<button class="opc" data-meta="${l}">${ico('grafica')}<span>Ver cómo lo juegan en torneos</span></button>` : ''}
       <p class="suave">Es una propuesta automática: mira colores, tipos, curva, counters y lo que se juega en torneos. No sustituye a probarlo.</p>`;
   }
+  const selEstilo = (e, hay) => pulsa('estilo', [...(hay ? [['meta', 'Meta']] : []), ...Object.entries(ESTILOS).map(([k, v]) => [k, v[0]])], e);
   const acciones = faltan => `<div class="acc varias"><button class="pri" data-guardar>${ico('ok')}Guardar mazo</button><button data-copiar>Copiar lista</button>${faltan ? `<button data-deseos>${ico('corazon')}A deseos</button>` : ''}</div>`;
 
   /* ---------- De torneo ---------- */
@@ -142,7 +153,7 @@ export function iniciarMazos(a) {
   const MOTIVO = {
     uso: (p, n, l) => `La llevan ${p} de cada 100 mazos de torneo con este líder (${dec(n, 1)} copias de media, ${l} listas)`, otro: (l, p) => `Muy jugada en torneos con ${nombre(l)} (${p} %)`, afin: t => `Encaja con el tipo «${t}» de tu líder`,
     nombre: () => 'está hecha para tu líder', atributo: t => `tiene el atributo ${t}, que piden otras cartas de tu mazo`, gira: () => 'gira personajes del rival para que tu líder los ataque', remata: () => 'remata personajes girados', otrolider: () => 'está hecha para otro líder', counter: () => 'counter 2000', quita: () => 'quita personajes al rival', busca: () => 'busca cartas en el mazo', roba: () => 'roba cartas', bloquea: () => 'bloquea ataques', rapida: () => 'ataca el turno que entra', defiende: () => 'sirve para defender',
-    ilegal: t => `No vale: ${t}`, copias: n => `Máximo ${plural(n, 'copia')}`, nadie: n => `No sale en ninguna de las ${n} listas de torneo de este líder`, tipo: () => 'no comparte tipo con tu líder', sincounter: () => 'no tiene counter', basica: () => 'no tiene efecto', media: n => `en torneos llevan ${dec(n, 1)} copias de media`
+    ilegal: t => `No vale: ${t}`, copias: n => `Máximo ${plural(n, 'copia')}`, nadie: n => n === 1 ? 'No sale en la lista de torneo de este líder' : `No sale en ninguna de las ${n} listas de torneo de este líder`, pocos: p => `Solo la llevan ${p} de cada 100 mazos de torneo con este líder`, tipo: () => 'no comparte tipo con tu líder', sincounter: () => 'no tiene counter', basica: () => 'no tiene efecto', media: n => `en torneos llevan ${dec(n, 1)} copias de media`
   };
   const motivos = l => { const t = l.map(([k, ...d]) => MOTIVO[k](...d)).join(', '); return esc(t.charAt(0).toUpperCase() + t.slice(1)); };
   // En qué colecciones sale, para saber qué sobre o mazo comprar
@@ -152,7 +163,7 @@ export function iniciarMazos(a) {
     plan = mejorar(D, { lider: m.l, lista: m.c, tengo, soloMias: est.soloMias, precio: barata }); const { cambios, avisos, igual, nl } = plan;
     const lado = ([n, k], por, entra) => { const c = muestra(n), hay = entra ? Math.max(0, (tengo.get(n) || 0) - (m.c.find(x => x[0] === n)?.[1] || 0)) : 0; return `<button class="carta" ${c ? `data-id="${c.id}"` : 'disabled'}>${foto(n)}<span class="t"><small class="${entra ? 'sube' : 'baja'}">${entra ? 'Pon' : 'Quita'} ${k}</small><b>${esc(nombre(n))}</b><small>${n}${entra ? ` · sale en ${esc(saleEn(n))}` : ''}</small>${por.length ? `<small>${motivos(por)}</small>` : ''}</span>${entra ? `<span class="p">${hay >= k ? '<span class="sube">La tienes</span>' : `${eur(barata(n) * (k - hay))}<small>${hay ? `faltan ${k - hay}` : k > 1 ? `las ${k}` : ''}</small>`}</span>` : ''}</button>`; };
     const cuesta = cambios.filter(c => c.pon).reduce((s, { pon: [n, k] }) => s + barata(n) * Math.max(0, k - Math.max(0, (tengo.get(n) || 0) - (m.c.find(x => x[0] === n)?.[1] || 0))), 0);
-    return `<h3>Cómo mejorarlo</h3><p class="suave">${igual == null ? 'No hay listas de torneo de este líder: me fijo en los tipos, los efectos, los counters y lo que se juega con otros líderes.' : `Coincide en ${igual} de 50 cartas con la lista de torneo que más se le parece${nl < 3 ? '. Hay pocas listas de este líder, así que tómalo con cautela' : ` (comparado con ${nl})`}.${plan.viejo ? ' Son de torneos anteriores, porque ahora se juega poco.' : ''}`}</p>
+    return `<h3>Cómo mejorarlo</h3><p class="suave">${plan.meta ? `Tu mazo lleva <b>${igual} de las 50 cartas</b> del mazo meta de tu líder (${plural(nl, 'lista')} de torneo${plan.viejo ? ', también anteriores porque ahora se juega poco' : ''}).${cambios.length && plan.despues > igual ? ` Con estos cambios, ${plan.despues}.` : ''}` : 'No he encontrado listas de torneo de este líder: me fijo en los tipos, los efectos, los counters y lo que se juega con otros líderes.'}</p>
       ${avisos.length ? `<ul class="avisos">${avisos.map(([k, ...d]) => `<li>${AVISOS[k](...d)}</li>`).join('')}</ul>` : ''}
       ${pulsa('solomias', [['0', 'Con cualquier carta'], ['1', 'Solo con las mías']], est.soloMias ? '1' : '0')}
       ${cambios.length ? `${cambios.map((c, i) => `<div class="cambio">${c.quita ? lado(c.quita, c.porQuita) : ''}${c.pon ? lado(c.pon, c.porPon, true) : ''}<button data-aplicar="${i}">Hacer este cambio</button></div>`).join('')}

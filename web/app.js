@@ -816,3 +816,11 @@ else if (!verLista()) {
   else if (n) avisar(n === 1 ? 'Se ha cumplido un aviso de precio' : `Se han cumplido ${n} avisos de precio`, 'Ver', () => { vista = 'avisos'; pintarPortafolio(); irA('portafolio'); });
 }
 navigator.serviceWorker?.register('sw.js').catch(() => {});
+// Si se publica una versión nueva con la app abierta, se ofrece recargar
+const huellas = () => Promise.all(['app.js', 'mazos.js', 'simulador.js', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+let huella = null, mirado = Date.now(); huellas().then(h => { huella = h; }, () => {});
+async function hayNueva() {
+  if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();
+  try { const h = await huellas(); if (huella && h !== huella) avisar('Hay una versión nueva', 'Actualizar', () => location.reload()); else huella = h; } catch { /* sin conexión */ }
+}
+document.addEventListener('visibilitychange', hayNueva); setInterval(hayNueva, 3e5);
