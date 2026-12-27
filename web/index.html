@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1b2a"><title>Portafolio One Piece TCG</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icono-192.png"><link rel="apple-touch-icon" href="icono-192.png">
+<link rel="stylesheet" href="estilo.css"></head><body>
+<main>
+  <section id="v-escanear">
+    <div id="visor"><video id="video" playsinline muted></video><div id="guia"><i></i></div>
+      <div id="inicio"><button id="b-camara" class="pri">Abrir cámara</button><label class="btn">Hacer o elegir foto<input id="foto" type="file" accept="image/*" capture="environment" hidden></label></div></div>
+    <p id="estado" role="status">Encaja la carta en el marco. El código de abajo a la derecha debe verse nítido.</p>
+    <form id="manual"><input id="codigo" placeholder="O escribe el código: OP05-119" autocomplete="off" autocapitalize="characters" aria-label="Código de la carta"><button>Ver</button></form>
+  </section>
+  <section id="v-portafolio" hidden>
+    <header><small>Valor según Cardmarket</small><h1 id="total">0,00 €</h1><p id="resumen"></p></header>
+    <div class="fila"><select id="orden" aria-label="Ordenar"><option value="valor">Más valor</option><option value="ganancia">Más ganancia</option><option value="reciente">Recientes</option><option value="nombre">Nombre</option></select>
+      <button id="exportar">Guardar copia</button><label class="btn">Restaurar<input id="importar" type="file" accept=".json,application/json" hidden></label></div>
+    <div id="lista"></div>
+  </section>
+  <section id="v-buscar" hidden>
+    <input id="q" type="search" placeholder="Nombre o código" autocomplete="off" aria-label="Buscar carta">
+    <div id="resultados"></div><p id="fecha"></p>
+  </section>
+</main>
+<nav><button data-v="escanear" aria-current="page">Escanear</button><button data-v="portafolio">Portafolio</button><button data-v="buscar">Buscar</button></nav>
+<dialog id="ficha"></dialog>
+<script src="lib/tesseract.min.js" defer></script><script type="module" src="app.js"></script>
+</body></html>
