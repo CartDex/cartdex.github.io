@@ -186,7 +186,8 @@ export async function actualizar() {
 
   const lista = [...exps.values()], idx = new Map(lista.map((e, i) => [e.id, i]));
   // Nombres e imágenes japoneses (japones.py): el más reciente está en la rama del historial
-  const J = JSON.parse(fs.readFileSync(['historial/japones.json', 'japones.json'].map(f => path.join(path.dirname(fileURLToPath(import.meta.url)), f)).find(f => fs.existsSync(f)), 'utf8'));
+  const J = { nombres: {}, sets: {}, imgs: {} };
+  for (const f of ['japones.json', 'historial/japones.json'].map(f => path.join(path.dirname(fileURLToPath(import.meta.url)), f))) if (fs.existsSync(f)) { const x = JSON.parse(fs.readFileSync(f, 'utf8')); for (const k in J) Object.assign(J[k], x[k]); }
   const nums = new Set(cartas.map(c => c.num)), imgs = new Set(cartas.map(c => String(c.img)));
   const jp = { nombres: Object.fromEntries(Object.entries(J.nombres).filter(([n]) => nums.has(n))), sets: J.sets, imgs: Object.fromEntries(Object.entries(J.imgs).filter(([i]) => imgs.has(i))) };
   const datos = {

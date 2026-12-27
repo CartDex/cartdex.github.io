@@ -19,8 +19,10 @@ def baja(u, n=3):
             time.sleep(1 + 2 * i)
 
 J = {'nombres': {}, 'sets': {}, 'vars': {}, 'imgs': {}, 'sin': {}, 'series': {}}
-for f in (FICH, os.path.join(AQUI, 'japones.json')):
-    if os.path.exists(f): J.update(json.load(open(f, encoding='utf8'))); break
+for f in (os.path.join(AQUI, 'japones.json'), FICH):
+    if os.path.exists(f):
+        for k, v in json.load(open(f, encoding='utf8')).items(): J[k].update(v)
+for i in J['imgs']: J['sin'].pop(i, None)
 
 def guarda():
     with open(FICH + '.tmp', 'w', encoding='utf8', newline='\n') as f: json.dump(J, f, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
@@ -54,7 +56,7 @@ D = json.load(open(os.path.join(AQUI, 'web/datos/cartas.json'), encoding='utf8')
 falta = {}
 for c in D['cartas']:
     nom, idioma = D['exps'][c[3]]
-    if idioma == 'EN' or not c[8] or c[1] not in J['vars'] or str(c[8]) in J['imgs'] or not c[9]: continue
+    if idioma == 'EN' or not c[8] or c[1] not in J['vars'] or str(c[8]) in J['imgs'] or not idioma and not c[9]: continue
     s = J['sin'].get(str(c[8]))
     if s and (s[0] > 5 or (datetime.date.today() - datetime.date.fromisoformat(s[1])).days < 7): continue
     f = falta.setdefault(str(c[8]), [c[1], set(), c[11]]); f[1] |= set(re.findall(r'[A-Z]+\d+', nom.split(':')[0])) if idioma else {'PROMO'}
