@@ -1,6 +1,9 @@
-// Cuenta con Google y copia en la nube (Firebase). Un documento por persona, con todos sus datos comprimidos.
+// Cuenta con Google (y usuario y contraseña vinculados a ella) y copia en la nube (Firebase). Un documento por persona, con todos sus datos comprimidos.
 import { mezclar, iguales } from './sync.js';
-const SDK = 'https://www.gstatic.com/firebasejs/12.8.0/', YO = 'op-cuenta', TOPE = 950000;
+const SDK = 'https://www.gstatic.com/firebasejs/12.8.0/', YO = 'op-cuenta', TOPE = 950000, RECIENTE = 4 * 60e3;
+// Firebase identifica las contraseñas por correo: cada usuario tiene uno interno que no existe como buzón
+export const limpiarUsuario = t => String(t || '').trim().toLowerCase();
+export const usuarioMal = u => u.includes('@') ? 'Escribe tu usuario, no el correo' : !/^[a-z0-9._-]{3,20}$/.test(u) ? 'El usuario debe tener entre 3 y 20 caracteres: letras sin acentos, números, puntos o guiones' : '';
 
 const flujo = async (u, S) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(S)).arrayBuffer());
 export async function comprimir(d) {
@@ -13,13 +16,16 @@ export async function abrir(s) {
 }
 const TEXTOS = { 'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request': '', 'auth/user-cancelled': '', 'auth/popup-blocked': 'El navegador ha bloqueado la ventana de Google. Permite las ventanas emergentes y prueba otra vez', 'auth/network-request-failed': 'Sin conexión',
   'auth/unauthorized-domain': 'Esta dirección no está autorizada en Firebase', 'auth/operation-not-supported-in-this-environment': 'Abre CartDex en Chrome o Safari para entrar con Google', 'auth/web-storage-unsupported': 'El navegador bloquea las cookies y no se puede entrar', 'auth/user-mismatch': 'Has elegido otra cuenta de Google',
+  'auth/invalid-credential': 'Usuario o contraseña incorrectos', 'auth/wrong-password': 'Usuario o contraseña incorrectos', 'auth/user-not-found': 'Usuario o contraseña incorrectos', 'auth/invalid-login-credentials': 'Usuario o contraseña incorrectos', 'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos o entra con Google', 'auth/user-disabled': 'Esta cuenta está desactivada',
+  'auth/email-already-in-use': 'Ese usuario ya está cogido, prueba otro', 'auth/credential-already-in-use': 'Ese usuario ya está cogido, prueba otro', 'auth/provider-already-linked': 'Tu cuenta ya tiene usuario', 'auth/weak-password': 'La contraseña es demasiado fácil', 'auth/password-does-not-meet-requirements': 'La contraseña es demasiado fácil', 'auth/operation-not-allowed': 'La entrada con usuario no está disponible ahora mismo',
   'permission-denied': 'la nube no deja guardar', 'resource-exhausted': 'hoy se ha llegado al límite de la nube, se guardará más tarde' };
 const traducir = e => { const c = String(e?.code || '').replace(/^firestore\//, ''); return Object.assign(new Error(TEXTOS[c] ?? (e?.message || 'Error desconocido')), { red: c === 'unavailable' || c === 'auth/network-request-failed' || e instanceof TypeError, nada: TEXTOS[c] === '' }); };
 
 export function crearCuenta(config, alCambiar, almacen = localStorage) {
   const c = { quien: (() => { try { const q = JSON.parse(almacen.getItem(YO)); return q?.uid ? q : null; } catch { return null; } })() }; let motor = null;
+  const BUZON = '@' + config.authDomain, deClave = u => u.providerData.find(p => p.providerId === 'password' && p.email?.endsWith(BUZON));
   const poner = u => {
-    const q = u ? { uid: u.uid, nombre: u.displayName || '', correo: u.email || '' } : null, otro = q?.uid !== c.quien?.uid; c.quien = q;
+    const q = u ? { uid: u.uid, nombre: u.displayName || u.providerData.find(p => p.displayName)?.displayName || '', correo: u.providerData.find(p => p.providerId === 'google.com')?.email || (u.email?.endsWith(BUZON) ? '' : u.email) || '', usuario: deClave(u)?.email.slice(0, -BUZON.length) || '' } : null, otro = q?.uid !== c.quien?.uid; c.quien = q;
     q ? almacen.setItem(YO, JSON.stringify(q)) : almacen.removeItem(YO); if (otro) alCambiar(q);
   };
   // Se carga solo cuando hace falta: quien solo mira no se conecta con Firebase
@@ -30,6 +36,22 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
   })().catch(e => { motor = null; throw traducir(e); });
   const google = U => { const p = new U.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; };
   c.entrar = async () => { const { U, auth } = await c.preparar(); try { poner((await U.signInWithPopup(auth, google(U))).user); } catch (e) { throw traducir(e); } };
+  c.entrarUsuario = async (nombre, clave) => {
+    const n = limpiarUsuario(nombre), mal = usuarioMal(n); if (mal) throw new Error(mal);
+    const { U, auth } = await c.preparar(); try { poner((await U.signInWithEmailAndPassword(auth, n + BUZON, clave)).user); } catch (e) { throw traducir(e); }
+  };
+  // Crea el usuario de esta cuenta o, si ya lo tiene, le cambia la contraseña. Si hace rato que se entró, Google pide confirmar
+  c.ponerClave = async (nombre, clave) => {
+    const { U, auth } = await c.preparar(), u = auth.currentUser; if (!u) throw new Error('Vuelve a entrar en tu cuenta');
+    const n = limpiarUsuario(nombre), tenia = deClave(u), mal = tenia ? '' : usuarioMal(n); if (mal) throw new Error(mal);
+    if (clave.length < 8) throw new Error('La contraseña necesita al menos 8 caracteres');
+    const confirmar = () => U.reauthenticateWithPopup(u, google(U)), hacer = () => tenia ? U.updatePassword(u, clave) : U.linkWithCredential(u, U.EmailAuthProvider.credential(n + BUZON, clave));
+    try {
+      if (Date.now() - Date.parse(u.metadata.lastSignInTime) > RECIENTE) await confirmar();
+      try { await hacer(); } catch (e) { if (e?.code !== 'auth/requires-recent-login') throw e; await confirmar(); await hacer(); }
+      await u.reload(); if (!deClave(auth.currentUser)) throw new Error('No se ha podido crear el usuario'); poner(auth.currentUser);
+    } catch (e) { throw traducir(e); }
+  };
   c.salir = async () => { const { U, auth } = await c.preparar(); await U.signOut(auth); poner(null); };
   // Google pide entrar otra vez antes de borrar; los datos se borran antes que la cuenta
   c.borrar = async () => { const { U, F, auth, db } = await c.preparar(); try { const u = auth.currentUser; await U.reauthenticateWithPopup(u, google(U)); await F.deleteDoc(F.doc(db, 'usuarios', u.uid)); await U.deleteUser(u); poner(null); } catch (e) { throw traducir(e); } };
