@@ -8,7 +8,7 @@ concurrency: { group: pages }
 jobs:
   publicar:
     runs-on: ubuntu-latest
-    environment: { name: github-pages, url: '${{ steps.p.outputs.page_url }}' }
+    environment: { name: github-pages, url: '${{ steps.p2.outputs.page_url || steps.p.outputs.page_url }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -16,13 +16,22 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node actualizar.js
-      - run: node historial.js historial
+      - id: h
+        run: node historial.js historial
       - uses: actions/upload-pages-artifact@v3
         with: { path: web }
       - id: p
         uses: actions/deploy-pages@v4
-      # Al final: si fallara, la web ya está publicada y GitHub avisa por correo
+        continue-on-error: true
+      # GitHub a veces no encuentra el paquete recién subido: se espera y se prueba otra vez
+      - if: steps.p.outcome == 'failure'
+        run: sleep 45
+      - id: p2
+        if: steps.p.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+      # Aunque falle la publicación: un día sin guardar no se puede recuperar
       - name: Guardar los precios de hoy
+        if: ${{ !cancelled() && steps.h.outcome == 'success' }}
         working-directory: historial
         run: |
           git config user.name cartdex-bot
