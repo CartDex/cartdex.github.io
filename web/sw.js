@@ -1,6 +1,6 @@
 // Red primero (precios y app al día); si no hay conexión, lo último guardado. El OCR no cambia: caché primero.
 const CACHE = 'op-1';
-const BASE = ['./', 'app.js', 'ocr.js', 'estilo.css', 'manifest.webmanifest', 'icono-192.png', 'datos/cartas.json'];
+const BASE = ['./', 'app.js', 'ocr.js', 'sync.js', 'estilo.css', 'manifest.webmanifest', 'icono-192.png', 'datos/cartas.json'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

@@ -20,10 +20,12 @@
   </section>
   <section id="v-portafolio" hidden>
     <div id="carteras"></div>
-    <header><small>Valor según Cardmarket</small><h1 id="total">0,00 €</h1><p id="resumen"></p></header>
+    <header><small id="etiqueta">Valor según Cardmarket</small><h1 id="total">0,00 €</h1><p id="resumen"></p></header>
+    <div id="grafica"></div>
     <div class="acc"><button id="anadir" class="pri">Añadir carta</button><button id="editar">Editar portafolio</button></div>
-    <div class="fila sep"><select id="orden" aria-label="Ordenar"><option value="valor">Más valor</option><option value="ganancia">Más ganancia</option><option value="reciente">Recientes</option><option value="nombre">Nombre</option></select>
+    <div class="fila sep"><select id="orden" aria-label="Ordenar"><option value="valor">Más valor</option><option value="ganancia">Más ganancia</option><option value="sube">Más suben</option><option value="baja">Más bajan</option><option value="reciente">Recientes</option><option value="nombre">Nombre</option></select>
       <button id="exportar">Guardar copia</button><label class="btn">Restaurar<input id="importar" type="file" accept=".json,application/json" hidden></label></div>
+    <div class="fila sep"><button id="sinc"></button><small id="sinc-estado" class="suave" role="status"></small></div>
     <div id="lista"></div>
   </section>
   <section id="v-buscar" hidden>
