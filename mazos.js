@@ -67,9 +67,21 @@ async function prohibidas() {
 }
 
 /* ---------- Mazos de torneo ---------- */
+// Mazos populares: se juntan las listas que comparten 45 cartas o más y se enseña la que más se parece a todas
+const iguales = (a, b) => { let n = 0; for (const [x, k] of a) n += Math.min(k, b.get(x) || 0); return n; };
+export function populares(listas) {
+  let q = listas.map(x => ({ ...x, m: new Map(x.c) })); const r = [];
+  while (q.length && r.length < 5) {
+    let centro, grupo = [], v = -1; for (const x of q) { const g = [], n = q.reduce((s, y) => { const i = iguales(x.m, y.m); if (i >= 45) g.push(y); return s + (i >= 45 ? i : 0); }, 0); if (n > v) { v = n; centro = x; grupo = g; } }
+    if (grupo.length < 2) break; // un mazo suelto no es popular
+    r.push({ k: grupo.length, j: new Set(grupo.map(x => x.j)).size, g: grupo.reduce((s, x) => s + x.g, 0), d: grupo.reduce((s, x) => s + x.d, 0), c: centro.c }); q = q.filter(x => !grupo.includes(x));
+  }
+  return r;
+}
 async function torneos() {
   const desde = Date.now() - DIAS * 864e5; let l = [];
   for (let p = 1; p <= 3; p++) { const x = await pide(`${API}?game=OP&limit=100&page=${p}`); l.push(...x); if (x.length < 100 || Date.parse(x.at(-1).date) < desde) break; }
+  const chicos = l.filter(t => t.players >= 8 && t.players < MIN_JUGADORES && Date.parse(t.date) > desde && Date.parse(t.date) < Date.now() && !antes.chicos?.includes(t.id));
   l = l.filter(t => t.players >= MIN_JUGADORES && Date.parse(t.date) > desde && Date.parse(t.date) < Date.now());
   // Solo el formato actual: si el nombre dice [OP17] y ya se juega OP18, fuera
   const set = t => Number(t.name.match(/OP-?(\d\d)\b/i)?.[1] || 0), ult = Math.max(0, ...l.map(set)), primero = Math.min(...l.filter(t => set(t) === ult).map(t => Date.parse(t.date)));
@@ -84,7 +96,7 @@ async function torneos() {
       const m = lid.get(p.deck.id), d = p.decklist; m.n++; m.g += p.record?.wins || 0; m.p += p.record?.losses || 0; m.e += p.record?.ties || 0; if (p.placing >= 1 && p.placing <= 8) m.top++; if (p.placing === 1) m.uno++;
       if (d?.leader && `${d.leader.set}-${d.leader.number}` === p.deck.id) {
         const c = ['character', 'event', 'stage'].flatMap(k => d[k] || []).map(c => [`${c.set}-${c.number}`, c.count]);
-        if (c.reduce((a, x) => a + x[1], 0) === 50 && c.every(x => NUM.test(x[0]))) m.listas.push({ t: i, pos: p.placing || 999, g: p.record?.wins || 0, d: p.record?.losses || 0, c });
+        if (c.reduce((a, x) => a + x[1], 0) === 50 && c.every(x => NUM.test(x[0]))) m.listas.push({ t: i, pos: p.placing || 999, g: p.record?.wins || 0, d: p.record?.losses || 0, c, j: p.player || p.name });
       }
     }
   }
@@ -93,21 +105,28 @@ async function torneos() {
     // Qué cartas lleva la gente con ese líder: [% de listas, copias de media]
     const uso = {}; for (const x of m.listas) for (const [c, n] of x.c) { (uso[c] ??= [0, 0])[0]++; uso[c][1] += n; }
     for (const c in uso) { const [v, n] = uso[c]; uso[c] = [Math.round(v / m.listas.length * 100), Math.round(n / v * 10) / 10]; if (uso[c][0] < 5) delete uso[c]; }
-    const nl = m.listas.length; m.listas.sort((a, b) => a.pos / hechos[a.t][2] - b.pos / hechos[b.t][2]); return { ...m, listas: m.listas.slice(0, 8), nl, uso };
+    const nl = m.listas.length, pop = populares(m.listas); for (const x of m.listas) delete x.j; m.listas.sort((a, b) => a.pos / hechos[a.t][2] - b.pos / hechos[b.t][2]); return { ...m, listas: m.listas.slice(0, 8), nl, uso, pop };
   });
+  // Torneos pequeños: no cuentan para el meta, pero dan listas de los líderes que se juegan poco
+  for (const t of chicos.slice(0, Math.max(0, 46 - l.length))) {
+    let s; try { s = await pide(`${API}/${t.id}/standings`); } catch (e) { console.warn(e.message); if (e.fin) break; continue; }
+    vistosChicos.push(t.id); for (const p of s) { const d = p.decklist; if (!d?.leader) continue; const c = ['character', 'event', 'stage'].flatMap(k => d[k] || []).map(c => [`${c.set}-${c.number}`, c.count]);
+      if (c.reduce((a, x) => a + x[1], 0) === 50 && c.every(x => NUM.test(x[0]))) (deChicos[`${d.leader.set}-${d.leader.number}`] ??= []).push({ t: t.name.slice(0, 60), f: t.date.slice(0, 10), n: t.players, id: t.id, pos: p.placing || t.players, g: p.record?.wins || 0, d: p.record?.losses || 0, c }); }
+  }
   return { ult, total, torneos: hechos, mazos };
 }
 
 const J = {}; for (const f of ['japones.json', 'historial/japones.json']) if (fs.existsSync(path.join(RAIZ, f))) for (const [n, b] of Object.entries(JSON.parse(fs.readFileSync(path.join(RAIZ, f), 'utf8')).bloques || {})) J[n] = Math.max(b, J[n] || 0);
 const productos = JSON.parse(fs.readFileSync(path.join(RAIZ, '.productos.json'), 'utf8'));
 let antes = {}; try { antes = await pide(PUBLICADO); } catch { try { antes = JSON.parse(fs.readFileSync(SALIDA, 'utf8')); } catch { /* primera vez */ } }
+const deChicos = {}, vistosChicos = [];
 const r = reglas(productos, J); if (Object.keys(r.cartas).length < 2500) throw new Error('Pocas cartas con reglas');
 // Si una fuente falla un día, se queda lo del día anterior
 const o = async (f, viejo, que) => { try { return await f(); } catch (e) { console.warn(`${que}: ${e.message}; ${viejo ? 'se mantiene lo anterior' : 'sin datos'}`); return viejo || null; } };
 const [veto, meta] = await Promise.all([o(prohibidas, antes.veto, 'Prohibidas'), o(torneos, antes.meta, 'Torneos')]);
 // Más listas por líder: torneos presenciales y grandes (mazos-grandes.json y los que hayan salido después), torneos anteriores (mazos-antiguos.json) y lo que ayer aún era reciente
 const lee = f => fs.existsSync(path.join(RAIZ, f)) ? JSON.parse(fs.readFileSync(path.join(RAIZ, f), 'utf8')) : null, G = lee('mazos-grandes.json') || { max: Infinity, listas: {} }, viejos = lee('mazos-antiguos.json') || {}, ahora = new Set((meta?.torneos || []).map(t => t[3]));
-for (const o of [G.listas, antes.viejos || {}]) for (const [l, x] of Object.entries(o)) (viejos[l] ??= []).push(...x);
+for (const o of [G.listas, antes.viejos || {}, deChicos]) for (const [l, x] of Object.entries(o)) (viejos[l] ??= []).push(...x);
 for (const m of antes.meta?.mazos || []) for (const x of m.listas) { const t = antes.meta.torneos[x.t]; if (t) (viejos[m.l] ??= []).push({ t: t[0], f: t[1], n: t[2], id: t[3], pos: x.pos, g: x.g, d: x.d, c: x.c }); }
 let visto = Math.max(G.max, antes.visto || 0);
 try {
@@ -120,5 +139,17 @@ for (const l of Object.keys(viejos)) {
   const x = [...v.values()].map(y => [malas(y), y]).filter(y => y[0] <= 12).sort((a, b) => a[0] - b[0] > 4 ? 1 : b[0] - a[0] > 4 ? -1 : calidad(b[1]) - calidad(a[1])).map(y => y[1]), nuevas = [...x].sort((a, b) => b.f.localeCompare(a.f)).slice(0, 3), t = [...new Set([...nuevas, ...x])].slice(0, nl < 3 ? 14 : 5);
   if (!r.cartas[l] || !t.length) delete viejos[l]; else viejos[l] = t;
 }
-fs.writeFileSync(SALIDA + '.tmp', JSON.stringify({ ...r, veto, meta, viejos, visto })); fs.renameSync(SALIDA + '.tmp', SALIDA);
+// Cartas nuevas que ocupan el sitio de una vieja en líderes sin listas recientes: mismo nombre, clase y coste, y ya se juega con otro líder de su color
+const nombres = new Map(); for (const p of productos) { const n = p.extendedData?.find(x => x.name === 'Number')?.value?.trim(); if (r.cartas[n] && !nombres.has(n)) nombres.set(n, p.name.replace(/\s*\(.*/, '').replace(/\s+-\s+\S+$/, '').trim()); }
+const orden = n => (r.cartas[n][8] || 0) * 1000 + Number(n.match(/\d+/)[0]), relevos = {};
+for (const [l, v] of Object.entries(viejos)) {
+  if ((meta?.mazos.find(m => m.l === l)?.nl || 0) >= 3) continue; const L = r.cartas[l], uso = {}; for (const x of v) for (const [n, k] of x.c) { (uso[n] ??= [0, 0])[0]++; uso[n][1] += k; }
+  for (const n of Object.keys(uso)) {
+    if (!r.cartas[n] || r.cartas[n][2] < 8 || uso[n][0] / v.length < .25) continue; // solo cartas grandes: en las pequeñas, el mismo nombre no quiere decir el mismo papel
+    let mejor = null, u = 0;
+    for (const m of meta?.mazos || []) if (m.nl >= 3) for (const y in m.uso) { const c = r.cartas[y], w = r.cartas[n]; if (y !== n && c && m.uso[y][0] >= 50 && m.uso[y][0] > u && nombres.get(y) === nombres.get(n) && c[1] === w[1] && c[2] === w[2] && orden(y) > orden(n) && [...c[0]].every(z => L[0].includes(z)) && !((uso[y]?.[0] || 0) / v.length >= .25)) { mejor = y; u = m.uso[y][0]; } }
+    if (mejor) (relevos[l] ??= {})[mejor] = [Math.max(1, Math.round(uso[n][1] / uso[n][0])), n];
+  }
+}
+fs.writeFileSync(SALIDA + '.tmp', JSON.stringify({ ...r, veto, meta, viejos, visto, relevos, chicos: [...vistosChicos, ...(antes.chicos || [])].slice(0, 200), hecho: meta && meta === antes.meta ? antes.hecho : new Date().toISOString().slice(0, 10) })); fs.renameSync(SALIDA + '.tmp', SALIDA);
 console.log(`${Object.keys(r.cartas).length} cartas con reglas · ${veto?.no.length ?? 0} prohibidas y ${veto?.pares.length ?? 0} parejas · ${meta?.torneos.length ?? 0} torneos, ${meta?.total ?? 0} mazos, ${meta?.mazos.length ?? 0} líderes (OP${meta?.ult}) · ${Object.keys(viejos).length} líderes con listas de torneos anteriores`);
