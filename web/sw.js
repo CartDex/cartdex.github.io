@@ -1,6 +1,6 @@
 // Red primero (precios y app al día); si no hay conexión, lo último guardado. El OCR no cambia: caché primero.
-const CACHE = 'op-3';
-const BASE = ['./', 'app.js', 'ocr.js', 'sync.js', 'mazos.js', 'simulador.js', 'estilo.css', 'lib/archivo.woff2', 'manifest.webmanifest', 'icono-192.png', 'datos/cartas.json', 'datos/mazos.json'];
+const CACHE = 'op-4';
+const BASE = ['./', 'app.js', 'ocr.js', 'sync.js', 'mazos.js', 'simulador.js', 'extras.js', 'juego.js', 'vision.js', 'estilo.css', 'lib/archivo.woff2', 'manifest.webmanifest', 'icono-192.png', 'datos/cartas.json', 'datos/mazos.json', 'datos/meta.json'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

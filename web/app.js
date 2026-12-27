@@ -1,5 +1,6 @@
 import { ZONA, variantes, extraerCodigo } from './ocr.js';
 import { iniciarMazos } from './mazos.js';
+import { empaquetar, desempaquetar } from './juego.js';
 import { conectar, vuelta as vueltaNube, mezclar } from './sync.js';
 
 const $ = s => document.querySelector(s);
@@ -65,7 +66,9 @@ function leerDatos(d) {
     .map(v => [v.v, { v: v.v, id: v.id, n: Math.floor(v.n), precio: v.precio, pagado: euros(v.pagado), fecha: Number(v.fecha) || 0, nombre: String(v.nombre || ''), estado: Object.hasOwn(ESTADOS, v.estado) ? v.estado : '', k: String(v.k || '') }])).values()];
   const COD = /^([A-Z]{2,3}\d\d|P)-\d{3}$/, mazos = [...new Map((Array.isArray(d?.mazos) ? d.mazos : []).filter(z => /^[a-z0-9]{6,24}$/.test(z?.m) && COD.test(z.l) && Array.isArray(z.c))
     .map(z => [z.m, { m: z.m, l: z.l, nombre: String(z.nombre || z.l).slice(0, 40), c: z.c.filter(x => COD.test(x?.[0]) && x[1] >= 1).slice(0, 50).map(x => [x[0], Math.min(50, Math.floor(x[1]))]), f: Number(z.f) || 0 }])).values()];
-  return { carteras: l.length ? l : [nuevaCartera()], album: lista(d?.album, Number.isInteger), favs: lista(d?.favs, x => typeof x === 'string'), deseos: lista(d?.deseos, Number.isInteger), hist, alertas, ventas, mazos };
+  const partidas = [...new Map((Array.isArray(d?.partidas) ? d.partidas : []).filter(p => /^[a-z0-9]{6,24}$/.test(p?.v) && COD.test(p.l) && COD.test(p.r))
+    .map(p => [p.v, { v: p.v, m: String(p.m || '').slice(0, 24), l: p.l, nombre: String(p.nombre || '').slice(0, 40), r: p.r, p: p.p === 1 || p.p === 2 ? p.p : 0, g: p.g ? 1 : 0, f: Number(p.f) || 0, nota: String(p.nota || '').slice(0, 200) }])).values()];
+  return { carteras: l.length ? l : [nuevaCartera()], album: lista(d?.album, Number.isInteger), favs: lista(d?.favs, x => typeof x === 'string'), deseos: lista(d?.deseos, Number.isInteger), hist, alertas, ventas, mazos, partidas };
 }
 let mis = (() => { try { return leerDatos(JSON.parse(localStorage.getItem(CLAVE) ?? localStorage.getItem(VIEJA))); } catch { return leerDatos(null); } })();
 let previo = JSON.stringify(mis); // lo último guardado
@@ -141,7 +144,7 @@ function pintarPortafolio() {
   const hechas = Object.entries(mis.alertas).filter(cumplida).length, cuentas = { deseos: mis.deseos.length, avisos: Object.keys(mis.alertas).length, cambios: sobrantes().length, ventas: mis.ventas.length };
   $('#listas').innerHTML = Object.entries(LISTAS).map(([v, [i, t]]) => `<button data-cartera="${v}" aria-pressed="${vista === v}">${ico(i)}${t}<small>${v === 'avisos' && hechas ? `<b class="sube">${hechas} ✓</b>` : cuentas[v]}</small></button>`).join('');
   document.querySelector('nav [data-v=portafolio]').classList.toggle('punto', hechas > 0);
-  $('#editar').hidden = vista === 'todos' || !!lista; $('#orden').hidden = $('#anadir').hidden = !!lista && lista !== 'deseos'; $('#grafica').hidden = !!lista;
+  $('#editar').hidden = vista === 'todos' || !!lista; $('#compartir').hidden = !!lista || !todas.length; $('#orden').hidden = $('#anadir').hidden = !!lista && lista !== 'deseos'; $('#grafica').hidden = !!lista;
   if (lista && lista !== 'deseos') { $('#grafica').innerHTML = ''; return { avisos: pintarAvisos, cambios: pintarCambios, ventas: pintarVentas }[lista](); }
   const deseos = lista === 'deseos';
   $('#etiqueta').textContent = deseos ? 'Lo que costaría tu lista de deseos' : 'Valor según Cardmarket';
@@ -264,7 +267,28 @@ function verLista() {
   ficha.innerHTML = `<div class="cab"><h2>Lista para cambiar</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>${casan ? `<p class="sube">Coincidís en ${casan} ${casan === 1 ? 'carta' : 'cartas'}.</p>` : ''}<h3>Le sobran</h3>${parte(t, quiero, 'La buscas')}<h3>Busca</h3>${parte(b, sobra, 'Te sobra')}`;
   ficha.onclick = comunes; mostrar(); return true;
 }
-addEventListener('hashchange', verLista);
+// Portafolio en un enlace: las cartas van dentro de la dirección, detrás de #, y no pasan por ningún servidor
+async function compartirCartera() {
+  const k = vista === 'todos' ? null : cartera(vista), suma = new Map(); for (const x of k ? k.cartas : mis.carteras.flatMap(c => c.cartas)) { const q = x.id + '|' + x.estado; suma.set(q, [x.id, (suma.get(q)?.[1] || 0) + x.n, x.estado]); }
+  if (!suma.size) return avisar('Este portafolio está vacío');
+  let url; try { url = `${location.origin}${location.pathname}#cartera=${await empaquetar(k ? k.nombre : 'Mi portafolio', [...suma.values()])}`; } catch { return avisar('Este navegador no permite crear el enlace'); }
+  ficha.innerHTML = `<div class="cab"><h2>Compartir ${k ? `«${esc(k.nombre)}»` : 'tu portafolio'}</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><p>Quien abra el enlace verá tus cartas, cuántas tienes, su estado y lo que valen ese día. No puede cambiar nada ni ve lo que pagaste.</p>
+    <p class="suave">Es una foto de hoy: si añades cartas, crea otro enlace.${url.length > 4000 ? ' Tienes muchas cartas y el enlace es largo: algunas apps pueden cortarlo.' : ''}</p><div class="acc"><button class="pri" data-ir>${navigator.share ? 'Compartir enlace' : 'Copiar enlace'}</button></div>`;
+  ficha.onclick = async e => { if (!e.target.closest('[data-ir]')) return comunes(e); try { if (navigator.share) await navigator.share({ title: 'Mi portafolio en CartDex', url }); else { await navigator.clipboard.writeText(url); avisar('Enlace copiado'); } ficha.close(); } catch (x) { if (x.name !== 'AbortError') prompt('Copia el enlace:', url); } };
+  mostrar();
+}
+async function verCartera() {
+  if (!location.hash.startsWith('#cartera=') || !porId.size) return false; const h = location.hash.slice(9); history.replaceState(null, '', location.pathname);
+  let d; try { d = await desempaquetar(h); } catch { avisar('Ese enlace está cortado o no se puede leer'); return true; }
+  const l = d.l.filter(x => porId.has(x[0])).map(([id, n, e]) => ({ c: porId.get(id), n, e: Object.hasOwn(ESTADOS, e) ? e : '' })).sort((a, b) => (b.c.precio || 0) * b.n - (a.c.precio || 0) * a.n), total = l.reduce((s, x) => s + (x.c.precio || 0) * x.n, 0), n = l.reduce((s, x) => s + x.n, 0), VER = 200;
+  if (!l.length) { avisar('Ese portafolio está vacío'); return true; }
+  const quiero = new Set(mis.deseos), filas = q => q.map(x => fila(x.c, x.c.precio ? eur(x.c.precio * x.n) : 'Sin precio', `<small>${[x.n > 1 && `${x.n} copias`, x.e].filter(Boolean).join(' · ')}</small>${quiero.has(x.c.id) ? '<small class="sube">✓ La buscas</small>' : ''}`)).join('');
+  ficha.innerHTML = `<div class="cab"><h2>${esc(d.nombre || 'Portafolio')}<small class="suave">Portafolio compartido · solo lectura</small></h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>
+    <div class="panel"><p class="datos"><span><b>${eur(total)}</b>valor hoy</span><span><b>${n}</b>cartas</span><span><b>${l.length}</b>distintas</span></p></div><p class="suave">${d.f ? `Cartas del ${new Date(d.f + 'T12:00').toLocaleDateString('es-ES', { dateStyle: 'long' })}. ` : ''}Precios de Cardmarket de hoy.</p>
+    <div data-lista>${filas(l.slice(0, VER))}</div>${l.length > VER ? `<div class="acc"><button data-resto>Ver las ${l.length} cartas</button></div>` : ''}`;
+  ficha.onclick = e => { const r = e.target.closest('[data-resto]'); if (r) { ficha.querySelector('[data-lista]').innerHTML = filas(l); return r.parentElement.remove(); } comunes(e); }; mostrar(); return true;
+}
+addEventListener('hashchange', verLista); addEventListener('hashchange', verCartera);
 function formCartera(c) {
   ficha.innerHTML = `<div class="cab"><h2>${c ? 'Editar portafolio' : 'Nuevo portafolio'}</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>
     <form><div class="campos una"><label>Nombre<input name="nombre" maxlength="40" required autocomplete="off" placeholder="Por ejemplo: Para vender" value="${esc(c?.nombre || '')}"></label></div>
@@ -672,6 +696,7 @@ document.querySelector('nav').onclick = e => {
   irA(v); if (repite) mazos.inicio();
 };
 $('#carteras').onclick = $('#listas').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('nueva' in b.dataset) return formCartera(); vista = b.dataset.cartera; if (vista !== 'todos' && !LISTAS[vista]) ultima = vista; pintarPortafolio(); };
+$('#compartir').onclick = () => compartirCartera();
 $('#editar').onclick = () => formCartera(cartera(vista));
 $('#es-don').onclick = () => { modo = 'dones'; abierta = null; acab = ''; filtro = 'todas'; $('#buscar-set').value = ''; pintarColeccion(); irA('coleccion'); };
 $('#anadir').onclick = () => irA('buscar');
@@ -686,7 +711,7 @@ for (const s of ['#lista', '#resultados']) $(s).onclick = e => {
 $('#lista').onchange = e => { const m = e.target.dataset.marca; if (!m) return; e.target.checked ? fuera.delete(m) : fuera.add(m); const s = aCompartir(); for (const b of document.querySelectorAll('[data-compartir]')) b.disabled = !(s.t.length + s.b.length); };
 const ajustes = $('#ajustes');
 /* ---------- Mazos ---------- */
-const mazos = iniciarMazos({ $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, preferida, ficha, mostrar, comunes, irA, mis: () => mis, carta: id => porId.get(id), versiones: n => porNum.get(n), idioma: () => idiomaPref,
+const mazos = iniciarMazos({ $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, preferida, ficha, mostrar, comunes, irA, lector, porNum: () => porNum, mis: () => mis, carta: id => porId.get(id), versiones: n => porNum.get(n), idioma: () => idiomaPref,
   masBarata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), m = l.filter(c => c.idioma === idiomaPref), x = (m.length ? m : l).sort((a, b) => a.precio - b.precio)[0]; return x ? x.id : porNum.has(n) ? preferida(n) : null; } });
 const idiomaMazos = () => { $('#maz-idioma').innerHTML = [['EN', 'Inglés'], ['JP', 'Japonés']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join(''); };
 $('#maz-idioma').onclick = e => { const i = e.target.dataset.idioma; if (i) { ponerIdioma(i); pintarColeccion(); } };
@@ -810,6 +835,7 @@ if (location.hash.startsWith('#cartas=')) {
 sinc = leerSinc(); if (anotar()) escribir();
 pintar(); pintarSinc(); pintarLote(); sincronizar();
 if (location.hash.startsWith('#mazo=') && porId.size) mazos.desdeEnlace();
+else if (location.hash.startsWith('#cartera=')) verCartera();
 else if (!verLista()) {
   const n = Object.entries(mis.alertas).filter(cumplida).length;
   if (!poseidas().size && !localStorage.getItem('op-visto') && !ficha.open) bienvenida();
@@ -817,7 +843,7 @@ else if (!verLista()) {
 }
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'mazos.js', 'simulador.js', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'mazos.js', 'extras.js', 'juego.js', 'simulador.js', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); huellas().then(h => { huella = h; }, () => {});
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();

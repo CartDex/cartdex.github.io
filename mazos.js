@@ -10,7 +10,9 @@ const API = 'https://play.limitlesstcg.com/api/tournaments', PUBLICADO = 'https:
 const DIAS = 45, MIN_JUGADORES = 24, MAX_TORNEOS = 40; // la API deja 50 consultas cada 5 minutos
 const NUM = /^(?:OP|ST|EB|PRB)\d\d-\d{3}$|^P-\d{3}$/;
 
+let consultas = 0; // a la API de torneos
 async function pide(url, tipo = 'json') {
+  if (url.startsWith(API)) consultas++;
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(url, { headers: { 'User-Agent': 'cartdex/1.0' }, signal: AbortSignal.timeout(30000) });
@@ -86,11 +88,15 @@ async function torneos() {
   // Solo el formato actual: si el nombre dice [OP17] y ya se juega OP18, fuera
   const set = t => Number(t.name.match(/OP-?(\d\d)\b/i)?.[1] || 0), ult = Math.max(0, ...l.map(set)), primero = Math.min(...l.filter(t => set(t) === ult).map(t => Date.parse(t.date)));
   l = l.filter(t => set(t) ? set(t) === ult : Date.parse(t.date) >= primero).slice(0, MAX_TORNEOS);
-  const lid = new Map(), hechos = []; let total = 0;
+  const lid = new Map(), hechos = []; let total = 0; const quienes = new Map();
   for (const t of l) {
     let s; try { s = await pide(`${API}/${t.id}/standings`); } catch (e) { console.warn(e.message); if (e.fin) break; continue; }
     const con = s.filter(p => NUM.test(p.deck?.id || '')); if (con.length < 8) continue;
     const i = hechos.push([t.name.replace(/^\[OP\d+\]\s*/i, '').slice(0, 60), t.date.slice(0, 10), t.players, t.id]) - 1; total += con.length;
+    quienes.set(t.id, new Map(con.map(p => [p.player, p.deck.id])));
+    // Resumen del torneo para ver qué sube y qué baja
+    const res = { f: t.date.slice(0, 10), n: con.length, s: ult, l: {}, k: 0, c: {} }; for (const p of con) { const x = res.l[p.deck.id] ??= [0, 0, 0]; x[0]++; x[1] += p.record?.wins || 0; x[2] += p.record?.losses || 0; const d = p.decklist; if (d?.leader) { res.k++; for (const y of ['character', 'event', 'stage'].flatMap(q => d[q] || [])) { const q = `${y.set}-${y.number}`; res.c[q] = (res.c[q] || 0) + 1; } } }
+    estado.t[t.id] = { ...res, x: estado.t[t.id]?.x };
     for (const p of con) {
       if (!lid.has(p.deck.id)) lid.set(p.deck.id, { l: p.deck.id, n: 0, g: 0, p: 0, e: 0, top: 0, uno: 0, listas: [] });
       const m = lid.get(p.deck.id), d = p.decklist; m.n++; m.g += p.record?.wins || 0; m.p += p.record?.losses || 0; m.e += p.record?.ties || 0; if (p.placing >= 1 && p.placing <= 8) m.top++; if (p.placing === 1) m.uno++;
@@ -107,8 +113,14 @@ async function torneos() {
     for (const c in uso) { const [v, n] = uso[c]; uso[c] = [Math.round(v / m.listas.length * 100), Math.round(n / v * 10) / 10]; if (uso[c][0] < 5) delete uso[c]; }
     const nl = m.listas.length, pop = populares(m.listas); for (const x of m.listas) delete x.j; m.listas.sort((a, b) => a.pos / hechos[a.t][2] - b.pos / hechos[b.t][2]); return { ...m, listas: m.listas.slice(0, 8), nl, uso, pop };
   });
+  // Cruces de cada ronda: se piden una vez por torneo y se guardan
+  for (const [id, de] of quienes) {
+    if (estado.t[id].x || consultas >= 44) continue; let p; try { p = await pide(`${API}/${id}/pairings`); } catch (e) { console.warn(e.message); if (e.fin) break; continue; }
+    const x = {}; for (const m of p) { const a = de.get(m.player1), b = de.get(m.player2); if (!a || !b || a === b || (m.winner !== m.player1 && m.winner !== m.player2)) continue; const [g, q] = m.winner === m.player1 ? [a, b] : [b, a]; x[`${g}|${q}`] = (x[`${g}|${q}`] || 0) + 1; }
+    estado.t[id].x = x;
+  }
   // Torneos pequeños: no cuentan para el meta, pero dan listas de los líderes que se juegan poco
-  for (const t of chicos.slice(0, Math.max(0, 46 - l.length))) {
+  for (const t of chicos.slice(0, Math.max(0, 48 - consultas))) {
     let s; try { s = await pide(`${API}/${t.id}/standings`); } catch (e) { console.warn(e.message); if (e.fin) break; continue; }
     vistosChicos.push(t.id); for (const p of s) { const d = p.decklist; if (!d?.leader) continue; const c = ['character', 'event', 'stage'].flatMap(k => d[k] || []).map(c => [`${c.set}-${c.number}`, c.count]);
       if (c.reduce((a, x) => a + x[1], 0) === 50 && c.every(x => NUM.test(x[0]))) (deChicos[`${d.leader.set}-${d.leader.number}`] ??= []).push({ t: t.name.slice(0, 60), f: t.date.slice(0, 10), n: t.players, id: t.id, pos: p.placing || t.players, g: p.record?.wins || 0, d: p.record?.losses || 0, c }); }
@@ -119,6 +131,9 @@ async function torneos() {
 const J = {}; for (const f of ['japones.json', 'historial/japones.json']) if (fs.existsSync(path.join(RAIZ, f))) for (const [n, b] of Object.entries(JSON.parse(fs.readFileSync(path.join(RAIZ, f), 'utf8')).bloques || {})) J[n] = Math.max(b, J[n] || 0);
 const productos = JSON.parse(fs.readFileSync(path.join(RAIZ, '.productos.json'), 'utf8'));
 let antes = {}; try { antes = await pide(PUBLICADO); } catch { try { antes = JSON.parse(fs.readFileSync(SALIDA, 'utf8')); } catch { /* primera vez */ } }
+// Estado que se conserva entre días: en la rama «historial» (en la nube) o en la última copia publicada
+const F_ESTADO = path.join(RAIZ, 'historial/meta.json'); let estado = { t: {} };
+try { estado = JSON.parse(fs.readFileSync(F_ESTADO, 'utf8')); } catch { try { estado = { t: (await pide(PUBLICADO.replace('mazos.json', 'meta.json'))).t || {} }; } catch { /* primera vez */ } }
 const deChicos = {}, vistosChicos = [];
 const r = reglas(productos, J); if (Object.keys(r.cartas).length < 2500) throw new Error('Pocas cartas con reglas');
 // Si una fuente falla un día, se queda lo del día anterior
@@ -153,3 +168,12 @@ for (const [l, v] of Object.entries(viejos)) {
 }
 fs.writeFileSync(SALIDA + '.tmp', JSON.stringify({ ...r, veto, meta, viejos, visto, relevos, chicos: [...vistosChicos, ...(antes.chicos || [])].slice(0, 200), hecho: meta && meta === antes.meta ? antes.hecho : new Date().toISOString().slice(0, 10) })); fs.renameSync(SALIDA + '.tmp', SALIDA);
 console.log(`${Object.keys(r.cartas).length} cartas con reglas · ${veto?.no.length ?? 0} prohibidas y ${veto?.pares.length ?? 0} parejas · ${meta?.torneos.length ?? 0} torneos, ${meta?.total ?? 0} mazos, ${meta?.mazos.length ?? 0} líderes (OP${meta?.ult}) · ${Object.keys(viejos).length} líderes con listas de torneos anteriores`);
+
+/* ---------- Qué sube, qué baja y quién gana a quién ---------- */
+for (const [id, t] of Object.entries(estado.t)) if (hoy - Date.parse(t.f) > 200 * 864e5) delete estado.t[id];
+if (fs.existsSync(path.dirname(F_ESTADO))) fs.writeFileSync(F_ESTADO, JSON.stringify(estado));
+// La app recibe lo del formato actual
+const deAhora = Object.fromEntries(Object.entries(estado.t).filter(([, t]) => t.s === meta?.ult)), cruces = {};
+for (const t of Object.values(deAhora)) for (const [k, n] of Object.entries(t.x || {})) { const [a, b] = k.split('|'); ((cruces[a] ??= {})[b] ??= [0, 0])[0] += n; ((cruces[b] ??= {})[a] ??= [0, 0])[1] += n; }
+fs.writeFileSync(path.join(RAIZ, 'web/datos/meta.json'), JSON.stringify({ t: deAhora, cruces }));
+const tt = Object.values(deAhora); console.log(`Cruces de ${tt.filter(t => t.x).length} de ${tt.length} torneos · ${Object.values(cruces).reduce((s, x) => s + Object.values(x).reduce((q, y) => q + y[0], 0), 0)} partidas · ${consultas} consultas`);

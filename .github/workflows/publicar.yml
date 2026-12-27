@@ -19,6 +19,10 @@ jobs:
       - run: node mazos.js
       - id: h
         run: node historial.js historial
+      # Miniaturas para reconocer las cartas de un mazo en una foto; las nuevas se guardan en el historial
+      - continue-on-error: true
+        timeout-minutes: 3
+        run: python3 -m pip install -q pillow || true; python3 huellas.py historial/huellas.json 60
       - uses: actions/upload-pages-artifact@v3
         with: { path: web }
       - id: p
