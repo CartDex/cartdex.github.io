@@ -599,7 +599,7 @@ let lote = (() => { try { return JSON.parse(localStorage.getItem(LOTE)).filter(x
 // La versión más probable: tu idioma, la colección del código y la normal
 function preferida(num) {
   const p = c => (c.idioma === idiomaPref ? 8 : c.idioma ? 2 : 0) + (c.set.startsWith(num.split('-')[0]) && !esEvento(c.set) ? 4 : 0) + (c.tipo ? 0 : 1);
-  return [...porNum.get(num)].sort((a, b) => p(b) - p(a) || Math.abs(a.id) - Math.abs(b.id) || b.id - a.id)[0].id;
+  if (!porNum.has(num)) return 0; return [...porNum.get(num)].sort((a, b) => p(b) - p(a) || Math.abs(a.id) - Math.abs(b.id) || b.id - a.id)[0].id;
 }
 // aMano: con foto o escribiendo el código, repetir es querer otra copia; con la cámara puede ser la misma carta quieta
 function leida(num, aMano) {

@@ -6,12 +6,12 @@ const peor = (P, c) => { const k = P.dat(c); return k[2] + k[3] / 4 - (k[4] || 0
 const vale = (P, c) => (P.sitio(c) === 'lider' ? 6 : P.dat(c)[2] * 1.1) + P.poder(c) / 4 + (P.tiene(c, 'bloqueador') ? 1 : 0);
 const pon = (o, k) => (o || []).some(x => k.includes(x.o) || pon(x.l?.[0]?.o ? x.l : null, k));
 function costeOk(P, l, cs = []) { // ¿compensa pagar esto?
-  const p = P.j[l]; return cs.every(k => { switch (k.o) { case 'descartar': return p.mano.length > 2 + k.f.n; case 'donMenos': return k.n <= 2 || k.n >= 10 && P.donDe(l) >= 10 && p.campo.length < 4; case 'vidaMano': return p.vida.length > 2; case 'vidaFuera': return p.vida.length > 3; case 'koC': case 'tirarC': case 'fondoC': return p.campo.length > 2; case 'volverC': return p.campo.length > 3; case 'poderLider': return false; default: return true; } });
+  const p = P.j[l]; return cs.every(k => { switch (k.o) { case 'descartar': return p.mano.length > 2 + k.f.n; case 'donMenos': return k.n <= 2 || k.n >= 10 && P.donDe(l) >= 10 && p.campo.length < 4; case 'vidaMano': return k.n < 9 && p.vida.length > 2; case 'vidaFuera': return k.n < 9 && p.vida.length > 3; case 'manoFondo': return p.mano.length > 3 + k.n; case 'girarCualq': return P.j[l].donA >= k.n; case 'koMe': return false; case 'koC': case 'tirarC': case 'fondoC': return p.campo.length > 2; case 'volverC': return p.campo.length > 3; case 'poderLider': return false; default: return true; } });
 }
 // ¿El efecto hace algo ahora mismo?
 function util(P, c, l) {
   const yo = c.d, R = P.j[1 - yo], p = P.j[yo], hay = o => (o.l || []).some(f => P.enMesa(1 - yo).concat(P.enMesa(yo)).some(x => x !== P.j[x.d].lider && P.vale(x, f, c) && x.d !== yo));
-  return l.some(o => { switch (o.o) { case 'si': return P.cumple(o.c, c) && util(P, c, o.l); case 'hecho': return false; case 'ko': case 'volver': case 'fondo': case 'tirar': case 'dormir': return hay(o); case 'girar': return (o.l || []).some(f => R.campo.some(x => !x.g && P.vale(x, f, c))); case 'poder': return o.n < 0 ? hay(o) : P.turno > 2 && !o.yo; case 'enderezar': return P.enMesa(yo).some(x => x.g && o.l.some(f => P.vale(x, f, c))); case 'activarme': return !!c.g; case 'donActivo': return p.donG > 0; case 'donDar': return p.donG > 0; case 'donMas': return p.donMazo > 0; case 'basuraMano': return p.basura.some(x => P.vale(x, o.f, c)); case 'jugar': return true; case 'descartar': case 'moler': case 'nojugar': case 'vidaFuera': return false; default: return true; } });
+  return l.some(o => { switch (o.o) { case 'si': return P.cumple(o.c, c) && util(P, c, o.l); case 'hecho': return false; case 'ko': case 'volver': case 'fondo': case 'tirar': case 'dormir': return hay(o); case 'girar': return (o.l || []).some(f => R.campo.some(x => !x.g && P.vale(x, f, c))); case 'poder': return o.n < 0 ? hay(o) : P.turno > 2 && !o.yo; case 'enderezar': return P.enMesa(yo).some(x => x.g && o.l.some(f => P.vale(x, f, c))); case 'activarme': return !!c.g; case 'donActivo': return p.donG > 0; case 'donDar': return p.donG > 0; case 'donMas': return p.donMazo > 0; case 'basuraMano': return p.basura.some(x => P.vale(x, o.f, c)); case 'jugar': return true; case 'descartar': case 'moler': case 'nojugar': case 'vidaFuera': case 'luego': case 'noRoba': case 'noDonAct': case 'manoA': return false; case 'dano': return o.q !== 'y'; case 'desvia': return false; default: return true; } });
 }
 function turno(P, l, a) {
   const p = P.j[l], R = P.j[1 - l], C = u => P.cartas.get(u);
@@ -43,12 +43,17 @@ function counter(P, l, q) {
   if (!mejor || mejor.v > quiere * 1.15) return null; return cs.filter((_, i) => mejor.m >> i & 1).sort((a, b) => a.n - b.n)[0].u;
 }
 export function decide(P, l, q) {
+  if (q.k !== 'elegir') return decide1(P, l, q); const lim = q.dif || q.tot, r = [], n = new Set(); let t = 0; // nombres distintos o coste total: se queda con lo que cabe
+  for (const u of decide1(P, l, lim ? { ...q, max: q.ops.length } : q)) { const nom = P.nom(P.cartas.get(u)), k = q.cs?.[u] || 0; if (r.length >= q.max || q.dif && n.has(nom) || q.tot && t + k > q.tot) continue; r.push(u); n.add(nom); t += k; }
+  for (const u of q.ops) if (r.length < q.min && !r.includes(u)) r.push(u); return r;
+}
+function decide1(P, l, q) {
   const p = P.j[l], C = u => P.cartas.get(u);
   switch (q.k) {
     case 'turno': return turno(P, l, q); case 'mulligan': return p.mano.filter(c => P.clase(c) === 'C' && P.dat(c)[2] <= 4).length < 2; case 'counter': return counter(P, l, q);
     case 'bloquear': { const falta = q.at - q.df + 1; if (falta <= 0) return null; const quiere = defiende(P, l, { ...q, doble: P.tiene(P.batalla.de, 'doble') }), bs = q.ops.map(C).sort((a, b) => vale(P, a) - vale(P, b)), ok = bs.find(c => P.poder(c) > q.at); if (ok) return ok.u; return quiere >= 3 || quiere >= 1.5 && vale(P, bs[0]) < 4 ? bs[0].u : null; }
     case 'si': if (q.p === 'salvar') return q.v >= 4 && costeOk(P, l, q.c); if (q.p === 'descartar') return p.mano.length >= 4; if (q.p === 'vida') return p.vida.length > 2; if (q.p === 'efecto') return costeOk(P, l, q.c) && !(q.c && q.l && q.de && !util(P, C(q.de), q.l)); return true;
-    case 'opcion': return q.p === 'primero' ? 0 : 0; case 'elegir': {
+    case 'opcion': return q.p === 'coste' ? 4 : 0; case 'elegir': {
       const cs = q.ops.map(C); let l2; if (q.p === 'malo') { const r = cs.filter(c => c.d !== l), m = cs.filter(c => c.d === l); l2 = [...r.sort((a, b) => (a === P.j[1 - l].lider && !P.batalla ? 1 : 0) - (b === P.j[1 - l].lider && !P.batalla ? 1 : 0) || vale(P, b) - vale(P, a)), ...m.sort((a, b) => vale(P, a) - vale(P, b)).slice(0, Math.max(0, q.min - r.length))]; if (P.batalla?.de.d === 1 - l && r.includes(P.batalla.de)) l2 = [P.batalla.de, ...l2.filter(c => c !== P.batalla.de)]; }
       else if (q.p === 'coste') { const ord = [...cs].sort((a, b) => peor(P, a) - peor(P, b)); return ord.slice(0, q.min).map(c => c.u); } else if (q.p === 'bueno') { l2 = cs.filter(c => c.d === l || !q.min).filter(c => c.d === l).sort((a, b) => (P.batalla?.a === b ? 9 : 0) - (P.batalla?.a === a ? 9 : 0) || (P.batalla?.de === b ? 9 : 0) - (P.batalla?.de === a ? 9 : 0) || (a.g - b.g) || vale(P, b) - vale(P, a)); if (l2.length < q.min) l2 = cs; }
       else if (q.p === 'arriba') return cs.filter(c => P.dat(c)[2] >= 2).sort((a, b) => peor(P, b) - peor(P, a)).slice(0, q.max).map(c => c.u); else l2 = [...cs].sort((a, b) => peor(P, b) - peor(P, a)); return l2.slice(0, q.max).map(c => c.u);
