@@ -7,9 +7,19 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 let porId = new Map(), porNum = new Map(), exps = [], cartas = [], fecha = '';
 
 /* ---------- Datos ---------- */
+const ACABADO = { N: 'Normal', F: 'Foil', G: 'Gold' };
+// «Alt Art · Foil», «Jolly Roger Foil», «Normal»…
+const etiqueta = c => [c.version, c.version.includes(ACABADO[c.ac]) ? '' : ACABADO[c.ac]].filter(Boolean).join(' · ');
+// La misma carta de la misma colección en otro acabado
+const hermanas = c => cartas.filter(x => x.set === c.set && x.idioma === c.idioma && x.set !== 'Promos y especiales' && (c.tipo === 'don' ? x.tipo === 'don' && x.nombre === c.nombre : c.num && x.num === c.num && ['', 'foil'].includes(x.tipo) && ['', 'foil'].includes(c.tipo)) && x.ac);
 function cargar(d) {
   exps = d.exps; fecha = d.fecha;
-  cartas = d.cartas.map(([id, num, nombre, e, trend, low, m7, m30, img, seguro, version, tipo = '']) => ({ id, num, nombre, set: exps[e][0], idioma: exps[e][1], trend, low, m7, m30, img, seguro, version, tipo, precio: trend || m30 || low, busca: sinTildes(`${nombre} ${num}`) }));
+  cartas = d.cartas.flatMap(([id, num, nombre, e, trend, low, m7, m30, img, seguro, version, tipo = '', ac = '']) => { const c = { id, num, nombre, set: exps[e][0], idioma: exps[e][1], trend, low, m7, m30, img, seguro, version, tipo, ac, precio: trend || m30 || low };
+    // Normal y foil en un mismo producto de Cardmarket: se separan aquí; la foil lleva el id en negativo
+    const l = ac === 'FN' ? [{ ...c, ac: 'N', junto: true }, { ...c, id: -id, ac: 'F', junto: true, tipo: tipo || 'foil' }] : [c];
+    for (const x of l) x.busca = sinTildes(`${nombre} ${num} ${ACABADO[x.ac] || ''} ${tipo === 'don' ? x.set : ''}`);
+    return l;
+  });
   porId = new Map(cartas.map(c => [c.id, c])); porNum = new Map();
   for (const c of cartas) if (c.num) porNum.set(c.num, [...(porNum.get(c.num) || []), c]);
 }
@@ -36,7 +46,7 @@ function guardar() {
 }
 
 const img = (c, t) => c?.img ? `<img src="https://tcgplayer-cdn.tcgplayer.com/product/${c.img}_in_${t}x${t}.jpg" alt="" loading="lazy">` : '<span class="sin"></span>';
-const datos = c => [c.num, c.idioma, c.version, c.set].filter(Boolean).map(esc).join(' · ');
+const datos = c => [c.num, c.idioma, etiqueta(c), c.set].filter(Boolean).map(esc).join(' · ');
 const fila = (c, der, extra = '') => `<button class="carta" data-id="${c.id}">${img(c, 200)}<span class="t"><b>${esc(c.nombre)}</b><small>${datos(c)}</small>${extra}</span><span class="p">${der}</span></button>`;
 const signo = n => `<span class="${n < 0 ? 'baja' : 'sube'}">${n < 0 ? '' : '+'}${eur(n)}</span>`;
 
@@ -83,7 +93,7 @@ function formCartera(c) {
 }
 
 /* ---------- Colección (álbum) ---------- */
-let abierta = null, filtro = 'todas', parte = 'base', modo = 'sets', tipoVisto = '';
+let abierta = null, filtro = 'todas', parte = 'base', modo = 'sets', tipoVisto = '', acab = '';
 const TIPOS = { super: 'Super Alt Art', manga: 'Manga', oro: 'Gold y Silver', sp: 'SP', tr: 'Treasure Rare', wanted: 'Wanted', lider: 'Líderes Alt Art', alt: 'Alt Art', foil: 'Foil', otras: 'Otras versiones' };
 const clase = n => /^OP\d/.test(n) ? 0 : /^(EB|PRB)\d/.test(n) ? 1 : /^(ST|SD|LT)\d/.test(n) ? 2 : 3;
 const esEvento = n => /Release Event|Pre-?Release/i.test(n);
@@ -96,7 +106,7 @@ function albumes(idioma) {
 function separar(a) {
   const m = new Map(), cuenta = {}; a.esp = [];
   for (const c of a.l) { const p = c.num.split('-')[0]; cuenta[p] = (cuenta[p] || 0) + 1; }
-  for (const c of [...a.l].sort((x, y) => x.id - y.id)) {
+  for (const c of [...a.l].sort((x, y) => Math.abs(x.id) - Math.abs(y.id) || y.id - x.id)) {
     // En los sobres, las cartas con código de otro set son reimpresiones especiales (los PRB lo son enteros)
     if (a.k > 1 || a.nombre.startsWith('PRB') || cuenta[c.num.split('-')[0]] / a.l.length > .15) m.set(c.num, [...(m.get(c.num) || []), c]); else a.esp.push([c]);
   }
@@ -113,7 +123,7 @@ const pulsa = (attr, l, act) => `<div class="idioma">${l.map(([v, t]) => `<butto
 const lineaSet = (attr, v, t, h, tengo, extra = '') => { const n = progreso(h, tengo); return `<button class="set" data-${attr}="${esc(v)}"><span><b>${esc(t)}</b><small>${n} / ${h.length}${n === h.length ? ' · ¡Completa!' : ''}${extra}</small></span>${barra(n, h.length)}</button>`; };
 function cromo(l, tengo, especial) {
   const mia = l.find(c => tengo.has(c.id)), c = mia || l[0], u = l.reduce((s, x) => s + enCartera(x.id), 0);
-  return `<button data-id="${c.id}" class="${mia ? '' : 'falta'}" aria-label="${esc(`${c.num} ${c.nombre} ${c.version}, ${mia ? 'la tienes' : 'te falta'}`)}"><span class="cromo">${c.img ? img(c, 200) : `<span class="vacia">${esc(c.nombre)}</span>`}${u > 1 ? `<em>×${u}</em>` : ''}</span><b>${c.num}</b>${especial ? `<small>${esc(c.version || 'Especial')}</small>` : ''}<small>${c.precio ? eur(c.precio) : 'Sin precio'}</small></button>`;
+  return `<button data-id="${c.id}" class="${mia ? '' : 'falta'}" aria-label="${esc(`${c.num} ${c.nombre} ${etiqueta(c)}, ${mia ? 'la tienes' : 'te falta'}`)}"><span class="cromo">${c.img ? img(c, 200) : `<span class="vacia">${esc(c.nombre)}</span>`}${u > 1 ? `<em>×${u}</em>` : ''}</span><b>${esc(c.num || c.nombre.replace('DON!! ', ''))}</b>${especial || c.ac ? `<small>${esc(etiqueta(c) || (c.tipo === 'don' ? 'Sin confirmar' : 'Especial'))}</small>` : ''}<small>${c.precio ? eur(c.precio) : 'Sin precio'}</small></button>`;
 }
 const estrella = nombre => { const si = mis.favs.includes(nombre); return `<button class="fav" data-fav="${esc(nombre)}" aria-pressed="${si}" aria-label="${esc(si ? `Quitar ${nombre} de favoritas` : `Añadir ${nombre} a favoritas`)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17.1 6.4 20.2l1.2-6.3L3 9.6l6.3-.8z"/></svg></button>`; };
 const GRUPOS = ['Sobres', 'Extra y Premium', 'Mazos', 'Eventos y otros'];
@@ -124,21 +134,35 @@ function coincide(a, texto) {
 }
 const categorias = (l, act) => `<div class="tipos">${l.map(([v, t, h, tengo]) => `<button data-tipo="${v}" aria-pressed="${act === v}">${t} <small>${progreso(h, tengo)}/${h.length}</small></button>`).join('')}</div>`;
 // Pantalla de detalle: grupos = [[título, huecos], ...]
-function detalle(titulo, grupos, tengo, especial, cabecera = '', extra = '') {
+function detalle(titulo, grupos, tengo, especial, cabecera = '', extra = '', arriba = '<button data-volver>← Volver</button>') {
+  // Acabados que hay en lo que se está viendo; se puede ver solo uno
+  const hay = [['N', 'Normal'], ['F', 'Foil'], ['G', 'Gold'], ['', 'Sin confirmar']].map(([a, t]) => [a || '?', t, grupos.flatMap(g => g[1]).filter(l => l[0].ac === a)]).filter(x => x[2].length);
+  const act = hay.some(x => x[0] === acab) ? acab : '';
+  if (hay.length > 1) cabecera += `<div class="tipos">${[['', 'Todos los acabados', grupos.flatMap(g => g[1])], ...hay].map(([v, t, l]) => `<button data-acab="${v}" aria-pressed="${act === v}">${t} <small>${l.length}</small></button>`).join('')}</div>`;
+  if (act) grupos = grupos.map(([t, l]) => [t, l.filter(x => (x[0].ac || '?') === act)]);
   const h = grupos.flatMap(g => g[1]), tiene = l => l.some(c => tengo.has(c.id)), n = h.filter(tiene).length;
   const coste = h.filter(l => !tiene(l)).reduce((s, l) => { const p = l.map(c => c.precio).filter(Boolean); return s + (p.length ? Math.min(...p) : 0); }, 0);
   const ver = grupos.map(([t, l]) => [t, l, l.filter(x => filtro === 'todas' || tiene(x) === (filtro === 'tengo'))]).filter(g => g[2].length);
-  return `<button data-volver>← Volver</button><div class="titulo"><h2>${esc(titulo)}</h2>${extra}</div>${cabecera}
+  return `${arriba}<div class="titulo"><h2>${esc(titulo)}</h2>${extra}</div>${cabecera}
     <p class="cuenta"><b>${n} / ${h.length}</b> ${n < h.length ? `· te faltan ${h.length - n} (unos ${eur(coste)})` : h.length ? '· ¡Completa!' : ''}</p>${barra(n, h.length)}
     ${pulsa('filtro', [['todas', 'Ambas'], ['faltan', 'Me faltan'], ['tengo', 'Tengo']], filtro)}
     ${ver.map(([t, todas, l]) => `${t ? `<h3>${esc(t)} <small>${progreso(todas, tengo)} / ${todas.length}</small></h3>` : ''}<div class="rejilla">${l.map(x => cromo(x, tengo, especial)).join('')}</div>`).join('')
-      || `<p class="suave">${!h.length ? 'Esta colección no tiene cartas especiales.' : filtro === 'faltan' ? 'No te falta ninguna.' : 'Todavía no tienes ninguna.'}</p>`}`;
+      || `<p class="suave">${!h.length ? 'No hay cartas que coincidan.' : filtro === 'faltan' ? 'No te falta ninguna.' : 'Todavía no tienes ninguna.'}</p>`}`;
 }
 function pintarColeccion() {
   const tengo = poseidas(), lista = albumes(idiomaPref);
-  $('#buscar-set').hidden = modo !== 'sets' || lista.some(x => x.nombre === abierta);
+  const caja = $('#buscar-set'), modos = pulsa('modo', [['sets', 'Colecciones'], ['especiales', '★ Especiales'], ['dones', 'DON!!']], modo);
+  caja.hidden = modo === 'especiales' || modo === 'sets' && lista.some(x => x.nombre === abierta);
+  caja.placeholder = modo === 'dones' ? 'Buscar DON!!: Zoro, OP17, foil…' : 'Buscar colección: OP18, Zoro, mazos…';
   const porTipo = Object.keys(TIPOS).map(t => [t, lista.map(a => [a.nombre, a.esp.filter(([c]) => tipoDe(c) === t)]).filter(g => g[1].length)]).filter(x => x[1].length);
   $('#col-idioma').innerHTML = [['EN', 'Inglesas'], ['JP', 'Japonesas']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join('');
+  if (modo === 'dones') {
+    const p = sinTildes(caja.value).split(' '), m = new Map(), orden = n => /^PRB/.test(n) ? 0 : /^(OP|EB)/.test(n) ? 1 : n === 'Promos y especiales' ? 3 : 2;
+    for (const c of cartas) if (c.tipo === 'don' && (c.idioma === idiomaPref || !c.idioma) && p.every(x => c.busca.includes(x))) m.set(c.set, [...(m.get(c.set) || []), [c]]);
+    const g = [...m].sort(([a], [b]) => orden(a) - orden(b) || b.localeCompare(a, 'es', { numeric: true }))
+      .map(([n, l]) => [n === 'Promos y especiales' ? 'Promos, packs y premios' : n, l.sort(([a], [b]) => a.nombre.localeCompare(b.nombre) || 'NFG'.indexOf(a.ac) - 'NFG'.indexOf(b.ac))]);
+    $('#album').innerHTML = detalle('Cartas DON!!', g, tengo, true, '', '', modos); return;
+  }
   if (modo === 'especiales') {
     const t = porTipo.find(x => x[0] === abierta);
     if (t) { $('#album').innerHTML = detalle(TIPOS[t[0]], t[1], tengo, true, categorias(porTipo.map(([v, g]) => [v, TIPOS[v], g.flatMap(x => x[1]), tengo]), t[0])); return; }
@@ -155,7 +179,7 @@ function pintarColeccion() {
   const vistas = lista.filter(a => coincide(a, $('#buscar-set').value)), esFav = a => mis.favs.includes(a.nombre);
   const linea = x => `<div class="conjunto">${lineaSet('set', x.nombre, x.nombre, x.base, tengo, x.esp.length ? `<br>★ ${progreso(x.esp, tengo)} / ${x.esp.length}` : '')}${estrella(x.nombre)}</div>`;
   const bloques = [['Favoritas', vistas.filter(esFav)], ...GRUPOS.map((g, i) => [g, vistas.filter(a => a.k === i && !esFav(a))])].filter(b => b[1].length);
-  $('#album').innerHTML = pulsa('modo', [['sets', 'Por colección'], ['especiales', '★ Especiales']], modo) + (modo === 'especiales'
+  $('#album').innerHTML = modos + (modo === 'especiales'
     ? porTipo.map(([t, g]) => lineaSet('set', t, TIPOS[t], g.flatMap(x => x[1]), tengo)).join('')
     : bloques.map(([t, l]) => `<h2>${t}</h2>${l.map(linea).join('')}`).join('') || (lista.length ? '<p class="suave">Ninguna colección coincide.</p>' : ''));
 }
@@ -164,10 +188,11 @@ $('#v-coleccion').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.fav) { mis.favs = mis.favs.includes(d.fav) ? mis.favs.filter(x => x !== d.fav) : [...mis.favs, d.fav]; return guardar(); }
   if (d.idioma) { ponerIdioma(d.idioma); }
-  else if (d.set) { abierta = d.set; filtro = 'todas'; parte = 'base'; tipoVisto = ''; scrollTo(0, 0); }
+  else if (d.set) { abierta = d.set; filtro = 'todas'; parte = 'base'; tipoVisto = acab = ''; scrollTo(0, 0); }
   else if ('tipo' in d) { if (modo === 'especiales') abierta = d.tipo; else tipoVisto = d.tipo; }
-  else if (d.modo) { modo = d.modo; abierta = null; }
-  else if (d.parte) { parte = d.parte; filtro = 'todas'; }
+  else if (d.modo) { modo = d.modo; abierta = null; acab = ''; filtro = 'todas'; $('#buscar-set').value = ''; }
+  else if ('acab' in d) acab = d.acab;
+  else if (d.parte) { parte = d.parte; filtro = 'todas'; acab = ''; }
   else if ('volver' in d) { abierta = null; scrollTo(0, 0); }
   else if (d.filtro) filtro = d.filtro;
   else if (d.id) return abrirCarta(Number(d.id));
@@ -204,15 +229,18 @@ function abrirCarta(id, idCartera) {
     <div class="det">${img(c, 400)}<div><small class="suave">Tendencia Cardmarket</small><p class="precio">${c.precio ? eur(c.precio) : 'Sin precio'}</p>
     <dl><dt>Desde</dt><dd>${v(c.low)}</dd><dt>Media 7 días</dt><dd>${v(c.m7)}</dd><dt>Media 30 días</dt><dd>${v(c.m30)}</dd></dl>
     <p class="${total || album ? 'sube' : 'suave'}">${total ? `✓ La tienes (${total} en portafolios)` : album ? '✓ Registrada en tu colección' : 'Te falta en la colección'}</p></div></div>
+    ${hermanas(c).length > 1 ? `<div class="tipos" role="group" aria-label="Acabado">${hermanas(c).map(h => `<button data-hermana="${h.id}" aria-pressed="${h.id === id}">${esc(etiqueta(h))} <small>${h.precio ? eur(h.precio) : 'Sin precio'}</small></button>`).join('')}</div>` : ''}
+    ${c.junto ? '<p class="aviso">Cardmarket da un solo precio para la normal y la foil de esta carta: la foil suele valer más.</p>' : ''}
     ${c.img && !c.seguro ? '<p class="aviso">Imagen orientativa: comprueba la versión en Cardmarket antes de fiarte del precio.</p>' : ''}
     ${total ? '' : `<div class="acc"><button data-album>${album ? 'Quitar de la colección' : 'Registrar solo en la colección'}</button></div>`}
     <form><div class="campos"><label class="ancho">Portafolio<select name="cartera">${mis.carteras.map(m => `<option value="${m.id}"${m === k ? ' selected' : ''}>${esc(m.nombre)}</option>`).join('')}</select></label>
     <label>Cantidad<input name="n" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="${x?.n || 1}"></label>
     <label>Pagado por carta (€)<input name="pagado" inputmode="decimal" placeholder="Opcional" value="${x?.pagado != null ? String(x.pagado).replace('.', ',') : ''}"></label></div>
     <div class="acc"><button class="pri">${x ? 'Guardar cambios' : 'Añadir al portafolio'}</button>${x ? '<button type="button" data-quitar>Quitar</button>' : ''}</div></form>
-    <div class="acc"><a class="btn" target="_blank" rel="noopener" href="https://www.cardmarket.com/es/OnePiece/Products?idProduct=${c.id}">Ver en Cardmarket</a>${porNum.get(c.num)?.length > 1 ? '<button data-otras>Otras versiones</button>' : ''}</div>`;
+    <div class="acc"><a class="btn" target="_blank" rel="noopener" href="https://www.cardmarket.com/es/OnePiece/Products?idProduct=${Math.abs(c.id)}">Ver en Cardmarket</a>${porNum.get(c.num)?.length > 1 ? '<button data-otras>Otras versiones</button>' : ''}</div>`;
   const f = ficha.querySelector('form');
   ficha.onclick = e => {
+    const h = e.target.closest('[data-hermana]'); if (h) return abrirCarta(Number(h.dataset.hermana), f.cartera.value);
     if (e.target.closest('[data-otras]')) return abrirNumero(c.num);
     if (e.target.closest('[data-album]')) {
       mis.album = album ? mis.album.filter(i => i !== id) : [...mis.album, id]; guardar(); ficha.close();
@@ -362,6 +390,7 @@ document.querySelector('nav').onclick = e => {
 };
 $('#carteras').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('nueva' in b.dataset) return formCartera(); vista = b.dataset.cartera; if (vista !== 'todos') ultima = vista; pintarPortafolio(); };
 $('#editar').onclick = () => formCartera(cartera(vista));
+$('#es-don').onclick = () => { modo = 'dones'; abierta = null; acab = ''; filtro = 'todas'; $('#buscar-set').value = ''; pintarColeccion(); irA('coleccion'); };
 $('#anadir').onclick = () => irA('buscar');
 for (const s of ['#lista', '#resultados']) $(s).onclick = e => { const b = e.target.closest('[data-id]'); if (b) abrirCarta(Number(b.dataset.id)); };
 $('#orden').onchange = pintarPortafolio;

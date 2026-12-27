@@ -23,18 +23,64 @@ async function json(url) {
 const mediana = a => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
 const agrupar = (lista, f) => { const m = new Map(); for (const x of lista) { const k = f(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); } return m; };
 
+/* ---------- DON!! (no llevan número: se reconocen por el personaje del nombre) ---------- */
+const DON = /^DON ?!!/i;
+const ALIAS = { iceburg: 'iceberg', newgate: 'whitebeard', blackbeard: 'teach', nika: 'gear5', snakeman: '4', '4': 'four', emperors: 'four' };
+const temaDon = n => new Set(n.toLowerCase().replace(/^don ?!!( card)?/, '').replace(/\b(prb|op|eb|st|dp)-?\d*\b/g, ' ').replace(/gear ?5/g, 'gear5').split(/[^a-z0-9]+/)
+  .map(x => ALIAS[x] || x).filter(x => x && !['d', 'the', 'card', 'edward', 'captain', 'pirates', 'and'].includes(x)));
+const nombreDon = n => ('DON!! ' + n.replace(DON, '').replace(/[()]/g, ' ').replace(/^\s*PRB(02)?\s*-?\s*/, '').replace(/\s+/g, ' ').trim()).trim();
+// Emparejados a mano (packs, promos y dibujos vistos uno a uno): idProduct de Cardmarket -> [producto de TCGplayer, acabado]; sin acabado = no se sabe
+const DON_PROMO = {
+  734683: [517478, 'F'], 734684: [517477, 'F'], 883576: [517477, 'F'], 748122: [530119, 'F'], 883578: [530119, 'F'], 748123: [530120, 'F'], 883577: [530120, 'F'],
+  764413: [542684, 'F'], 867222: [542684, 'F'], 764414: [542683, 'F'], 867221: [542683, 'F'], 776345: [557080, 'F'], 776346: [557078, 'F'], 883575: [557078, 'F'],
+  787546: [576484, 'F'], 787545: [576485, 'F'], 804530: [605125, 'F'], 804531: [605126, 'F'], 829480: [636745, 'F'], 829482: [636744, 'F'], 845306: [651175, 'F'], 845307: [651174, 'F'],
+  865594: [672738, 'F'], 865595: [672736, 'F'], 882446: [689811, 'F'], 882447: [689810, 'F'], 893531: [698315, 'F'], 893532: [698316, 'F'], 910987: [715681, 'F'], 910988: [715682, 'F'], 923828: [735286, 'F'], 923829: [735287, 'F'],
+  821346: [624674, ''], 821347: [624673, ''], 748119: [520776, ''], 708275: [520776, ''], 708276: [520775, ''], 748118: [520775, ''],
+  762652: [539205, 'F'], 732272: [539205, 'F'], 743070: [525667, 'F'], 799551: [593449, 'F'], 799552: [593448, 'F'], 884708: [593448, 'F'], 865592: [649751, 'F'], 865593: [649750, 'F'],
+  821340: [620151, 'F'], 821341: [620149, 'F'], 821342: [620148, 'F'], 821345: [623626, 'F'], 845912: [623626, 'F'], 803086: [600706, ''], 858758: [600706, ''], 830643: [635475, ''], 874451: [635475, ''],
+  877822: [680489, ''], 882449: [680489, ''], 906864: [711010, ''], 916720: [711010, ''], 884454: [681871, 'F'], 884455: [681870, 'F'], 882463: [683969, 'N'], 895093: [696699, 'F'], 888105: [692132, ''], 911358: [692132, ''],
+  906844: [719661, 'F'], 865612: [693163, ''], 865613: [693163, ''], 914397: [712745, ''], 904168: [712745, ''], 914398: [712744, ''], 904169: [712744, ''],
+  923868: [735329, ''], 923974: [735329, ''], 923869: [735328, ''], 923973: [735328, ''], 826292: [561656, ''], 826293: [619595, ''], 874430: [672598, 'N'], 693571: [456059, 'F'], 768199: [456320, 'N'], 873730: [710745, ''], 873731: [710746, ''],
+  920093: [725205, 'F'], 920094: [728608, 'G'], 920095: [728077, 'F'], 920096: [728606, 'G'], 928373: [725205, ''], 928374: [728608, ''], 928371: [728077, ''], 928372: [728606, '']
+};
+function emparejarDones(cm, tcg) {
+  const A = [...agrupar(cm, c => c.nombre).values()], B = [...agrupar(tcg, t => [...t.tema].sort().join(' ')).values()], usados = new Set(), hechos = new Map();
+  const op = A.flatMap(a => B.map(b => { const x = temaDon(a[0].nombre), y = b[0].tema, n = [...x].filter(t => y.has(t)).length; return { a, b, v: n / Math.max(x.size, y.size, 1) }; })).filter(o => o.v > 0).sort((i, j) => j.v - i.v);
+  for (const o of op) if (!hechos.has(o.a) && !usados.has(o.b)) { hechos.set(o.a, o.b); usados.add(o.b); }
+  const ra = A.filter(a => !hechos.has(a)), rb = B.filter(b => !usados.has(b)); if (ra.length === 1 && rb.length === 1) hechos.set(ra[0], rb[0]);
+  for (const [a, b] of hechos) {
+    // El precio ordena los acabados: normal < foil < gold
+    const orden = [...b].sort((i, j) => 'NFG'.indexOf(i.ac) - 'NFG'.indexOf(j.ac)), l = [...a].sort((i, j) => i.p - j.p);
+    const claro = l.length === orden.length && l.every((c, i) => c.p > 0 && (!i || c.p > l[i - 1].p * 1.2));
+    // Si Cardmarket junta normal y foil en un producto, solo se distingue el gold
+    const junto = orden.map(o => o.ac).join('').startsWith('NF') && l.length === orden.length - 1 && l[0].p > 0 && (l.length === 1 || l[1].p > l[0].p * 4);
+    l.forEach((c, i) => {
+      const o = claro ? orden[i] : junto && i ? orden[2] : orden[0];
+      c.img = o.id; c.seguro = claro || junto ? 1 : 0; if (c.seguro) c.ac = junto && !i ? 'FN' : o.ac;
+    });
+  }
+}
+
 async function leerTCG() {
   const grupos = (await json(TCG + '/groups')).results, cola = [...grupos], porGrupo = new Map();
   await Promise.all(Array.from({ length: 4 }, async () => {
     for (let g; (g = cola.shift());) {
       const [p, pr] = [await json(`${TCG}/${g.groupId}/products`), await json(`${TCG}/${g.groupId}/prices`)];
-      const usd = new Map();
-      for (const x of pr.results) usd.set(x.productId, Math.max(usd.get(x.productId) || 0, x.marketPrice || x.midPrice || 0));
+      const usd = new Map(), acabados = new Map();
+      for (const x of pr.results) {
+        const v = x.marketPrice || x.midPrice || 0; usd.set(x.productId, Math.max(usd.get(x.productId) || 0, v));
+        acabados.set(x.productId, { ...acabados.get(x.productId), [x.subTypeName === 'Foil' ? 'F' : 'N']: v });
+      }
       const cartas = p.results.flatMap(x => {
         const n = x.extendedData?.find(e => e.name === 'Number')?.value?.match(NUM)?.[1];
-        return n ? [{ id: x.productId, nombre: x.name, num: n, rareza: x.extendedData.find(e => e.name === 'Rarity')?.value, p: usd.get(x.productId) || 0 }] : [];
+        return n ? [{ id: x.productId, nombre: x.name, num: n, rareza: x.extendedData.find(e => e.name === 'Rarity')?.value, p: usd.get(x.productId) || 0, ac: Object.keys(acabados.get(x.productId) || {}).sort().join('') }] : [];
       });
-      porGrupo.set(g.groupId, { g, cartas, porNum: agrupar(cartas, c => c.num) });
+      // Un DON!! con versión normal y foil es un solo producto en TCGplayer y dos en Cardmarket
+      const dones = p.results.filter(x => /^DON!! Card/.test(x.name)).flatMap(x => {
+        const oro = /\(gold\)/i.test(x.name) && g.abbreviation !== 'OP-PR', a = acabados.get(x.productId) || {};
+        return (oro ? ['G'] : Object.keys(a).length ? Object.keys(a) : ['']).map(f => ({ id: x.productId, pack: /pack|promo/i.test(x.name), tema: temaDon(x.name.replace(/\((gold|alternate art|special foil|manga)\)/gi, '')), ac: f, p: a[f] ?? usd.get(x.productId) ?? 0 }));
+      });
+      porGrupo.set(g.groupId, { g, cartas, dones, porNum: agrupar(cartas, c => c.num) });
     }
   }));
   return porGrupo;
@@ -121,16 +167,27 @@ export async function actualizar() {
       const exacto = propias && a.length === b.length && (a.length === 1 || [...a, ...b].every(z => z.p > 0));
       const t = exacto ? b[i] : pares.get(c) || b.reduce((m, x) => Math.abs(Math.log((x.p || .1) / (c.p || .1))) < Math.abs(Math.log((m.p || .1) / (c.p || .1))) ? x : m);
       c.img = t.id; c.seguro = exacto ? 1 : 0;
-      if (c.seguro || pares.has(c)) [c.et, c.tipo] = clasificar(t);
+      if (c.seguro || pares.has(c)) { [c.et, c.tipo] = clasificar(t); c.ac = t.ac; }
+      else if (propias && new Set(b.map(z => z.ac)).size === 1) c.ac = b[0].ac;
     });
+  }
+
+  const donPorId = new Map([...tcg.values()].flatMap(s => s.dones).map(t => [t.id, t]));
+  for (const [exp, l] of agrupar(cartas.filter(c => DON.test(c.nombre)), c => c.exp)) {
+    const set = exps.get(exp).set; if (set) emparejarDones(l, set.dones.filter(t => !t.pack));
+    for (const c of l) {
+      const m = DON_PROMO[c.id]; if (m && donPorId.has(m[0])) { c.img = m[0]; c.seguro = m[1] ? 1 : 0; c.ac = m[1]; }
+      c.nombre = nombreDon(c.nombre); c.tipo = 'don';
+    }
+    for (const g of agrupar(l.filter(c => !c.ac), c => c.nombre).values()) if (g.length > 1) g.sort((a, b) => a.id - b.id).forEach((c, i) => { c.v = 'V.' + (i + 1); });
   }
 
   const lista = [...exps.values()], idx = new Map(lista.map((e, i) => [e.id, i]));
   const datos = {
     fecha: guia.createdAt,
     exps: lista.map(e => [e.nombre, e.idioma]),
-    // id, número, nombre, expansión, tendencia, desde, media 7d, media 30d, imagen, imagen segura, versión, tipo de especial
-    cartas: cartas.map(c => [c.id, c.num, c.nombre, idx.get(c.exp), c.g.trend || 0, c.g.low || 0, c.g.avg7 || 0, c.g.avg30 || 0, c.img || 0, c.seguro || 0, c.et || c.v || '', c.tipo || ''])
+    // id, número, nombre, expansión, tendencia, desde, media 7d, media 30d, imagen, imagen segura, versión, tipo de especial, acabado (N normal, F foil, G gold, FN las dos juntas)
+    cartas: cartas.map(c => [c.id, c.num, c.nombre, idx.get(c.exp), c.g.trend || 0, c.g.low || 0, c.g.avg7 || 0, c.g.avg30 || 0, c.img || 0, c.seguro || 0, c.et || c.v || '', c.tipo || '', c.ac || ''])
   };
   if (datos.cartas.length < 5000) throw new Error('Catálogo sospechosamente pequeño; no se sobrescribe');
   fs.mkdirSync(path.dirname(SALIDA), { recursive: true });

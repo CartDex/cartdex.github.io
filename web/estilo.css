@@ -47,3 +47,5 @@ dialog::backdrop{background:#000a}
 #buscar-set{width:100%;margin-top:10px}#buscar-set[hidden]{display:none}
 .conjunto{display:flex;gap:6px;margin-top:8px}.conjunto .set{flex:1;min-width:0;margin:0}.titulo{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .fav{flex:none;width:48px;padding:0;display:grid;place-items:center}.fav svg{width:24px;fill:none;stroke:var(--suave);stroke-width:1.8;stroke-linejoin:round}.fav[aria-pressed=true] svg{fill:var(--oro);stroke:var(--oro)}
+#es-don{width:100%;margin-top:8px}
+.idioma [data-modo]{padding:10px 4px;font-size:.95rem;white-space:nowrap}
