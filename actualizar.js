@@ -64,7 +64,7 @@ function emparejarDones(cm, tcg) {
 }
 
 async function leerTCG() {
-  const grupos = (await json(TCG + '/groups')).results, cola = [...grupos], porGrupo = new Map();
+  const grupos = (await json(TCG + '/groups')).results, cola = [...grupos], porGrupo = new Map(), productos = [];
   await Promise.all(Array.from({ length: 4 }, async () => {
     for (let g; (g = cola.shift());) {
       const [p, pr] = [await json(`${TCG}/${g.groupId}/products`), await json(`${TCG}/${g.groupId}/prices`)];
@@ -73,6 +73,7 @@ async function leerTCG() {
         const v = x.marketPrice || x.midPrice || 0; usd.set(x.productId, Math.max(usd.get(x.productId) || 0, v));
         acabados.set(x.productId, { ...acabados.get(x.productId), [x.subTypeName === 'Foil' ? 'F' : 'N']: v });
       }
+      for (const x of p.results) if (x.extendedData?.some(e => e.name === 'CardType')) productos.push({ name: x.name, extendedData: x.extendedData });
       const cartas = p.results.flatMap(x => {
         const n = x.extendedData?.find(e => e.name === 'Number')?.value?.match(NUM)?.[1];
         return n ? [{ id: x.productId, nombre: x.name, num: n, rareza: x.extendedData.find(e => e.name === 'Rarity')?.value, p: usd.get(x.productId) || 0, ac: Object.keys(acabados.get(x.productId) || {}).sort().join('') }] : [];
@@ -85,6 +86,7 @@ async function leerTCG() {
       porGrupo.set(g.groupId, { g, cartas, dones, porNum: agrupar(cartas, c => c.num) });
     }
   }));
+  fs.writeFileSync(path.join(RAIZ, '.productos.json'), JSON.stringify(productos)); // para mazos.js
   return porGrupo;
 }
 

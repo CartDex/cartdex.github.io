@@ -1,4 +1,5 @@
 import { ZONA, variantes, extraerCodigo } from './ocr.js';
+import { iniciarMazos } from './mazos.js';
 import { conectar, vuelta as vueltaNube, mezclar } from './sync.js';
 
 const $ = s => document.querySelector(s);
@@ -62,7 +63,9 @@ function leerDatos(d) {
   const alertas = Object.fromEntries(Object.entries(d?.alertas || {}).filter(([i, a]) => /^-?\d+$/.test(i) && a?.p > 0 && Number.isFinite(a.p)).map(([i, a]) => [i, { d: a.d === 's' ? 's' : 'b', p: a.p }]));
   const ventas = [...new Map((Array.isArray(d?.ventas) ? d.ventas : []).filter(v => /^[a-z0-9]{6,24}$/.test(v?.v) && Number.isInteger(v.id) && v.n >= 1 && euros(v.precio) != null)
     .map(v => [v.v, { v: v.v, id: v.id, n: Math.floor(v.n), precio: v.precio, pagado: euros(v.pagado), fecha: Number(v.fecha) || 0, nombre: String(v.nombre || ''), estado: Object.hasOwn(ESTADOS, v.estado) ? v.estado : '', k: String(v.k || '') }])).values()];
-  return { carteras: l.length ? l : [nuevaCartera()], album: lista(d?.album, Number.isInteger), favs: lista(d?.favs, x => typeof x === 'string'), deseos: lista(d?.deseos, Number.isInteger), hist, alertas, ventas };
+  const COD = /^([A-Z]{2,3}\d\d|P)-\d{3}$/, mazos = [...new Map((Array.isArray(d?.mazos) ? d.mazos : []).filter(z => /^[a-z0-9]{6,24}$/.test(z?.m) && COD.test(z.l) && Array.isArray(z.c))
+    .map(z => [z.m, { m: z.m, l: z.l, nombre: String(z.nombre || z.l).slice(0, 40), c: z.c.filter(x => COD.test(x?.[0]) && x[1] >= 1).slice(0, 50).map(x => [x[0], Math.min(50, Math.floor(x[1]))]), f: Number(z.f) || 0 }])).values()];
+  return { carteras: l.length ? l : [nuevaCartera()], album: lista(d?.album, Number.isInteger), favs: lista(d?.favs, x => typeof x === 'string'), deseos: lista(d?.deseos, Number.isInteger), hist, alertas, ventas, mazos };
 }
 let mis = (() => { try { return leerDatos(JSON.parse(localStorage.getItem(CLAVE) ?? localStorage.getItem(VIEJA))); } catch { return leerDatos(null); } })();
 let previo = JSON.stringify(mis); // lo último guardado
@@ -71,7 +74,7 @@ const cartera = id => mis.carteras.find(c => c.id === id) || mis.carteras[0];
 const enCartera = id => mis.carteras.reduce((s, c) => s + c.cartas.reduce((t, x) => t + (x.id === id ? x.n : 0), 0), 0);
 const poseidas = () => new Set([...mis.album, ...mis.carteras.flatMap(c => c.cartas.map(x => x.id))]);
 function escribir() { previo = JSON.stringify(mis); try { localStorage.setItem(CLAVE, previo); } catch { alert('El navegador no deja guardar datos. ¿Estás en modo incógnito?'); } }
-const pintar = () => { pintarPortafolio(); pintarColeccion(); };
+const pintar = () => { pintarPortafolio(); pintarColeccion(); mazos.pintar(); };
 // Añade un lote a un portafolio; si ya había uno igual, se suman
 function meter(k, y) {
   const x = k.cartas.find(m => m.id === y.id && m.estado === y.estado); if (!x) return k.cartas.push(y);
@@ -414,7 +417,7 @@ $('#v-coleccion').onclick = e => {
 
 /* ---------- Ficha ---------- */
 const ficha = $('#ficha');
-function ponerIdioma(i) { idiomaPref = i; localStorage.setItem('op-idioma', i); segunIdioma(); pintarPortafolio(); pintarLote(); buscar(); }
+function ponerIdioma(i) { idiomaPref = i; localStorage.setItem('op-idioma', i); segunIdioma(); pintarPortafolio(); pintarLote(); buscar(); idiomaMazos(); mazos.pintar(); }
 // La misma carta y versión en el otro idioma
 function gemela(c) {
   if (!c.num || !c.idioma) return null; const p = x => (x.img === c.img ? 8 : 0) + (x.set === c.set ? 4 : codigoSet(x.set) === codigoSet(c.set) ? 3 : 0) + (x.ac === c.ac ? 1 : 0);
@@ -660,12 +663,13 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && flu
 function irA(v) {
   for (const b of document.querySelectorAll('nav button')) { const si = b.dataset.v === v; si ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); $('#v-' + b.dataset.v).hidden = !si; }
   if (v !== 'escanear' && flujo) apagar();
-  scrollTo(0, 0); if (v === 'buscar') { buscar(); if (matchMedia('(hover:hover)').matches) $('#q').focus(); }
+  scrollTo(0, 0); if (v === 'mazos') mazos.pintar(); if (v === 'buscar') { buscar(); if (matchMedia('(hover:hover)').matches) $('#q').focus(); }
 }
 document.querySelector('nav').onclick = e => {
   const v = e.target.closest('[data-v]')?.dataset.v; if (!v) return;
   if (v === 'coleccion' && !$('#v-coleccion').hidden) { abierta = null; pintarColeccion(); }
-  irA(v);
+  const repite = v === 'mazos' && !$('#v-mazos').hidden;
+  irA(v); if (repite) mazos.inicio();
 };
 $('#carteras').onclick = $('#listas').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('nueva' in b.dataset) return formCartera(); vista = b.dataset.cartera; if (vista !== 'todos' && !LISTAS[vista]) ultima = vista; pintarPortafolio(); };
 $('#editar').onclick = () => formCartera(cartera(vista));
@@ -681,6 +685,12 @@ for (const s of ['#lista', '#resultados']) $(s).onclick = e => {
 };
 $('#lista').onchange = e => { const m = e.target.dataset.marca; if (!m) return; e.target.checked ? fuera.delete(m) : fuera.add(m); const s = aCompartir(); for (const b of document.querySelectorAll('[data-compartir]')) b.disabled = !(s.t.length + s.b.length); };
 const ajustes = $('#ajustes');
+/* ---------- Mazos ---------- */
+const mazos = iniciarMazos({ $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, preferida, mis: () => mis, carta: id => porId.get(id), versiones: n => porNum.get(n), idioma: () => idiomaPref,
+  masBarata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), m = l.filter(c => c.idioma === idiomaPref), x = (m.length ? m : l).sort((a, b) => a.precio - b.precio)[0]; return x ? x.id : porNum.has(n) ? preferida(n) : null; } });
+const idiomaMazos = () => { $('#maz-idioma').innerHTML = [['EN', 'Inglés'], ['JP', 'Japonés']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join(''); };
+$('#maz-idioma').onclick = e => { const i = e.target.dataset.idioma; if (i) { ponerIdioma(i); pintarColeccion(); } };
+idiomaMazos();
 // Aspecto: claro (de fábrica), oscuro o el del móvil
 const noche = matchMedia('(prefers-color-scheme:dark)');
 function ponerTema() {
@@ -719,8 +729,8 @@ $('#importar').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const d = JSON.parse(await f.text()), l = leerDatos(d), n = l.carteras.reduce((s, c) => s + c.cartas.length, 0) + l.album.length;
-    if (!n && !l.favs.length && !l.deseos.length && !l.ventas.length) throw 0;
-    for (const c of ['favs', 'deseos', 'ventas', 'alertas', 'hist']) if (!Array.isArray(d) && !d[c] || Array.isArray(d)) l[c] = mis[c]; // copias anteriores a esa función
+    if (!n && !l.favs.length && !l.deseos.length && !l.ventas.length && !l.mazos.length) throw 0;
+    for (const c of ['favs', 'deseos', 'ventas', 'alertas', 'hist', 'mazos']) if (!Array.isArray(d) && !d[c] || Array.isArray(d)) l[c] = mis[c]; // copias anteriores a esa función
     ajustes.close();
     if (!poseidas().size && !mis.favs.length || confirm(`Se sustituirán todos tus portafolios y tu colección por los de la copia (${n} cartas distintas)${sinc ? ', también en tus otros dispositivos' : ''}. ¿Seguir?`)) { mis = l; vista = 'todos'; ultima = mis.carteras[0].id; guardar('Copia restaurada'); }
   } catch { alert('Ese archivo no es una copia válida del portafolio.'); }

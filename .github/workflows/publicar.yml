@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node actualizar.js
+      - run: node mazos.js
       - id: h
         run: node historial.js historial
       - uses: actions/upload-pages-artifact@v3

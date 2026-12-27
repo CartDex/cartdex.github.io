@@ -18,7 +18,7 @@ def baja(u, n=3):
             if getattr(e, 'code', 0) in (403, 404) or i == n - 1: return None
             time.sleep(1 + 2 * i)
 
-J = {'nombres': {}, 'sets': {}, 'vars': {}, 'imgs': {}, 'sin': {}, 'series': {}}
+J = {'nombres': {}, 'sets': {}, 'vars': {}, 'imgs': {}, 'sin': {}, 'series': {}, 'bloques': {}}
 for f in (os.path.join(AQUI, 'japones.json'), FICH):
     if os.path.exists(f):
         for k, v in json.load(open(f, encoding='utf8')).items(): J[k].update(v)
@@ -31,7 +31,11 @@ def guarda():
 # ---------- Lista oficial ----------
 def lee(serie):
     b = baja(OFICIAL + '?series=' + serie); t = b.decode('utf8', 'replace') if b else ''
-    return serie, [(i, html.unescape(re.sub('<.*?>', '', n)).strip()) for i, n in re.findall(r'<dl class="modalCol" id="([^"]+)".*?<div class="cardName">(.*?)</div>', t, re.S)]
+    l = []
+    for trozo in t.split('<dl class="modalCol" id="')[1:]:
+        n = re.search(r'<div class="cardName">(.*?)</div>', trozo, re.S); b = re.search(r'アイコン</h3>\s*([^<\s]+)', trozo)
+        if n: l.append((trozo.split('"')[0], html.unescape(re.sub('<.*?>', '', n[1])).strip(), b[1] if b else ''))
+    return serie, l
 portada = baja(OFICIAL)
 if not portada: sys.exit('La lista oficial no responde')
 series = []
@@ -41,13 +45,17 @@ for v, t in re.findall(r'<option value="(550\d{3})"[^>]*>(.*?)</option>', portad
     if m: J['sets'][cod] = re.sub(r'^(ブースターパック|エクストラブースター|プレミアムブースター|スタートデッキ|アルティメットデッキ)\s*(?=\S)', '', t[:m.start()]).strip()
 codigo = dict(series)
 # Las ya leídas no cambian, salvo las recientes (se amplían) y las promos
-pend = [v for v, c in series if v not in J['series'] or c == 'PROMO' or (datetime.date.today() - datetime.date.fromisoformat(J['series'][v])).days < 60 and datetime.date.today().weekday() == 0]
+pend = [v for v, c in series if v not in J['series'] or not J['bloques'] or c == 'PROMO' or (datetime.date.today() - datetime.date.fromisoformat(J['series'][v])).days < 60 and datetime.date.today().weekday() == 0]
 with ThreadPoolExecutor(3) as ex:
     for v, l in ex.map(lee, pend):
         if not l: print('sin cartas:', v); continue
         J['series'].setdefault(v, hoy)
-        for i, n in l:
+        for i, n, b in l:
             num = i.split('_')[0]; J['nombres'][num] = n; J['vars'].setdefault(num, {})[i] = codigo[v]
+            # Bloque más nuevo de cualquiera de sus versiones: decide si es legal en Estándar (99 = icono X, siempre)
+            x = int(b) if b.isdigit() else 99 if b.upper() in ('X', 'Ｘ') else 0
+            if x > J['bloques'].get(num, 0): J['bloques'][num] = x
+            if b and not x: print('bloque raro', i, b)
 
 guarda()
 
