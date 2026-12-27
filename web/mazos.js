@@ -2,6 +2,8 @@
 import { COLOR, ESTILOS, armar, contar, cubrir, resumen, errores, robar, liderVale, leerMazo, textoMazo, mejorar, aplicar, metaDe, comparar, ideal, opciones, pega, maximo } from './simulador.js';
 import { iniciarExtras } from './extras.js';
 
+import { esSencillo } from './empezar.js';
+
 export function iniciarMazos(a) {
   const { $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, ficha, mostrar, comunes } = a;
   let D = null, cargando = null, fallo = false;
@@ -274,15 +276,15 @@ export function iniciarMazos(a) {
     if (!D) { caja.innerHTML = fallo ? '<p class="suave">No se han podido cargar los mazos. Comprueba la conexión.</p><button data-reintentar>Reintentar</button>' : '<p class="suave">Cargando mazos…</p>'; if (!fallo) cargando ||= cargar(); return; }
     if (est.guardado && !a.mis().mazos.some(m => m.m === est.guardado)) est.guardado = null;
     if (est.lider && est.modo === 'meta' && !D.meta?.mazos.some(m => m.l === est.lider)) est.lider = null;
-    if (est.modo !== 'compras') est.compra = null;
+    if (est.modo !== 'compras') est.compra = null; if (esSencillo() && ['cambia', 'diario'].includes(est.modo)) est.modo = 'mios';
     // Lo que depende de tus cartas o se guarda pide cuenta; el meta se ve sin ella
     const publico = ['meta', 'cambia'].includes(est.modo); if (!a.libre()) { if (est.modo === 'mios' && !est.pedido) est.modo = 'meta'; else if (!publico) est.lider = est.guardado = est.compra = null; }
     const cerrado = !a.libre() && !['meta', 'cambia'].includes(est.modo), t = tuyas(), dentro = est.guardado || est.lider || est.compra; actual = null; $('#maz-cab').hidden = !!dentro;
     caja.innerHTML = est.guardado ? detalleGuardado(t) : est.lider ? (est.modo === 'meta' ? detalleMeta(t) : detalleMio(t))
-      : est.compra ? extras.vistaCompras(t) : `<div class="tipos modos">${[['mios', 'Con mis cartas'], ['guardados', 'Mis mazos', a.mis().mazos.length], ['meta', 'De torneo'], ['cambia', 'Qué cambia'], ['compras', 'Qué me compro'], ['diario', 'Diario', a.mis().partidas.length]].map(([v, n, k]) => `<button data-modo="${v}" aria-pressed="${est.modo === v}">${n}${k ? ` <small>${k}</small>` : ''}</button>`).join('')}</div>` + { mios: vistaMios, meta: vistaMeta, guardados: vistaGuardados, compras: extras.vistaCompras, cambia: extras.vistaCambios, diario: extras.vistaDiario, cerrado: a.muro }[cerrado ? 'cerrado' : est.modo](t);
+      : est.compra ? extras.vistaCompras(t) : `<div class="tipos modos">${[['mios', 'Con mis cartas'], ['guardados', 'Mis mazos', a.mis().mazos.length], ['meta', 'De torneo'], ['cambia', 'Qué cambia'], ['compras', 'Qué me compro'], ['diario', 'Diario', a.mis().partidas.length]].filter(([v]) => !esSencillo() || !['cambia', 'diario'].includes(v)).map(([v, n, k]) => `<button data-modo="${v}" aria-pressed="${est.modo === v}">${n}${k ? ` <small>${k}</small>` : ''}</button>`).join('')}</div>` + { mios: vistaMios, meta: vistaMeta, guardados: vistaGuardados, compras: extras.vistaCompras, cambia: extras.vistaCambios, diario: extras.vistaDiario, cerrado: a.muro }[cerrado ? 'cerrado' : est.modo](t);
     const act = caja.querySelector('.modos [aria-pressed=true]'); if (act) act.parentElement.scrollLeft = act.offsetLeft - act.parentElement.clientWidth / 2 + act.offsetWidth / 2;
   }
-  const extras = iniciarExtras({ a, est, D: () => D, dec, plural, dia, nombre, muestra, barata, coste, rejilla, portada, puntos, cab, pinta: () => pintar(), actual: x => { actual = x; }, importar: (t, n) => formImportar(t, n) }), { cruces, proba } = extras;
+  const extras = iniciarExtras({ a, est, D: () => D, dec, plural, dia, nombre, muestra, barata, coste, rejilla, portada, puntos, cab, pinta: () => pintar(), actual: x => { actual = x; }, importar: (t, n) => formImportar(t, n) }), cruces = l => esSencillo() ? '' : extras.cruces(l), proba = c => esSencillo() ? '' : extras.proba(c);
   let altura = 0;
   const entrar = f => { if (!est.lider && !est.guardado && !est.compra) altura = scrollY; est.base = est.busca = ''; est.verTodos = false; f(); est.mano = null; pintar(); scrollTo(0, 0); };
   const salir = () => { est.lider = est.guardado = est.mano = est.compra = null; pintar(); scrollTo(0, altura); };
@@ -341,5 +343,5 @@ export function iniciarMazos(a) {
     if ('nombre' in d) { const n = prompt('Nombre del mazo:', g.nombre)?.trim().slice(0, 40); if (n && n !== g.nombre) { g.nombre = n; g.f = Date.now(); guardar('Nombre cambiado'); } return; }
     if ('borrar' in d) { mis.mazos = mis.mazos.filter(m => m !== g); est.guardado = null; return guardar(`Mazo borrado: ${g.nombre}`); }
   };
-  return { pintar, desdeEnlace, cambiaCuenta: () => { est.lider = est.guardado = est.mano = est.compra = null; est.pedido = false; }, inicio: () => { est.lider = est.guardado = est.mano = est.compra = null; pintar(); } };
+  return { pintar, desdeEnlace, datos: async () => { if (!D) await (cargando ||= cargar()); return D; }, verMeta: l => { est.guardado = est.compra = null; est.modo = D?.meta?.mazos.some(m => m.l === l) ? 'meta' : 'mios'; est.pedido = true; est.lider = l; est.lista = 0; est.base = ''; a.irA('mazos'); }, cambiaCuenta: () => { est.lider = est.guardado = est.mano = est.compra = null; est.pedido = false; }, inicio: () => { est.lider = est.guardado = est.mano = est.compra = null; pintar(); } };
 }

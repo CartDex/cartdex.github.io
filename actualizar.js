@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SELLADOS } from './web/inicio.js';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const SALIDA = path.join(RAIZ, 'web/datos/cartas.json');
@@ -194,6 +195,8 @@ export async function actualizar() {
   const jp = { nombres: Object.fromEntries(Object.entries(J.nombres).filter(([n]) => nums.has(n))), sets: J.sets, imgs: Object.fromEntries(Object.entries(J.imgs).filter(([i]) => imgs.has(i))) };
   const datos = {
     fecha: guia.createdAt, jp,
+    // Mazos de inicio, sobres y cajas de la guía «Empezar»: producto -> precio
+    sellados: Object.fromEntries(SELLADOS.map(i => [i, precio.get(i)]).filter(([, g]) => g).map(([i, g]) => [i, g.trend || g.avg30 || g.low || 0])),
     exps: lista.map(e => [e.nombre, e.idioma]),
     // id, número, nombre, expansión, tendencia, desde, media 7d, media 30d, imagen, imagen segura, versión, tipo de especial, acabado (N normal, F foil, G gold, FN las dos juntas)
     cartas: cartas.map(c => [c.id, c.num, c.nombre, idx.get(c.exp), c.g.trend || 0, c.g.low || 0, c.g.avg7 || 0, c.g.avg30 || 0, c.img || 0, c.seguro || 0, c.et || c.v || '', c.tipo || '', c.ac || ''])

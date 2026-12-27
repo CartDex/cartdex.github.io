@@ -1,6 +1,8 @@
 import { ZONA, variantes, extraerCodigo } from './ocr.js';
 import { iniciarMazos } from './mazos.js';
 import { empaquetar, desempaquetar } from './juego.js';
+import { iniciarEmpezar } from './empezar.js';
+import { veredicto } from './inicio.js';
 import { iniciarPerfil, leerPerfil } from './perfil.js';
 import { conectar, vuelta as vueltaGist, mezclar, iguales } from './sync.js';
 import config from './firebase-config.js';
@@ -12,7 +14,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const ico = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const espera = ms => new Promise(r => setTimeout(r, ms));
 let idiomaPref = localStorage.getItem('op-idioma') || 'EN';
-let porId = new Map(), porNum = new Map(), exps = [], cartas = [], fecha = '';
+let sellados = {}, porId = new Map(), porNum = new Map(), exps = [], cartas = [], fecha = '';
 
 /* ---------- Datos ---------- */
 const ACABADO = { N: 'Normal', F: 'Foil', G: 'Gold' };
@@ -21,7 +23,7 @@ const etiqueta = c => [c.version, c.version.includes(ACABADO[c.ac]) ? '' : ACABA
 // La misma carta de la misma colección en otro acabado
 const hermanas = c => cartas.filter(x => x.set === c.set && x.idioma === c.idioma && x.set !== 'Promos y especiales' && (c.tipo === 'don' ? x.tipo === 'don' && x.nombre === c.nombre : c.num && x.num === c.num && ['', 'foil'].includes(x.tipo) && ['', 'foil'].includes(c.tipo)) && x.ac);
 function cargar(d) {
-  exps = d.exps; fecha = d.fecha;
+  sellados = d.sellados || {}; exps = d.exps; fecha = d.fecha;
   cartas = d.cartas.flatMap(([id, num, nombre, e, trend, low, m7, m30, img, seguro, version, tipo = '', ac = '']) => { const c = { id, num, nombre, set: exps[e][0], idioma: exps[e][1], trend, low, m7, m30, img, seguro, version, tipo, ac, precio: trend || m30 || low };
     // Normal y foil en un mismo producto de Cardmarket: se separan aquí; la foil lleva el id en negativo
     const l = ac === 'FN' ? [{ ...c, ac: 'N', junto: true }, { ...c, id: -id, ac: 'F', junto: true, tipo: tipo || 'foil' }] : [c];
@@ -488,6 +490,7 @@ function abrirCarta(id, idCartera, estado) {
   ficha.innerHTML = `<div class="cab"><h2>${esc(c.nombre)}<small class="suave">${[c.en !== c.nombre && c.en, c.num, etiqueta(c)].filter(Boolean).map(esc).join(' · ')}</small><small class="suave">${esc(nomSet(c.set, c.idioma))}</small></h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>
     <div class="det">${c.img ? `<div class="foto">${img(c, 200).replace('<img', '<img class="halo"')}${img(c, 400).replace('<img', `<img style="background:center/cover url(${esc(foto(c, 200)).replace(/[()]/g, '')})"`)}</div>` : '<span></span>'}<div>
     ${otra ? pulsa('gemela', [['EN', 'Inglés'], ['JP', 'Japonés']], c.idioma) : ''}<div class="linea-p"><div><p class="precio">${c.precio ? eur(c.precio) : 'Sin precio'}</p><small class="suave">Tendencia ${pct(c) == null ? '' : `${signoPct(pct(c))} en 7 días`}</small></div><button data-deseo data-privado aria-pressed="${mis.deseos.includes(id)}">${ico('corazon')}La quiero</button></div>
+    <p class="vale v${veredicto(c)[0]}"><b>${veredicto(c)[1]}</b> ${veredicto(c)[2]}</p>
     <dl><div><dt>Desde</dt><dd>${v(c.low)}</dd></div><div><dt>7 días</dt><dd>${v(c.m7)}</dd></div><div><dt>30 días</dt><dd>${v(c.m30)}</dd></div></dl>
     <p class="solo-mio tengo ${total || album ? 'sube' : 'suave'}">${total || album ? ico('ok') : ''}${total ? `La tienes (${total} en portafolios)` : album ? 'Registrada en tu colección' : 'Te falta en la colección'}</p>
     ${hermanas(c).length > 1 ? `<div class="tipos" role="group" aria-label="Acabado">${hermanas(c).map(h => `<button data-hermana="${h.id}" aria-pressed="${h.id === id}">${esc(etiqueta(h))} <small>${h.precio ? eur(h.precio) : 'Sin precio'}</small></button>`).join('')}</div>` : ''}
@@ -701,7 +704,7 @@ function irA(v) {
   for (const b of document.querySelectorAll('nav [data-v]')) { const si = b.dataset.v === v; si ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); $('#v-' + b.dataset.v).hidden = !si; }
   $('#v-perfil').hidden = v !== 'perfil'; v === 'perfil' ? $('#b-yo').setAttribute('aria-current', 'page') : $('#b-yo').removeAttribute('aria-current');
   if (v === 'perfil' && !matchMedia('(min-width:900px)').matches) document.querySelector('nav [data-v=portafolio]').setAttribute('aria-current', 'page');
-  if (v !== 'escanear' && flujo) apagar();
+  $('#v-empezar').hidden = v !== 'empezar'; if (v !== 'escanear' && flujo) apagar();
   scrollTo(0, 0); if (v === 'mazos') mazos.pintar(); if (v === 'buscar') { buscar(); if (matchMedia('(hover:hover)').matches) $('#q').focus(); }
 }
 document.querySelector('nav').onclick = e => {
@@ -728,6 +731,13 @@ const ajustes = $('#ajustes');
 /* ---------- Mazos ---------- */
 const mazos = iniciarMazos({ $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, preferida, ficha, mostrar, comunes, irA, libre, muro: () => muro('mazos'), pedirCuenta: () => pedirCuenta(), lector, porNum: () => porNum, mis: () => mis, carta: id => porId.get(id), versiones: n => porNum.get(n), idioma: () => idiomaPref,
   masBarata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), m = l.filter(c => c.idioma === idiomaPref), x = (m.length ? m : l).sort((a, b) => a.precio - b.precio)[0]; return x ? x.id : porNum.has(n) ? preferida(n) : null; } });
+/* ---------- Guía para empezar ---------- */
+const empezar = iniciarEmpezar({ $, esc, ico, img, eur, irA, abrirCarta, avisar, sinTildes, hay: () => porId.size > 0, carta: n => { const l = porNum.get(n) || [], p = l.filter(c => c.idioma === 'EN' && c.img && c.precio > 0).sort((a, b) => a.precio - b.precio)[0]; return p || porId.get(preferida(n)); }, sellado: id => sellados[id] || 0,
+  trae: cod => new Set(cartas.filter(c => c.idioma === 'EN' && c.set.startsWith(cod + ':') && c.num).map(c => c.num)), tengo: () => { const m = new Map(); if (libre()) for (const k of mis.carteras) for (const y of k.cartas) { const n = porId.get(y.id)?.num; if (n) m.set(n, (m.get(n) || 0) + y.n); } return m; },
+  barata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), e = l.filter(c => c.idioma === 'EN'); return Math.min(...(e.length ? e : l).map(c => c.precio), Infinity) === Infinity ? 0 : Math.min(...(e.length ? e : l).map(c => c.precio)); },
+  mazos: () => mazos.datos(), verMeta: l => mazos.verMeta(l), alCambiar: () => { if (vista === 'avisos' || vista === 'ventas') vista = 'todos'; pintarPortafolio(); mazos.pintar(); } });
+$('#b-empezar').onclick = () => empezar.abrir(); $('#b-guia').onclick = () => { $('#ajustes').close(); empezar.abrir(); };
+for (const c of document.querySelectorAll('#ajustes [data-sencillo]')) { c.checked = document.documentElement.classList.contains('sencillo'); c.onchange = () => empezar.sencillo(c.checked); }
 /* ---------- Perfil ---------- */
 const perfil = iniciarPerfil({ $, esc, ico, img, foto, eur, etiqueta, avisar, guardar, ficha, mostrar, comunes, irA, abrirCarta, albumes, progreso, poseidas, sinTildes, codigoSet, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, versiones: n => porNum.get(n), idioma: () => idiomaPref, quien: () => cuenta?.quien, vincular: () => vincular(), apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '' });
 const idiomaMazos = () => { $('#maz-idioma').innerHTML = [['EN', 'Inglés'], ['JP', 'Japonés']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join(''); };
@@ -748,8 +758,8 @@ $('#ayuda').onclick = () => { ajustes.close(); bienvenida(); };
 function bienvenida() {
   ficha.innerHTML = `<div class="cab"><h2>Bienvenido a Cart<span class="oro">Dex</span></h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>
     <ul class="pasos"><li>${ico('escanear')}<span><b class="tx">Escanea tus cartas</b>La cámara lee el código. Con el modo rápido pasas muchas y las guardas al final.</span></li><li>${ico('coleccion')}<span><b class="tx">Completa colecciones</b>Las que te faltan salen en gris, con su precio.</span></li><li>${ico('grafica')}<span><b class="tx">Sigue su valor</b>Precios de Cardmarket cada día, ventas, repetidas y avisos.</span></li></ul>
-    <p class="suave">${cuenta ? 'Es gratis. Puedes mirar colecciones, precios y mazos de torneo sin cuenta; para guardar tus cartas, entra con Google.' : 'Gratis y sin registro. Tus cartas se guardan en este dispositivo: en Ajustes puedes hacer una copia o sincronizarlas con otro.'}</p><div class="acc"><button class="pri" data-cerrar>Empezar</button></div>`;
-  ficha.onclick = comunes; mostrar(); localStorage.setItem('op-visto', '1');
+    <p class="suave">${cuenta ? 'Es gratis. Puedes mirar colecciones, precios y mazos de torneo sin cuenta; para guardar tus cartas, crea una cuenta con usuario y contraseña o entra con Google.' : 'Gratis y sin registro. Tus cartas se guardan en este dispositivo: en Ajustes puedes hacer una copia o sincronizarlas con otro.'}</p><div class="acc varias"><button class="pri" data-nuevo>Soy nuevo: guíame</button><button data-cerrar>Ya sé jugar</button></div>`;
+  ficha.onclick = e => { if (e.target.closest('[data-nuevo]')) { ficha.close(); empezar.sencillo(true); return empezar.abrir(); } comunes(e); }; mostrar(); localStorage.setItem('op-visto', '1');
 }
 $('#orden').onchange = pintarPortafolio;
 // Con el buscador vacío: las más valiosas en tu idioma
@@ -950,6 +960,7 @@ pintar(); pintarSinc(); pintarLote(); sincronizar();
 if (location.hash.startsWith('#mazo=') && porId.size) mazos.desdeEnlace();
 else if (location.hash.startsWith('#cartera=')) verCartera();
 else if (location.hash.startsWith('#perfil=')) perfil.desdeEnlace();
+else if (location.hash === '#empezar') { history.replaceState(null, '', location.pathname); empezar.abrir(); }
 else if (!verLista()) {
   const n = Object.entries(mis.alertas).filter(cumplida).length;
   if (!poseidas().size && !localStorage.getItem('op-visto') && !ficha.open) bienvenida();
@@ -957,7 +968,7 @@ else if (!verLista()) {
 }
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'simulador.js', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'simulador.js', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); huellas().then(h => { huella = h; }, () => {});
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();

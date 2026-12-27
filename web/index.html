@@ -11,6 +11,7 @@
 <main>
   <section id="v-escanear">
     <div class="cabeza"><b class="marca">Cart<i>Dex</i></b></div>
+    <button id="b-empezar" class="opc"><svg class="i" aria-hidden="true"><use href="#i-ayuda"/></svg><span><b>¿Empiezas ahora?</b><small>Qué mazo comprar, cómo se juega y qué significa cada cosa</small></span></button>
     <div id="visor"><video id="video" playsinline muted></video><div id="guia"><i></i></div>
       <div id="inicio"><span class="abanico" aria-hidden="true"><i></i><i></i><i>C</i></span><button id="b-camara" class="pri"><svg class="i" aria-hidden="true"><use href="#i-camara"/></svg>Abrir cámara</button><label class="btn"><svg class="i" aria-hidden="true"><use href="#i-imagen"/></svg>Usar una foto<input id="foto" type="file" accept="image/*" capture="environment" hidden></label></div></div>
     <label id="camaras" hidden>Cámara<select id="camara"></select></label>
@@ -43,6 +44,10 @@
     <div class="cabeza"><button class="redondo" data-volver aria-label="Volver al portafolio"><svg class="i" aria-hidden="true"><use href="#i-volver"/></svg></button><h1>Mi perfil</h1><span class="dcha"><button class="redondo" data-compartir aria-label="Compartir perfil"><svg class="i" aria-hidden="true"><use href="#i-compartir"/></svg></button><button class="redondo" data-editar aria-label="Editar perfil"><svg class="i" aria-hidden="true"><use href="#i-editar"/></svg></button></span></div>
     <div id="perfil"></div>
   </section>
+  <section id="v-empezar" hidden>
+    <div class="cabeza"><button class="redondo" data-volver aria-label="Volver"><svg class="i" aria-hidden="true"><use href="#i-volver"/></svg></button><h1 id="emp-t">Empezar</h1></div>
+    <div id="empezar"></div>
+  </section>
   <section id="v-mazos" hidden>
     <div class="cabeza" id="maz-cab"><h1>Mazos</h1><div class="idioma" id="maz-idioma"></div></div>
     <div id="mazos"></div>
@@ -64,6 +69,7 @@
   <div class="tema"><b>Aspecto</b><div class="idioma" id="tema"><button data-tema="claro">Claro</button><button data-tema="oscuro">Oscuro</button><button data-tema="auto">Automático</button></div></div>
   <button class="opc" id="b-sinc"><svg class="i" aria-hidden="true"><use href="#i-sinc"/></svg><span id="sinc"></span></button><p id="sinc-estado" class="suave" role="status"></p><button class="opc" id="b-usuario" hidden><svg class="i" aria-hidden="true"><use href="#i-portafolio"/></svg><span id="usuario-t"></span></button><button class="opc" id="b-vincular" hidden><svg class="i" aria-hidden="true"><use href="#i-sinc"/></svg><span>Vincular Google (opcional)</span></button><button class="opc" id="salir" hidden><svg class="i" aria-hidden="true"><use href="#i-volver"/></svg>Salir de mi cuenta</button>
   <button class="opc" id="exportar"><svg class="i" aria-hidden="true"><use href="#i-bajar"/></svg>Guardar copia</button><label class="btn opc"><svg class="i" aria-hidden="true"><use href="#i-subir"/></svg>Restaurar copia<input id="importar" type="file" accept=".json,application/json" hidden></label>
+  <label class="rapido"><span>Modo sencillo<small>Esconde lo avanzado</small></span><input type="checkbox" role="switch" data-sencillo aria-label="Modo sencillo"></label><button class="opc" id="b-guia"><svg class="i" aria-hidden="true"><use href="#i-ayuda"/></svg>Guía para empezar</button>
   <button class="opc" id="ayuda"><svg class="i" aria-hidden="true"><use href="#i-ayuda"/></svg>Cómo funciona</button>
   <button class="opc baja" id="borrar-cuenta" hidden><svg class="i" aria-hidden="true"><use href="#i-cerrar"/></svg>Borrar mi cuenta</button><a id="privacidad" class="suave" href="privacidad.html" target="_blank" hidden>Privacidad</a>
   <p class="suave">CartDex es un proyecto de fans, sin relación con Bandai, Cardmarket ni TCGplayer.</p></dialog>
