@@ -38,7 +38,8 @@ export function iniciarPerfil(x) {
       ${v.vitrina.length ? `<div class="rejilla vitrina" ${tinte(v)}>${v.vitrina.map(i => carta(i)).map(k => `<button data-id="${k.id}" aria-label="${esc(k.nombre)}"><span class="cromo">${img(k, 400)}</span><b class="una">${esc(k.nombre)}</b><small class="suave">${esc([k.num, x.etiqueta(k)].filter(Boolean).join(' · '))}</small></button>`).join('')}${hueco ? `<button data-vitrina aria-label="Añadir a la vitrina"><span class="cromo hueco">${ico('mas')}</span></button>` : ''}</div>`
         : mio ? `<div class="panel muro">${ico('coleccion')}<h2>Enseña tus mejores cartas</h2><p>Elige hasta ${TOPE} y ordénalas como quieras.</p>${dis ? '<button class="pri" data-vitrina>Elegir cartas</button><button class="llano" data-valiosas>Poner las más valiosas</button>' : '<button class="pri" data-escanear>Añadir mi primera carta</button>'}</div>` : '<p class="suave">Aún no ha puesto cartas.</p>'}
       ${v.lider ? `<h2 class="sub">Mazo favorito</h2><div class="panel fav-mazo">${l ? `<span class="cara">${img(l, 200)}</span>` : ''}<span><b>${esc(v.lider[1])}</b><small class="suave">${esc([l?.nombre, v.lider[0]].filter(Boolean).join(' · '))}</small></span></div>` : ''}
-      <h2 class="sub">Logros <small>${v.logros.length} / ${Object.keys(LOGROS).length}</small></h2><ul class="logros">${Object.entries(LOGROS).filter(([k]) => mio || v.logros.includes(k)).map(([k, [i, t, q]]) => `<li${v.logros.includes(k) ? '' : ' class="no"'}>${ico(i)}<span><b>${t}</b><small>${q}</small></span></li>`).join('')}</ul>`;
+      <h2 class="sub">Logros <small>${v.logros.length} / ${Object.keys(LOGROS).length}</small></h2><ul class="logros">${Object.entries(LOGROS).filter(([k]) => mio || v.logros.includes(k)).map(([k, [i, t, q]]) => `<li${v.logros.includes(k) ? '' : ' class="no"'}>${ico(i)}<span><b>${t}</b><small>${q}</small></span></li>`).join('')}</ul>
+      ${mio && x.quien()?.google === false ? `<h2 class="sub">Tu cuenta</h2><div class="panel vinculo"><span><b>Vincula Google</b><small class="suave">Es opcional. Sirve para entrar más rápido y para no perder la cuenta si olvidas la contraseña.</small></span><button data-vincular>Vincular</button></div>` : ''}`;
   }
   function pintar() {
     const p = P(), v = { ...p, vitrina: p.vitrina.filter(i => carta(i)) };
@@ -131,7 +132,7 @@ export function iniciarPerfil(x) {
   $('#b-perfil').onclick = $('#b-yo').onclick = () => { irA('perfil'); pintar(); };
   $('#v-perfil').onclick = e => {
     const d = e.target.closest('button')?.dataset; if (!d) return;
-    if ('volver' in d) return irA('portafolio'); if ('editar' in d) return editar(); if ('compartir' in d) return compartir(); if ('vitrina' in d) return elegir(); if ('escanear' in d) return irA('escanear');
+    if ('volver' in d) return irA('portafolio'); if ('editar' in d) return editar(); if ('compartir' in d) return compartir(); if ('vincular' in d) return x.vincular(); if ('vitrina' in d) return elegir(); if ('escanear' in d) return irA('escanear');
     if ('valiosas' in d) { P().vitrina = [...poseidas()].map(carta).filter(c => c?.img && c.precio).sort((a, b) => b.precio - a.precio).slice(0, TOPE).map(c => c.id); return guardar('Vitrina creada'); }
     if (d.id) x.abrirCarta(Number(d.id));
   };

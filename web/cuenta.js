@@ -1,4 +1,4 @@
-// Cuenta con Google (y usuario y contraseña vinculados a ella) y copia en la nube (Firebase). Un documento por persona, con todos sus datos comprimidos.
+// Cuenta con usuario y contraseña, con Google o con las dos cosas, y copia en la nube (Firebase). Un documento por persona, con todos sus datos comprimidos.
 import { mezclar, iguales } from './sync.js';
 const SDK = 'https://www.gstatic.com/firebasejs/12.8.0/', YO = 'op-cuenta', TOPE = 950000, RECIENTE = 4 * 60e3;
 // Firebase identifica las contraseñas por correo: cada usuario tiene uno interno que no existe como buzón
@@ -20,17 +20,16 @@ export async function abrir(s) {
 }
 const TEXTOS = { 'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request': '', 'auth/user-cancelled': '', 'auth/popup-blocked': 'El navegador ha bloqueado la ventana de Google. Permite las ventanas emergentes y prueba otra vez', 'auth/network-request-failed': 'Sin conexión',
   'auth/unauthorized-domain': 'Desde esta dirección no se puede entrar con Google', 'auth/operation-not-supported-in-this-environment': 'Abre CartDex en Chrome o Safari para entrar con Google', 'auth/web-storage-unsupported': 'El navegador bloquea las cookies y no se puede entrar', 'auth/user-mismatch': 'Has elegido otra cuenta de Google',
-  'auth/invalid-credential': 'Usuario o contraseña incorrectos', 'auth/wrong-password': 'Usuario o contraseña incorrectos', 'auth/user-not-found': 'Usuario o contraseña incorrectos', 'auth/invalid-login-credentials': 'Usuario o contraseña incorrectos', 'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos o entra con Google', 'auth/user-disabled': 'Esta cuenta está desactivada',
+  'auth/invalid-credential': 'Usuario o contraseña incorrectos', 'auth/wrong-password': 'Usuario o contraseña incorrectos', 'auth/user-not-found': 'Usuario o contraseña incorrectos', 'auth/invalid-login-credentials': 'Usuario o contraseña incorrectos', 'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos', 'auth/requires-recent-login': 'Por seguridad, sal de tu cuenta, vuelve a entrar y prueba otra vez', 'auth/user-disabled': 'Esta cuenta está desactivada',
   'auth/email-already-in-use': 'Ese usuario ya está cogido, prueba otro', 'auth/credential-already-in-use': 'Ese usuario ya está cogido, prueba otro', 'auth/provider-already-linked': 'Tu cuenta ya tiene usuario', 'auth/weak-password': 'La contraseña es demasiado fácil', 'auth/password-does-not-meet-requirements': 'La contraseña es demasiado fácil', 'auth/operation-not-allowed': 'La entrada con usuario no está disponible ahora mismo',
   'permission-denied': 'la nube no deja guardar', 'resource-exhausted': 'hoy se ha llegado al límite de la nube, se guardará más tarde' };
 const traducir = e => { const c = String(e?.code || '').replace(/^firestore\//, ''); return Object.assign(new Error(TEXTOS[c] ?? (e?.message || 'Error desconocido')), { red: c === 'unavailable' || c === 'auth/network-request-failed' || e instanceof TypeError, nada: TEXTOS[c] === '', fuera: c === 'auth/unauthorized-domain' }); };
 
 export function crearCuenta(config, alCambiar, almacen = localStorage) {
-  const c = { quien: (() => { try { const q = JSON.parse(almacen.getItem(YO)); return q?.uid ? q : null; } catch { return null; } })() }; let motor = null, pausa = false;
-  const BUZON = '@' + config.authDomain, deClave = u => u.providerData.find(p => p.providerId === 'password' && p.email?.endsWith(BUZON));
+  const c = { quien: (() => { try { const q = JSON.parse(almacen.getItem(YO)); return q?.uid ? q : null; } catch { return null; } })() }; let motor = null;
+  const BUZON = '@' + config.authDomain, deClave = u => u.providerData.find(p => p.providerId === 'password' && p.email?.endsWith(BUZON)), deGoogle = u => u.providerData.find(p => p.providerId === 'google.com');
   const poner = u => {
-    if (pausa) return;
-    const q = u ? { uid: u.uid, nombre: u.displayName || u.providerData.find(p => p.displayName)?.displayName || '', correo: u.providerData.find(p => p.providerId === 'google.com')?.email || (u.email?.endsWith(BUZON) ? '' : u.email) || '', usuario: deClave(u)?.email.slice(0, -BUZON.length) || '' } : null, otro = q?.uid !== c.quien?.uid; c.quien = q;
+    const q = u ? { uid: u.uid, nombre: u.displayName || u.providerData.find(p => p.displayName)?.displayName || '', correo: deGoogle(u)?.email || (u.email?.endsWith(BUZON) ? '' : u.email) || '', usuario: deClave(u)?.email.slice(0, -BUZON.length) || '', google: !!deGoogle(u) } : null, otro = q?.uid !== c.quien?.uid; c.quien = q;
     q ? almacen.setItem(YO, JSON.stringify(q)) : almacen.removeItem(YO); if (otro) alCambiar(q);
   };
   // Se carga solo cuando hace falta: quien solo mira no se conecta con Firebase
@@ -45,28 +44,35 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
     const n = limpiarUsuario(nombre), mal = usuarioMal(n); if (mal) throw new Error(mal);
     const { U, auth } = await c.preparar(); try { poner((await U.signInWithEmailAndPassword(auth, n + BUZON, clave)).user); } catch (e) { throw traducir(e); }
   };
-  // Registro: Google confirma quién es y, en el mismo paso, se le pone el usuario. Devuelve false si esa cuenta de Google ya tenía uno
+  // Registro solo con usuario y contraseña. Google es opcional y se puede vincular después
   c.registrar = async (nombre, clave) => {
-    const mal = usuarioMal(limpiarUsuario(nombre)); if (mal) throw new Error(mal); if (claveMal(clave)) throw new Error(claveMal(clave));
-    const { U, auth } = await c.preparar(); pausa = true;
-    try { const { user } = await U.signInWithPopup(auth, google(U)); if (deClave(user)) return false; await c.ponerClave(nombre, clave); return true; }
-    catch (e) { throw e.nada === undefined ? traducir(e) : e; } finally { pausa = false; poner(auth.currentUser); }
+    const n = limpiarUsuario(nombre), mal = usuarioMal(n) || claveMal(clave); if (mal) throw new Error(mal);
+    const { U, auth } = await c.preparar(); try { poner((await U.createUserWithEmailAndPassword(auth, n + BUZON, clave)).user); } catch (e) { throw traducir(e); }
   };
-  // Crea el usuario de esta cuenta o, si ya lo tiene, le cambia la contraseña. Si hace rato que se entró, Google pide confirmar
-  c.ponerClave = async (nombre, clave) => {
+  // Antes de algo delicado hay que demostrar quién eres: con Google si está vinculado y, si no, con la contraseña
+  const confirmar = async (U, u, actual) => {
+    if (deGoogle(u)) return U.reauthenticateWithPopup(u, google(U));
+    try { await U.reauthenticateWithCredential(u, U.EmailAuthProvider.credential(u.email, actual || '')); } catch (e) { if (['auth/invalid-credential', 'auth/wrong-password', 'auth/missing-password'].includes(e?.code)) throw new Error('La contraseña actual no es correcta'); throw e; }
+  };
+  c.vincular = async () => {
     const { U, auth } = await c.preparar(), u = auth.currentUser; if (!u) throw new Error('Vuelve a entrar en tu cuenta');
-    const n = limpiarUsuario(nombre), tenia = deClave(u), mal = tenia ? '' : usuarioMal(n); if (mal) throw new Error(mal);
-    if (claveMal(clave)) throw new Error(claveMal(clave));
-    const confirmar = () => U.reauthenticateWithPopup(u, google(U)), hacer = () => tenia ? U.updatePassword(u, clave) : U.linkWithCredential(u, U.EmailAuthProvider.credential(n + BUZON, clave));
+    try { await U.linkWithPopup(u, google(U)); poner(auth.currentUser); }
+    catch (e) { if (['auth/credential-already-in-use', 'auth/email-already-in-use'].includes(e?.code)) throw new Error('Esa cuenta de Google ya se usa en otra cuenta de CartDex'); throw traducir(e); }
+  };
+  // Crea el usuario de una cuenta abierta con Google o, si ya lo tiene, le cambia la contraseña
+  c.ponerClave = async (nombre, clave, actual) => {
+    const { U, auth } = await c.preparar(), u = auth.currentUser; if (!u) throw new Error('Vuelve a entrar en tu cuenta');
+    const n = limpiarUsuario(nombre), tenia = deClave(u), mal = (tenia ? '' : usuarioMal(n)) || claveMal(clave); if (mal) throw new Error(mal);
+    const hacer = () => tenia ? U.updatePassword(u, clave) : U.linkWithCredential(u, U.EmailAuthProvider.credential(n + BUZON, clave));
     try {
-      if (Date.now() - Date.parse(u.metadata.lastSignInTime) > RECIENTE) await confirmar();
-      try { await hacer(); } catch (e) { if (e?.code !== 'auth/requires-recent-login') throw e; await confirmar(); await hacer(); }
+      if (!deGoogle(u) || Date.now() - Date.parse(u.metadata.lastSignInTime) > RECIENTE) await confirmar(U, u, actual);
+      try { await hacer(); } catch (e) { if (e?.code !== 'auth/requires-recent-login') throw e; await confirmar(U, u, actual); await hacer(); }
       await u.reload(); if (!deClave(auth.currentUser)) throw new Error('No se ha podido crear el usuario'); poner(auth.currentUser);
     } catch (e) { throw traducir(e); }
   };
   c.salir = async () => { const { U, auth } = await c.preparar(); await U.signOut(auth); poner(null); };
-  // Google pide entrar otra vez antes de borrar; los datos se borran antes que la cuenta
-  c.borrar = async () => { const { U, F, auth, db } = await c.preparar(); try { const u = auth.currentUser; await U.reauthenticateWithPopup(u, google(U)); await F.deleteDoc(F.doc(db, 'usuarios', u.uid)); await U.deleteUser(u); poner(null); } catch (e) { throw traducir(e); } };
+  // Se confirma quién es antes de borrar; los datos se borran antes que la cuenta
+  c.borrar = async actual => { const { U, F, auth, db } = await c.preparar(); try { const u = auth.currentUser; await confirmar(U, u, actual); await F.deleteDoc(F.doc(db, 'usuarios', u.uid)); await U.deleteUser(u); poner(null); } catch (e) { throw traducir(e); } };
   // Una vuelta de sincronización: mezcla lo de aquí con la nube sin perder cambios de ningún lado
   c.vuelta = async (st, { leer, poner: aplicar, limpiar, guardarEstado }) => {
     const { F, db } = await c.preparar(), sigue = () => c.quien?.uid === st.uid; if (!sigue()) return false;
