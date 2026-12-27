@@ -1,5 +1,5 @@
 import { ZONA, variantes, extraerCodigo } from './ocr.js';
-import { conectar, vuelta as vueltaNube } from './sync.js';
+import { conectar, vuelta as vueltaNube, mezclar } from './sync.js';
 
 const $ = s => document.querySelector(s);
 const eur = n => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
@@ -426,7 +426,7 @@ let pausa; $('#q').oninput = () => { clearTimeout(pausa); pausa = setTimeout(() 
 }, 150); };
 $('#exportar').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(mis)], { type: 'application/json' }));
-  a.download = `portafolio-onepiece-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  a.download = `cartdex-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 $('#importar').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -501,6 +501,14 @@ try {
   const r = await fetch('datos/cartas.json'); if (!r.ok) throw new Error('error ' + r.status); cargar(await r.json());
   $('#fecha').textContent = `Precios de Cardmarket del ${new Date(fecha.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')).toLocaleDateString('es-ES', { dateStyle: 'long' })}.`;
 } catch (e) { $('#estado').textContent = 'No se pudieron cargar los precios: ' + e.message; }
+// Cartas traídas del enlace antiguo: llegan en la parte # de la dirección, que no se envía a ningún servidor
+if (location.hash.startsWith('#cartas=')) {
+  try {
+    const l = leerDatos(JSON.parse(decodeURIComponent(location.hash.slice(8)))), n = l.carteras.reduce((s, c) => s + c.cartas.length, 0) + l.album.length;
+    history.replaceState(null, '', location.pathname);
+    if (confirm(`¿Traer aquí tus cartas del enlace antiguo (${n} cartas distintas)? Se suman a las que ya tengas.`)) { mis = leerDatos(mezclar(null, mis, l)); vista = 'todos'; ultima = mis.carteras[0].id; escribir(); irA('portafolio'); }
+  } catch { history.replaceState(null, '', location.pathname); alert('No se han podido traer las cartas. Usa «Guardar copia» en el enlace antiguo y «Restaurar» aquí.'); }
+}
 sinc = leerSinc(); if (anotar()) escribir();
 pintar(); pintarSinc(); sincronizar();
 navigator.serviceWorker?.register('sw.js').catch(() => {});

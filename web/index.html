@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d1b2a"><title>Portafolio One Piece TCG</title>
+<meta name="theme-color" content="#0d1b2a"><title>CartDex · Portafolio de cartas TCG</title>
+<meta name="description" content="Escanea tus cartas de One Piece, completa colecciones y sigue el valor de tu portafolio con precios de Cardmarket. Gratis.">
+<meta property="og:title" content="CartDex"><meta property="og:description" content="Escáner, colección y portafolio de cartas con precios de Cardmarket"><meta property="og:image" content="https://cartdex.github.io/icono-512.png">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icono-192.png"><link rel="apple-touch-icon" href="icono-192.png">
 <link rel="stylesheet" href="estilo.css"></head><body>
 <main>
@@ -30,10 +32,10 @@
   </section>
   <section id="v-buscar" hidden>
     <input id="q" type="search" placeholder="Nombre o código" autocomplete="off" aria-label="Buscar carta">
-    <div id="resultados"></div><p id="fecha"></p>
+    <div id="resultados"></div><p id="fecha"></p><p class="suave">CartDex es un proyecto de fans, sin relación con Bandai, Cardmarket ni TCGplayer.</p>
   </section>
 </main>
-<nav><button data-v="escanear" aria-current="page">Escanear</button><button data-v="coleccion">Colección</button><button data-v="portafolio">Portafolio</button><button data-v="buscar">Buscar</button></nav>
+<nav><b class="marca">Cart<i>Dex</i></b><button data-v="escanear" aria-current="page">Escanear</button><button data-v="coleccion">Colección</button><button data-v="portafolio">Portafolio</button><button data-v="buscar">Buscar</button></nav>
 <dialog id="ficha"></dialog>
 <script src="lib/tesseract.min.js" defer></script><script type="module" src="app.js"></script>
 </body></html>
