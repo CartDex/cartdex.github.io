@@ -9,6 +9,8 @@ const CM = 'https://downloads.s3.cardmarket.com/productCatalog';
 const TCG = 'https://tcgcsv.com/tcgplayer/68';
 const NUM = /((?:OP|ST|EB|PRB)\d\d-\d{3}|\bP-\d{3})/;
 // Starter decks 1-4: mezclan preventa y edición normal, el precio no basta para deducir el idioma.
+// Expansiones que TCGplayer no tiene: el nombre sale de sus cajas y sobres en el catálogo de Cardmarket
+const SIN_TCG = { 6478: 'EB04: Egghead Crisis (Asia)', 5624: 'OP01: Romance Dawn (Pre-Errata)' };
 const FORZAR_EN = new Set([5237, 5238, 5239, 5240]);
 
 async function json(url) {
@@ -141,8 +143,8 @@ export async function actualizar() {
       const jac = comun / (con.length + s.cartas.length - comun || 1);
       if (jac > mejor.jac) mejor = { jac, s, dif };
     }
-    const e = { id, alta: l.map(c => c.alta).sort()[0], porNum, nombre: 'Promos y especiales', idioma: '', set: null };
-    if (mejor.s && mejor.jac >= (/^ST/.test(mejor.s.g.abbreviation) ? .4 : .7)) {
+    const e = { id, alta: l.map(c => c.alta).sort()[0], porNum, nombre: SIN_TCG[id] || 'Promos y especiales', idioma: '', set: null };
+    if (!SIN_TCG[id] && mejor.s && mejor.jac >= (/^ST/.test(mejor.s.g.abbreviation) ? .4 : .7)) {
       const m = mediana(mejor.dif), mad = mediana(mejor.dif.map(d => Math.abs(d - m)));
       const dias = Math.abs(new Date(e.alta.slice(0, 10)) - new Date(mejor.s.g.publishedOn)) / 864e5;
       // La edición inglesa es la que más se parece en precio y fecha al set (inglés) de TCGplayer

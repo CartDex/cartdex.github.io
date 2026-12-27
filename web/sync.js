@@ -5,9 +5,11 @@ const API = 'https://api.github.com', ARCHIVO = 'portafolio-onepiece.json';
 /* ---------- Mezcla (sin red) ---------- */
 export function aplanar(d) {
   const m = new Map();
-  for (const c of d?.carteras || []) { m.set('c|' + c.id, c.nombre); for (const x of c.cartas) m.set(`k|${c.id}|${x.id}`, JSON.stringify([x.n, x.pagado, x.alta, x.nombre])); }
+  for (const c of d?.carteras || []) { m.set('c|' + c.id, c.nombre); for (const x of c.cartas) m.set(`k|${c.id}|${x.id}|${x.estado || ''}`, JSON.stringify([x.n, x.pagado, x.alta, x.nombre])); }
   for (const l of ['album', 'favs', 'deseos']) for (const x of d?.[l] || []) m.set(`${l}|${x}`, 1);
   for (const [f, v] of Object.entries(d?.hist || {})) m.set('h|' + f, v);
+  for (const [id, a] of Object.entries(d?.alertas || {})) m.set('z|' + id, JSON.stringify([a.d, a.p]));
+  for (const v of d?.ventas || []) m.set('v|' + v.v, JSON.stringify(v));
   return m;
 }
 export const iguales = (a, b) => { const x = aplanar(a), y = aplanar(b); return x.size === y.size && [...x].every(([k, v]) => y.get(k) === v); };
@@ -24,13 +26,15 @@ export function mezclar(base, local, remoto) {
     if (L !== R && B === undefined && L !== undefined && R !== undefined && k[0] === 'k' && JSON.parse(R)[0] > JSON.parse(L)[0]) v = R;
     if (v !== undefined) m.set(k, v);
   }
-  const d = { carteras: [], album: [], favs: [], deseos: [], hist: {} }, por = new Map();
+  const d = { carteras: [], album: [], favs: [], deseos: [], hist: {}, alertas: {}, ventas: [] }, por = new Map();
   const cartera = id => { if (!por.has(id)) { const c = { id, nombre: m.get('c|' + id) ?? l.get('c|' + id) ?? r.get('c|' + id), cartas: [] }; por.set(id, c); d.carteras.push(c); } return por.get(id); };
   for (const [k, v] of m) {
     const i = k.indexOf('|'), t = k.slice(0, i), x = k.slice(i + 1);
     if (t === 'c') cartera(x);
-    else if (t === 'k') { const j = x.lastIndexOf('|'), [n, pagado, alta, nombre] = JSON.parse(v); cartera(x.slice(0, j)).cartas.push({ id: Number(x.slice(j + 1)), n, pagado, alta, nombre }); }
+    else if (t === 'k') { const [en, id, estado] = x.split('|'), [n, pagado, alta, nombre] = JSON.parse(v); cartera(en).cartas.push({ id: Number(id), n, pagado, alta, nombre, estado }); }
     else if (t === 'h') d.hist[x] = v;
+    else if (t === 'z') { const [s, p] = JSON.parse(v); d.alertas[x] = { d: s, p }; }
+    else if (t === 'v') d.ventas.push(JSON.parse(v));
     else d[t].push(t === 'favs' ? x : Number(x));
   }
   return d;

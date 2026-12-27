@@ -11,9 +11,11 @@
     <div id="visor"><video id="video" playsinline muted></video><div id="guia"><i></i></div>
       <div id="inicio"><button id="b-camara" class="pri">Abrir cámara</button><label class="btn">Hacer o elegir foto<input id="foto" type="file" accept="image/*" capture="environment" hidden></label></div></div>
     <label id="camaras" hidden>Cámara<select id="camara"></select></label>
+    <label class="rapido"><input type="checkbox" id="rapido"> Modo rápido: varias cartas seguidas</label>
     <p id="estado" role="status">Encaja la carta en el marco. El código de abajo a la derecha debe verse nítido.</p>
     <form id="manual"><input id="codigo" placeholder="O escribe el código: OP05-119" autocomplete="off" autocapitalize="characters" aria-label="Código de la carta"><button>Ver</button></form>
     <button id="es-don">Es un DON!! (no lleva código)</button>
+    <div id="lote" hidden></div>
   </section>
   <section id="v-coleccion" hidden>
     <div class="idioma" id="col-idioma"></div>
@@ -22,20 +24,25 @@
   </section>
   <section id="v-portafolio" hidden>
     <div id="carteras"></div>
+    <div id="listas"></div>
     <header><small id="etiqueta">Valor según Cardmarket</small><h1 id="total">0,00 €</h1><p id="resumen"></p></header>
     <div id="grafica"></div>
-    <div class="acc"><button id="anadir" class="pri">Añadir carta</button><button id="editar">Editar portafolio</button></div>
-    <div class="fila sep"><select id="orden" aria-label="Ordenar"><option value="valor">Más valor</option><option value="ganancia">Más ganancia</option><option value="sube">Más suben</option><option value="baja">Más bajan</option><option value="reciente">Recientes</option><option value="nombre">Nombre</option></select>
-      <button id="exportar">Guardar copia</button><label class="btn">Restaurar<input id="importar" type="file" accept=".json,application/json" hidden></label></div>
-    <div class="fila sep"><button id="sinc"></button><small id="sinc-estado" class="suave" role="status"></small></div>
+    <div class="acc"><button id="anadir" class="pri">Añadir carta</button><button id="editar">Editar</button><button id="b-ajustes">⚙ Ajustes</button></div>
+    <div class="fila sep"><select id="orden" aria-label="Ordenar"><option value="valor">Más valor</option><option value="ganancia">Más ganancia</option><option value="sube">Más suben</option><option value="baja">Más bajan</option><option value="reciente">Recientes</option><option value="nombre">Nombre</option></select></div>
     <div id="lista"></div>
   </section>
   <section id="v-buscar" hidden>
     <input id="q" type="search" placeholder="Nombre o código" autocomplete="off" aria-label="Buscar carta">
-    <div id="resultados"></div><p id="fecha"></p><p class="suave">CartDex es un proyecto de fans, sin relación con Bandai, Cardmarket ni TCGplayer.</p>
+    <div id="resultados"></div><p id="fecha"></p>
   </section>
 </main>
+<div id="toast" role="status" hidden></div>
 <nav><b class="marca">Cart<i>Dex</i></b><button data-v="escanear" aria-current="page">Escanear</button><button data-v="coleccion">Colección</button><button data-v="portafolio">Portafolio</button><button data-v="buscar">Buscar</button></nav>
 <dialog id="ficha"></dialog>
+<dialog id="ajustes" aria-label="Ajustes"><div class="cab"><h2>Ajustes</h2><button data-cerrar aria-label="Cerrar">✕</button></div>
+  <button id="sinc"></button><p id="sinc-estado" class="suave" role="status"></p>
+  <button id="exportar">Guardar copia</button><label class="btn">Restaurar copia<input id="importar" type="file" accept=".json,application/json" hidden></label>
+  <button id="ayuda">Cómo funciona</button>
+  <p class="suave">CartDex es un proyecto de fans, sin relación con Bandai, Cardmarket ni TCGplayer.</p></dialog>
 <script src="lib/tesseract.min.js" defer></script><script type="module" src="app.js"></script>
 </body></html>
