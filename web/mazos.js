@@ -1,10 +1,10 @@
 // Pantalla «Mazos»: con mis cartas, de torneo y guardados. app.js le pasa sus herramientas en `a`.
-import { COLOR, ESTILOS, armar, contar, cubrir, resumen, errores, robar, liderVale, leerMazo, textoMazo, mejorar, aplicar, metaDe, comparar, ideal } from './simulador.js';
+import { COLOR, ESTILOS, armar, contar, cubrir, resumen, errores, robar, liderVale, leerMazo, textoMazo, mejorar, aplicar, metaDe, comparar, ideal, opciones, pega, maximo } from './simulador.js';
 
 export function iniciarMazos(a) {
   const { $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, ficha, mostrar, comunes } = a;
   let D = null, cargando = null, fallo = false;
-  const est = { modo: 'mios', lider: null, origen: 'mios', estilo: 'meta', estandar: true, todos: false, lista: 0, orden: 'uso', color: '', guardado: null, mano: null, soloMias: false, rival: null, verRival: 'cambia' };
+  const est = { modo: 'mios', lider: null, origen: 'mios', estilo: 'meta', estandar: true, todos: false, lista: 0, orden: 'uso', color: '', guardado: null, mano: null, soloMias: false, base: '', verRival: 'cambia', busca: '' };
   const caja = $('#mazos'), dec = (n, d = 0) => n.toLocaleString('es-ES', { maximumFractionDigits: d });
   const plural = (n, s, p = s + 's') => `${n} ${n === 1 ? s : p}`, dia = f => new Date(f + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 
@@ -30,7 +30,18 @@ export function iniciarMazos(a) {
   let huella = '';
   function simular(l, estilo, completar, tengo) {
     const h = JSON.stringify([...tengo]); if (h !== huella) { huella = h; cache.clear(); }
-    const k = [l, estilo, est.estandar, completar, a.idioma()].join(); if (!cache.has(k)) cache.set(k, armar(D, { lider: l, tengo, estilo, estandar: est.estandar, completar, precio: barata })); return cache.get(k);
+    const k = [l, estilo, est.estandar, completar, a.idioma(), est.base].join(); if (!cache.has(k)) cache.set(k, armar(D, { lider: l, tengo, estilo, estandar: est.estandar, completar, precio: barata, base: listaBase(l)?.c })); return cache.get(k);
+  }
+  /* ---------- Mazos de otros jugadores con ese líder ---------- */
+  const listasDe = l => (metaDe(D, l)?.listas || []).map(x => { const T = typeof x.t === 'number' ? D.meta.torneos[x.t] : [x.t, x.f, x.n, x.id]; return { clave: `${T[3]}|${x.pos}`, t: T[0], f: T[1], n: T[2], id: String(T[3]), pos: x.pos, g: x.g, d: x.d, c: x.c }; });
+  const listaBase = l => est.base ? listasDe(l).find(x => x.clave === est.base) || null : null;
+  const urlTorneo = x => x.id[0] === 'L' ? `https://onepiece.limitlesstcg.com/tournaments/${x.id.slice(1)}` : `https://play.limitlesstcg.com/tournament/${x.id}/standings`;
+  const cuando = f => `${dia(f)}${f.slice(0, 4) === String(new Date().getFullYear()) ? '' : ' ' + f.slice(0, 4)}`;
+  // Elegir en qué mazo fijarse: la mezcla de todos o el de un jugador
+  function selBase(l, mio, que) {
+    const x = listasDe(l), b = listaBase(l); if (!x.length) return '';
+    return `<div class="tipos bases"><button data-base="" aria-pressed="${!b}">Lo más jugado <small>mezcla de ${plural(x.length, 'mazo')}</small></button>${x.map(y => `<button data-base="${esc(y.clave)}" aria-pressed="${y === b || y.clave === b?.clave}">${y.pos}.º de ${y.n} <small>${cuando(y.f)} · ${cubrir(y.c, mio)} ${que}</small></button>`).join('')}</div>
+      ${b ? `<p class="suave">Quedó ${b.pos}.º de ${b.n} en <a href="${esc(urlTorneo(b))}" target="_blank" rel="noopener">${esc(b.t)}</a>, el ${cuando(b.f)}${b.g != null ? ` (${b.g} ganadas, ${b.d} perdidas)` : ''}.</p>` : ''}`;
   }
   /* ---------- Piezas ---------- */
   const puntos = l => `<span class="colores">${[...D.cartas[l][0]].map(c => `<i class="c${c}" title="${COLOR[c]}"></i>`).join('')}</span>`;
@@ -71,7 +82,7 @@ export function iniciarMazos(a) {
       const del = mio.map(([n, k]) => [n, Math.min(k, r.tipo.get(n) || 0)]).filter(x => x[1]), otras = mio.map(([n, k]) => [n, k - Math.min(k, r.tipo.get(n) || 0)]).filter(x => x[1]), aun = [...r.aun]; actual.faltan = [...(tengo.has(l) ? [] : [[l, 1]]), ...aun];
       return `${portada(l, '', `<p class="cuenta"><span><b>${r.comun}</b> / 50 del mazo meta</span><span>${aun.length ? `Te falta: unos ${eur(coste(aun))}` : '¡Lo tienes entero!'}</span></p>${barra(r.comun, 50)}`)}
         ${selEstilo(estilo, true)}${avisoLegal()}${tengo.has(l) ? '' : `<p class="aviso">No tienes este líder. Cuesta unos ${eur(barata(l))}.</p>`}
-        <p class="suave">Con tus cartas, lo más parecido a lo que se juega en torneos con este líder (${plural(M.nl, 'lista')}${M.viejo ? ', también de torneos anteriores porque ahora se juega poco' : ''}).</p>${acciones(actual.faltan.length)}
+        <p class="suave">Con tus cartas, lo más parecido al mazo que elijas aquí:</p>${selBase(l, tengo, 'tienes')}${acciones(actual.faltan.length)}
         <h3>Del mazo meta, ya tienes <small>${contar(new Map(del))}</small></h3>${del.length ? rejilla(del) : '<p class="suave">Ninguna todavía.</p>'}
         ${otras.length ? `<h3>Para completar, con lo que tienes <small>${contar(new Map(otras))}</small></h3><p class="suave">Ocupan el hueco de las que te faltan.</p>${rejilla(otras)}` : ''}
         ${aun.length ? `<h3>Consigue estas para tener el mazo meta <small>${contar(r.aun)} · unos ${eur(coste(aun))}</small></h3>${rejilla(aun, new Map())}` : ''}
@@ -120,25 +131,18 @@ export function iniciarMazos(a) {
     return `${portada(m.l, '', `<p class="cuenta"><span><b>${n}</b> / ${contar(new Map(m.c))} tienes</span><span>${actual.faltan.length ? `Te falta: unos ${eur(coste(actual.faltan))}` : '¡Lo puedes montar!'}</span></p>${barra(n, 50)}`)}
       <h3>${esc(m.nombre)}</h3>${e.length ? `<p class="aviso">No es legal en Estándar: ${e.slice(0, 6).map(x => `${esc(x[0])} (${x[1]})`).join(', ')}${e.length > 6 ? '…' : ''}</p>` : ''}
       <div class="acc varias"><button data-exportar>${ico('bajar')}Exportar</button>${actual.faltan.length ? `<button data-deseos>${ico('corazon')}A deseos</button>` : ''}<button data-nombre>${ico('editar')}Nombre</button><button data-borrar>Borrar</button></div>
-      ${consejos(m, tengo)}${comparacion(m, tengo)}<h3>Cartas del mazo <small>${contar(new Map(m.c))}</small></h3>${rejilla(m.c, tengo)}${analisis(m.c)}${mano(m.c)}`;
+      ${consejos(m, tengo)}${editor(m, tengo)}${comparacion(m, tengo)}${analisis(m.c)}${mano(m.c)}`;
   }
   /* ---------- Comparar con los mazos de torneo del mismo líder ---------- */
-  let rivales = [];
   function comparacion(m, tengo) {
-    const M = metaDe(D, m.l), mio = new Map(m.c), T = D.meta?.torneos || [];
-    rivales = (M?.listas || []).map(x => ({ ...(typeof x.t === 'number' ? { t: T[x.t][0], f: T[x.t][1], n: T[x.t][2], id: T[x.t][3] } : { t: x.t, f: x.f, n: x.n, id: x.id }), pos: x.pos, g: x.g, d: x.d, c: x.c, igual: cubrir(x.c, mio) })).sort((x, y) => y.igual - x.igual).slice(0, 6);
-    const t = '<h3>Comparar con mazos de torneo</h3>'; if (!rivales.length) return `${t}<p class="suave">No he encontrado listas de torneo de ${esc(nombre(m.l))} (${m.l}).</p>`;
-    const i = Math.max(0, rivales.findIndex(x => `${x.id}|${x.pos}` === est.rival)), R = rivales[i], c = comparar(m.c, R.c), a1 = resumen(D, m.c), b1 = resumen(D, R.c), media = l => { let s = 0, k = 0; for (const [n, q] of l) { s += (D.cartas[n]?.[2] || 0) * q; k += q; } return k ? s / k : 0; };
-    const compra = c.faltan.map(([n, k]) => [n, Math.max(0, k - Math.max(0, (tengo.get(n) || 0) - (mio.get(n) || 0)))]).filter(x => x[1]), mal = errores(D, m.l, R.c), ver = est.verRival, lista = { cambia: null, iguales: c.iguales }[ver];
-    const dato = (q, x, y) => `<tr><th scope="row">${q}</th><td>${x}</td><td>${y}</td></tr>`, tieneMax = new Map(c.faltan.map(([n, k]) => [n, Math.max(0, (tengo.get(n) || 0) - (mio.get(n) || 0))]));
-    return `${t}<p class="suave">${M.viejo ? `Este líder se juega poco ahora, así que ${rivales.length === 1 ? 'uso una lista' : 'uso listas'} de torneos anteriores.` : 'Las mejores listas recientes con tu líder, de más a menos parecida.'}</p>
-      ${rivales.length > 1 ? `<div class="tipos">${rivales.map((x, j) => `<button data-rival="${esc(`${x.id}|${x.pos}`)}" aria-pressed="${j === i}">${x.pos}.º <small>de ${x.n} · ${x.igual} iguales</small></button>`).join('')}</div>` : ''}
-      <div class="panel versus"><p><b>${R.igual}</b> de 50 cartas iguales</p>${barra(R.igual, 50)}
-        <p class="suave">Quedó ${R.pos}.º de ${R.n} en <a href="https://play.limitlesstcg.com/tournament/${esc(R.id)}/standings" target="_blank" rel="noopener">${esc(R.t)}</a>, el ${dia(R.f)}${M.viejo ? ` de ${R.f.slice(0, 4)}` : ''} (${R.g} ganadas, ${R.d} perdidas).</p>
-        <table><thead><tr><td></td><th scope="col">Tu mazo</th><th scope="col">Torneo</th></tr></thead><tbody>${dato('Coste medio', dec(media(m.c), 1), dec(media(R.c), 1))}${dato('Personajes', a1.C, b1.C)}${dato('Eventos', a1.E, b1.E)}${a1.S || b1.S ? dato('Escenarios', a1.S, b1.S) : ''}${dato('Counter 2000', a1.c2, b1.c2)}${dato('Counter 1000', a1.c1, b1.c1)}</tbody></table></div>
-      ${mal.length ? `<p class="aviso">Esta lista ya no es legal en Estándar por ${mal.slice(0, 5).map(x => `${esc(nombre(x[0]))} (${x[0]})`).join(', ')}${mal.length > 5 ? ` y ${mal.length - 5} más` : ''}.</p>` : ''}
-      ${pulsa('verrival', [['cambia', 'Diferencias'], ['iguales', `Iguales (${R.igual})`]], ver)}
-      ${lista ? lista.length ? rejilla(lista) : '<p class="suave">No coincidís en ninguna carta.</p>' : `<h4>Lleva y tú no <small>${contar(new Map(c.faltan))}${compra.length ? ` · unos ${eur(coste(compra))}` : ''}</small></h4>${c.faltan.length ? rejilla(c.faltan, tieneMax) : '<p class="suave">Nada: llevas todas sus cartas.</p>'}<h4>Llevas tú y ese mazo no <small>${contar(new Map(c.sobran))}</small></h4>${c.sobran.length ? rejilla(c.sobran) : '<p class="suave">Nada.</p>'}`}
+    const tipo = ideal(D, m.l, est.estandar), b = listaBase(m.l), mio = new Map(m.c); if (!tipo) return '';
+    const R = b ? b.c : [...tipo], c = comparar(m.c, R), a1 = resumen(D, m.c), b1 = resumen(D, R), iguales = cubrir(R, mio), media = l => { let s = 0, k = 0; for (const [n, q] of l) { s += (D.cartas[n]?.[2] || 0) * q; k += q; } return k ? s / k : 0; };
+    const libres = new Map(c.faltan.map(([n]) => [n, Math.max(0, (tengo.get(n) || 0) - (mio.get(n) || 0))])), compra = c.faltan.map(([n, k]) => [n, Math.max(0, k - libres.get(n))]).filter(x => x[1]), mal = errores(D, m.l, R), dato = (q, x, y) => `<tr><th scope="row">${q}</th><td>${x}</td><td>${y}</td></tr>`;
+    return `<h3>Tu mazo y ${b ? `el ${b.pos}.º de ${esc(b.t)}` : 'el más jugado'}</h3><div class="panel versus"><p><b>${iguales}</b> de 50 cartas iguales</p>${barra(iguales, 50)}
+        <table><thead><tr><td></td><th scope="col">Tu mazo</th><th scope="col">Meta</th></tr></thead><tbody>${dato('Coste medio', dec(media(m.c), 1), dec(media(R), 1))}${dato('Personajes', a1.C, b1.C)}${dato('Eventos', a1.E, b1.E)}${a1.S || b1.S ? dato('Escenarios', a1.S, b1.S) : ''}${dato('Counter 2000', a1.c2, b1.c2)}${dato('Counter 1000', a1.c1, b1.c1)}</tbody></table></div>
+      ${mal.length ? `<p class="aviso">Ese mazo ya no es legal en Estándar por ${mal.slice(0, 5).map(x => `${esc(nombre(x[0]))} (${x[0]})`).join(', ')}.</p>` : ''}
+      ${pulsa('verrival', [['cambia', 'Diferencias'], ['iguales', `Iguales (${iguales})`]], est.verRival)}
+      ${est.verRival === 'iguales' ? c.iguales.length ? rejilla(c.iguales) : '<p class="suave">No coincidís en ninguna carta.</p>' : `<h4>Lleva y tú no <small>${contar(new Map(c.faltan))}${compra.length ? ` · unos ${eur(coste(compra))}` : ''}</small></h4>${c.faltan.length ? rejilla(c.faltan, libres) : '<p class="suave">Nada: llevas todas sus cartas.</p>'}<h4>Llevas tú y ese mazo no <small>${contar(new Map(c.sobran))}</small></h4>${c.sobran.length ? rejilla(c.sobran) : '<p class="suave">Nada.</p>'}`}
       <div class="acc"><button data-copiarival>Guardar ese mazo aparte</button></div>`;
   }
   /* ---------- Cómo mejorarlo ---------- */
@@ -159,15 +163,39 @@ export function iniciarMazos(a) {
   // En qué colecciones sale, para saber qué sobre o mazo comprar
   const saleEn = n => [...new Set((a.versiones(n) || []).filter(c => c.set !== 'Promos y especiales').map(c => c.set.split(':')[0]))].slice(0, 4).join(', ') || 'promos';
   let plan = null;
+  const libre = (n, k, m, tengo) => { const hay = Math.max(0, (tengo.get(n) || 0) - (m.c.find(x => x[0] === n)?.[1] || 0)); return hay >= k ? '<span class="sube">La tienes</span>' : eur(barata(n) * (k - hay)); };
+  const porque = o => o.base ? 'La lleva ese mazo' : o.uso ? `La lleva el ${o.uso[0]} %` : o.relevo ? `Más nueva que ${o.relevo}, que llevan otros` : `Se usa con ${esc(nombre(o.otro[0]))} (${o.otro[1]} %)`;
+  // Una opción: la foto abre la carta y el botón la pone
+  const opcion = (o, m, tengo, accion, texto) => { const c = muestra(o.n); return `<div class="op"><button ${c ? `data-id="${c.id}"` : 'disabled'} aria-label="Ver ${esc(nombre(o.n))}"><span class="cromo">${c ? img(c, 200) : `<span class="vacia">${o.n}</span>`}<em>×${o.k}</em></span></button><b>${esc(nombre(o.n))}</b><small>${o.n}</small><small class="${o.uso || o.base ? '' : 'suave'}">${porque(o)}</small><small>${libre(o.n, o.k, m, tengo)}</small><button class="poner" ${accion}>${texto}</button></div>`; };
   function consejos(m, tengo) {
-    plan = mejorar(D, { lider: m.l, lista: m.c, tengo, soloMias: est.soloMias, precio: barata }); const { cambios, avisos, igual, nl } = plan;
-    const lado = ([n, k], por, entra) => { const c = muestra(n), hay = entra ? Math.max(0, (tengo.get(n) || 0) - (m.c.find(x => x[0] === n)?.[1] || 0)) : 0; return `<button class="carta" ${c ? `data-id="${c.id}"` : 'disabled'}>${foto(n)}<span class="t"><small class="${entra ? 'sube' : 'baja'}">${entra ? 'Pon' : 'Quita'} ${k}</small><b>${esc(nombre(n))}</b><small>${n}${entra ? ` · sale en ${esc(saleEn(n))}` : ''}</small>${por.length ? `<small>${motivos(por)}</small>` : ''}</span>${entra ? `<span class="p">${hay >= k ? '<span class="sube">La tienes</span>' : `${eur(barata(n) * (k - hay))}<small>${hay ? `faltan ${k - hay}` : k > 1 ? `las ${k}` : ''}</small>`}</span>` : ''}</button>`; };
-    const cuesta = cambios.filter(c => c.pon).reduce((s, { pon: [n, k] }) => s + barata(n) * Math.max(0, k - Math.max(0, (tengo.get(n) || 0) - (m.c.find(x => x[0] === n)?.[1] || 0))), 0);
-    return `<h3>Cómo mejorarlo</h3><p class="suave">${plan.meta ? `Tu mazo lleva <b>${igual} de las 50 cartas</b> del mazo meta de tu líder (${plural(nl, 'lista')} de torneo${plan.viejo ? ', también anteriores porque ahora se juega poco' : ''}).${cambios.length && plan.despues > igual ? ` Con estos cambios, ${plan.despues}.` : ''}` : 'No he encontrado listas de torneo de este líder: me fijo en los tipos, los efectos, los counters y lo que se juega con otros líderes.'}</p>
+    const B = listaBase(m.l), com = { lider: m.l, lista: m.c, tengo, soloMias: est.soloMias, estandar: est.estandar, precio: barata, base: B?.c, nombre }; plan = mejorar(D, com); const { cambios, avisos, igual, despues } = plan;
+    const salen = new Map(); for (const { quita: q, porQuita } of cambios) if (q) { const x = salen.get(q[0]) || { n: q[0], k: 0, por: porQuita }; x.k += q[1]; salen.set(q[0], x); }
+    const falta = 50 - contar(new Map(m.c)), compra = cambios.filter(c => c.pon).reduce((s, { pon: [n, k] }) => s + barata(n) * Math.max(0, k - Math.max(0, (tengo.get(n) || 0) - (m.c.find(x => x[0] === n)?.[1] || 0))), 0);
+    const tira = (sale, k) => { const l = opciones(D, { ...com, sale, k }); return l.length ? `<div class="ops">${l.map(o => opcion(o, m, tengo, `data-cambia="${sale || ''}|${o.n}|${o.k}"`, `Poner ${o.k}`)).join('')}</div>` : '<p class="suave">No tienes ninguna que encaje aquí.</p>'; };
+    return `<h3>Cómo mejorarlo</h3>${plan.meta ? `<p class="suave">Elige en qué mazo fijarte. Son de gente que juega tu mismo líder:</p>${selBase(m.l, new Map(m.c), 'iguales')}<p>Llevas <b>${igual} de sus 50 cartas</b>.</p>${barra(igual, 50)}${metaDe(D, m.l)?.viejo ? '<p class="suave">Este líder se juega poco ahora y muchas listas son de hace meses. Las cartas que salieron después tienen un % bajo por eso, no porque sean malas.</p>' : ''}` : '<p class="suave">No he encontrado mazos de torneo de este líder. Las opciones salen de otros mazos de tu color.</p>'}
       ${avisos.length ? `<ul class="avisos">${avisos.map(([k, ...d]) => `<li>${AVISOS[k](...d)}</li>`).join('')}</ul>` : ''}
       ${pulsa('solomias', [['0', 'Con cualquier carta'], ['1', 'Solo con las mías']], est.soloMias ? '1' : '0')}
-      ${cambios.length ? `${cambios.map((c, i) => `<div class="cambio">${c.quita ? lado(c.quita, c.porQuita) : ''}${c.pon ? lado(c.pon, c.porPon, true) : ''}<button data-aplicar="${i}">Hacer este cambio</button></div>`).join('')}
-        <div class="acc"><button class="pri" data-aplicar="todos">Hacer ${cambios.length === 1 ? 'el cambio' : `los ${cambios.length} cambios`}${cuesta ? ` · ${eur(cuesta)}` : ''}</button></div>` : `<p class="sube">${est.soloMias ? 'Con tus cartas no veo ningún cambio claro.' : 'No veo ningún cambio claro: está muy bien ajustado.'}</p>`}`;
+      ${falta > 0 ? `<div class="cambio"><p><b>Te ${falta === 1 ? 'falta 1 carta' : `faltan ${falta} cartas`}</b> para llegar a 50. Puedes poner:</p>${tira(null, Math.min(4, falta))}</div>` : ''}
+      ${[...salen.values()].map(({ n, k, por }) => { const c = muestra(n); return `<div class="cambio"><div class="linea"><button class="carta" ${c ? `data-id="${c.id}"` : 'disabled'}>${foto(n)}<span class="t"><small class="baja">Quita ${k}</small><b>${esc(nombre(n))}</b><small>${n}</small><small>${motivos(por)}</small></span></button><button data-quita="${n}|${k}">Quitar</button></div><p class="suave">Y pon en su lugar una de estas:</p>${tira(n, k)}</div>`; }).join('')}
+      ${cambios.length ? `<div class="acc"><button data-aplicar="todos">Hacerlo todo de golpe: ${plan.meta ? `${despues} de 50 iguales` : `${cambios.length} cambios`}${compra ? ` · ${eur(compra)}` : ''}</button></div>` : `<p class="sube">${est.soloMias ? 'Con tus cartas no se puede acercar más.' : 'Ya es como el mazo que has elegido.'}</p>`}`;
+  }
+  /* ---------- Editor ---------- */
+  function candidatas(m) {
+    const t = est.busca.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), mio = new Map(m.c), M = metaDe(D, m.l), u = n => M?.uso[n]?.[0] || 0;
+    if (!t) return opciones(D, { lider: m.l, lista: m.c, precio: barata, estandar: est.estandar, base: listaBase(m.l)?.c, max: 18, k: 4, nombre }).map(o => o.n);
+    return Object.keys(D.cartas).filter(n => !pega(D, m.l, n, est.estandar) && muestra(n) && (mio.get(n) || 0) < maximo(D, n) && `${n} ${nombre(n)} ${(a.versiones(n) || [])[0]?.nombre || ''}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(t)).sort((x, y) => u(y) - u(x) || y.localeCompare(x)).slice(0, 30);
+  }
+  // Con qué otro líder se juega más
+  const fuera = n => { const x = (D.meta?.mazos || []).filter(y => y.nl >= 3 && y.uso[n]).sort((p, q) => q.uso[n][0] - p.uso[n][0])[0]; return x ? `Se usa con ${esc(nombre(x.l))} (${x.uso[n][0]} %)` : 'No sale en torneos recientes'; };
+  function resultados(m, tengo) {
+    const M = metaDe(D, m.l), l = candidatas(m); if (!l.length) return '<p class="suave">No hay ninguna carta legal de tu color con ese nombre o código.</p>';
+    return `<div class="rejilla mano edita">${l.map(n => { const c = muestra(n), u = M?.uso[n]; return `<div><button ${c ? `data-id="${c.id}"` : 'disabled'} aria-label="Ver ${esc(nombre(n))}"><span class="cromo">${c ? img(c, 200) : `<span class="vacia">${n}</span>`}</span></button><b>${esc(nombre(n))}</b><small>${n} · coste ${D.cartas[n][2]}</small><small>${u ? `La lleva el ${u[0]} %` : fuera(n)}</small><small>${libre(n, 1, m, tengo)}</small><button class="poner" data-mas="${n}">Añadir</button></div>`; }).join('')}</div>`;
+  }
+  function editor(m, tengo) {
+    const M = metaDe(D, m.l), t = contar(new Map(m.c));
+    return `<h3>Tu mazo <small class="${t === 50 ? '' : 'baja'}">${t} de 50</small></h3><p class="suave">Cambia las copias con − y +.${M?.nl ? ' El % es cuántos mazos de torneo con tu líder llevan esa carta.' : ''}</p>
+      <div class="rejilla mano edita">${[...m.c].sort(orden).map(([n, k]) => { const c = muestra(n), u = M?.uso[n]; return `<div><button ${c ? `data-id="${c.id}"` : 'disabled'} aria-label="Ver ${esc(nombre(n))}"><span class="cromo">${c ? img(c, 200) : `<span class="vacia">${n}</span>`}</span></button><b>${esc(nombre(n))}</b><small>${n}${M?.nl ? ` · <span class="${u ? u[0] >= 50 ? 'sube' : '' : 'baja'}">${u ? u[0] : 0} %</span>` : ''}</small><span class="copias"><button data-menos="${n}" aria-label="Quitar una de ${esc(nombre(n))}">−</button><b>${k}</b><button data-mas="${n}" aria-label="Añadir una de ${esc(nombre(n))}" ${k >= maximo(D, n) ? 'disabled' : ''}>+</button></span></div>`; }).join('')}</div>
+      <h3>Añadir cartas</h3><input type="search" id="maz-busca" placeholder="Nombre o código, por ejemplo Shanks" autocomplete="off" value="${esc(est.busca)}" aria-label="Buscar cartas para añadir"><div id="maz-res">${resultados(m, tengo)}</div>`;
   }
   /* ---------- Importar y exportar ---------- */
   const enlace = m => `${location.origin}${location.pathname}#mazo=${encodeURIComponent([m.nombre.slice(0, 40), m.l, ...m.c.map(([n, k]) => `${k}x${n}`)].join('~'))}`;
@@ -222,16 +250,18 @@ export function iniciarMazos(a) {
       : pulsa('modo', [['mios', 'Con mis cartas'], ['meta', 'De torneo'], ['guardados', `Mis mazos${a.mis().mazos.length ? ` ${a.mis().mazos.length}` : ''}`]], est.modo) + { mios: vistaMios, meta: vistaMeta, guardados: vistaGuardados }[est.modo](t);
   }
   let altura = 0;
-  const entrar = f => { if (!est.lider && !est.guardado) altura = scrollY; f(); est.mano = null; pintar(); scrollTo(0, 0); };
+  const entrar = f => { if (!est.lider && !est.guardado) altura = scrollY; est.base = est.busca = ''; f(); est.mano = null; pintar(); scrollTo(0, 0); };
   const salir = () => { est.lider = est.guardado = est.mano = null; pintar(); scrollTo(0, altura); };
+  caja.oninput = e => { if (e.target.id !== 'maz-busca') return; est.busca = e.target.value; const m = a.mis().mazos.find(x => x.m === est.guardado); if (m) $('#maz-res').innerHTML = resultados(m, tuyas()); };
   caja.onchange = e => { if ('estandar' in e.target.dataset) { est.estandar = e.target.checked; pintar(); } };
   caja.onclick = async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if ('reintentar' in d) { fallo = false; return pintar(); }
     if (d.id) return abrirCarta(Number(d.id));
     if ('volver' in d) return salir();
-    if (d.rival || d.verrival) { if (d.rival) est.rival = d.rival; else est.verRival = d.verrival; const y = scrollY; pintar(); return scrollTo(0, y); }
-    if ('copiarival' in d) { const R = rivales.find(x => `${x.id}|${x.pos}` === est.rival) || rivales[0], y = scrollY; nuevo(actual.l, R.c, `${nombre(actual.l)} ${R.pos}.º ${R.t}`.slice(0, 40)); guardar(`Mazo guardado: ${a.mis().mazos.at(-1).nombre}`); return scrollTo(0, y); }
+    const quieto = f => { const y = scrollY, x = b.closest('.bases')?.scrollLeft; f(); scrollTo(0, y); if (x != null) { const t = caja.querySelector('.bases'); if (t) t.scrollLeft = x; } };
+    if ('base' in d || d.verrival) return quieto(() => { if ('base' in d) { est.base = d.base; est.mano = null; } else est.verRival = d.verrival; pintar(); });
+if ('copiarival' in d) { const R = listaBase(actual.l), y = scrollY; nuevo(actual.l, R ? R.c : [...ideal(D, actual.l, est.estandar)], (R ? `${nombre(actual.l)} ${R.pos}.º ${R.t}` : `${nombre(actual.l)} meta`).slice(0, 40)); guardar(`Mazo guardado: ${a.mis().mazos.at(-1).nombre}`); return scrollTo(0, y); }
     if ('importar' in d) return formImportar();
     if (d.solomias) { est.soloMias = d.solomias === '1'; const y = scrollY; pintar(); return scrollTo(0, y); }
     if (d.modo) { est.modo = d.modo; return pintar(); }
@@ -260,6 +290,10 @@ export function iniciarMazos(a) {
     }
     const g = mis.mazos.find(m => m.m === est.guardado); if (!g) return;
     if ('exportar' in d) return formExportar(g);
+    if (d.cambia || d.quita || d.mas || d.menos) return quieto(() => {
+      const x = (d.cambia || d.quita || '').split('|'), ch = d.cambia ? { quita: x[0] ? [x[0], Number(x[2])] : null, pon: [x[1], Number(x[2])] } : d.quita ? { quita: [x[0], Number(x[1])], pon: null } : d.mas ? { quita: null, pon: [d.mas, 1] } : { quita: [d.menos, 1], pon: null };
+      g.c = aplicar(g.c, [ch]).sort(orden); g.f = Date.now(); est.mano = null; guardar(d.cambia ? `Puesta: ${nombre(x[1])}` : d.quita ? `Quitada: ${nombre(x[0])}` : d.mas ? `+1 ${nombre(d.mas)}` : `−1 ${nombre(d.menos)}`);
+    });
     if (d.aplicar) {
       const l = d.aplicar === 'todos' ? plan.cambios : [plan.cambios[Number(d.aplicar)]], y = scrollY; g.c = aplicar(g.c, l).sort(orden); g.f = Date.now(); est.mano = null;
       guardar(l.length === 1 ? 'Cambio hecho' : `${l.length} cambios hechos`); return scrollTo(0, y);

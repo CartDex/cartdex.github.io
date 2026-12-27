@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { leerGrande, ultimosGrandes, repartir, calidad } from './limitless.js';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url)), SALIDA = path.join(RAIZ, 'web/datos/mazos.json');
 const API = 'https://play.limitlesstcg.com/api/tournaments', PUBLICADO = 'https://cartdex.github.io/datos/mazos.json';
@@ -92,7 +93,7 @@ async function torneos() {
     // Qué cartas lleva la gente con ese líder: [% de listas, copias de media]
     const uso = {}; for (const x of m.listas) for (const [c, n] of x.c) { (uso[c] ??= [0, 0])[0]++; uso[c][1] += n; }
     for (const c in uso) { const [v, n] = uso[c]; uso[c] = [Math.round(v / m.listas.length * 100), Math.round(n / v * 10) / 10]; if (uso[c][0] < 5) delete uso[c]; }
-    const nl = m.listas.length; m.listas.sort((a, b) => a.pos / hechos[a.t][2] - b.pos / hechos[b.t][2]); return { ...m, listas: m.listas.slice(0, 5), nl, uso };
+    const nl = m.listas.length; m.listas.sort((a, b) => a.pos / hechos[a.t][2] - b.pos / hechos[b.t][2]); return { ...m, listas: m.listas.slice(0, 8), nl, uso };
   });
   return { ult, total, torneos: hechos, mazos };
 }
@@ -104,16 +105,20 @@ const r = reglas(productos, J); if (Object.keys(r.cartas).length < 2500) throw n
 // Si una fuente falla un día, se queda lo del día anterior
 const o = async (f, viejo, que) => { try { return await f(); } catch (e) { console.warn(`${que}: ${e.message}; ${viejo ? 'se mantiene lo anterior' : 'sin datos'}`); return viejo || null; } };
 const [veto, meta] = await Promise.all([o(prohibidas, antes.veto, 'Prohibidas'), o(torneos, antes.meta, 'Torneos')]);
-// Líderes con pocas listas recientes: listas de torneos anteriores (mazos-antiguos.json y lo que ayer aún era reciente)
-const archivo = path.join(RAIZ, 'mazos-antiguos.json'), viejos = fs.existsSync(archivo) ? JSON.parse(fs.readFileSync(archivo, 'utf8')) : {}, ahora = new Set((meta?.torneos || []).map(t => t[3]));
-for (const [l, x] of Object.entries(antes.viejos || {})) (viejos[l] ??= []).push(...x);
+// Más listas por líder: torneos presenciales y grandes (mazos-grandes.json y los que hayan salido después), torneos anteriores (mazos-antiguos.json) y lo que ayer aún era reciente
+const lee = f => fs.existsSync(path.join(RAIZ, f)) ? JSON.parse(fs.readFileSync(path.join(RAIZ, f), 'utf8')) : null, G = lee('mazos-grandes.json') || { max: Infinity, listas: {} }, viejos = lee('mazos-antiguos.json') || {}, ahora = new Set((meta?.torneos || []).map(t => t[3]));
+for (const o of [G.listas, antes.viejos || {}]) for (const [l, x] of Object.entries(o)) (viejos[l] ??= []).push(...x);
 for (const m of antes.meta?.mazos || []) for (const x of m.listas) { const t = antes.meta.torneos[x.t]; if (t) (viejos[m.l] ??= []).push({ t: t[0], f: t[1], n: t[2], id: t[3], pos: x.pos, g: x.g, d: x.d, c: x.c }); }
+let visto = Math.max(G.max, antes.visto || 0);
+try {
+  for (const id of (await ultimosGrandes()).filter(i => i > visto).slice(0, 8)) { const t = await leerGrande(id); if (!t || !t.l.length && Date.now() - Date.parse(t.f) < 20 * 864e5) break; repartir(t, viejos); visto = id; } // sin listas todavía: se mira otra vez mañana
+} catch (e) { console.warn('Torneos grandes:', e.message); }
 const hoy = new Date(), min = hoy.getFullYear() - 2024 - (hoy.getMonth() < 3 ? 1 : 0), malas = x => x.c.reduce((s, [n, k]) => s + (!r.cartas[n] || veto?.no.includes(n) || r.cartas[n][8] && r.cartas[n][8] < min ? k : 0), 0);
-// Mejor cuanto más gana, más grande es el torneo y más reciente
-const calidad = x => x.g / Math.max(1, x.g + x.d) * Math.log2(Math.max(2, x.n)) - (Date.now() - Date.parse(x.f)) / 2.6e9 * .15;
 for (const l of Object.keys(viejos)) {
-  const v = new Map(viejos[l].filter(x => !ahora.has(x.id)).map(x => [`${x.id}|${x.pos}|${JSON.stringify(x.c)}`, x])), x = [...v.values()].map(y => [malas(y), y]).filter(y => y[0] <= 20).sort((a, b) => Math.sign(a[0]) - Math.sign(b[0]) || calidad(b[1]) - calidad(a[1])).slice(0, 10).map(y => y[1]);
-  if (!r.cartas[l] || !x.length || (meta?.mazos.find(m => m.l === l)?.nl || 0) >= 3) delete viejos[l]; else viejos[l] = x;
+  const nl = meta?.mazos.find(m => m.l === l)?.nl || 0, v = new Map(viejos[l].filter(x => !ahora.has(x.id) && (nl < 3 || hoy - Date.parse(x.f) < 120 * 864e5)).map(x => [`${x.id}|${x.pos}`, x]));
+  // Las ilegales, solo si son pocas cartas; siempre entran las 3 más recientes
+  const x = [...v.values()].map(y => [malas(y), y]).filter(y => y[0] <= 12).sort((a, b) => a[0] - b[0] > 4 ? 1 : b[0] - a[0] > 4 ? -1 : calidad(b[1]) - calidad(a[1])).map(y => y[1]), nuevas = [...x].sort((a, b) => b.f.localeCompare(a.f)).slice(0, 3), t = [...new Set([...nuevas, ...x])].slice(0, nl < 3 ? 14 : 5);
+  if (!r.cartas[l] || !t.length) delete viejos[l]; else viejos[l] = t;
 }
-fs.writeFileSync(SALIDA + '.tmp', JSON.stringify({ ...r, veto, meta, viejos })); fs.renameSync(SALIDA + '.tmp', SALIDA);
+fs.writeFileSync(SALIDA + '.tmp', JSON.stringify({ ...r, veto, meta, viejos, visto })); fs.renameSync(SALIDA + '.tmp', SALIDA);
 console.log(`${Object.keys(r.cartas).length} cartas con reglas · ${veto?.no.length ?? 0} prohibidas y ${veto?.pares.length ?? 0} parejas · ${meta?.torneos.length ?? 0} torneos, ${meta?.total ?? 0} mazos, ${meta?.mazos.length ?? 0} líderes (OP${meta?.ult}) · ${Object.keys(viejos).length} líderes con listas de torneos anteriores`);
