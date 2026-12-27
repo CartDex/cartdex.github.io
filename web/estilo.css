@@ -49,3 +49,19 @@ dialog::backdrop{background:#000a}
 .fav{flex:none;width:48px;padding:0;display:grid;place-items:center}.fav svg{width:24px;fill:none;stroke:var(--suave);stroke-width:1.8;stroke-linejoin:round}.fav[aria-pressed=true] svg{fill:var(--oro);stroke:var(--oro)}
 #es-don{width:100%;margin-top:8px}
 .idioma [data-modo]{padding:10px 4px;font-size:.95rem;white-space:nowrap}
+
+/* ---------- Ordenador ---------- */
+@media (hover:hover){button:hover,.btn:hover{border-color:var(--oro)}.rejilla button:hover .cromo{outline:2px solid var(--oro)}nav button:hover{color:var(--texto)}}
+@media (min-width:900px){
+  main{max-width:1240px;padding:84px 28px 40px}
+  nav{inset:0 0 auto;z-index:5;justify-content:center;border-top:0;border-bottom:1px solid var(--linea);padding:0}
+  nav button{flex:0 0 160px;font-size:1rem}nav [aria-current]{box-shadow:inset 0 -3px var(--oro)}
+  #v-escanear{max-width:560px;margin:auto}#visor{height:min(60vh,620px)}
+  #col-idioma,#buscar-set,#album>.idioma{max-width:560px}
+  #album{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:14px}#album>*{grid-column:1/-1;min-width:0}
+  #album>.conjunto,#album>.set{grid-column:auto}#album>[data-volver]{justify-self:start}.titulo{justify-content:flex-start}
+  .rejilla{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:18px 14px}
+  #lista,#resultados{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}#lista>p,#resultados>p{grid-column:1/-1}
+  #v-portafolio>.acc,#q{max-width:560px}#carteras{flex-wrap:wrap}
+  dialog{margin:auto;max-width:640px;max-height:90vh;border-radius:18px;padding:22px}
+}
