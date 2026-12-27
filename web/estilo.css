@@ -176,3 +176,9 @@ dialog textarea{width:100%;display:block;margin-top:8px;padding:12px 14px;border
   dialog{margin:auto;max-width:620px;max-height:90vh;border-radius:26px;padding:0 26px 26px}.cab{margin:0 -26px 6px;padding:20px 26px 14px}
   #ficha:has(.foto){max-width:920px}#ficha .det{display:grid;grid-template-columns:340px minmax(0,1fr);gap:28px;align-items:start}.foto{margin:0;border-radius:22px;padding:30px 0;position:sticky;top:90px}.foto img{width:74%}
 }
+
+/* ---------- Cuenta ---------- */
+.solo-inv{display:none!important}.invitado .solo-inv{display:block!important}.invitado .acc.solo-inv{display:flex!important}.invitado .solo-mio{display:none!important}
+.muro{text-align:center;padding:34px 22px;margin:18px auto;max-width:520px}.muro>.i{width:44px;height:44px;color:var(--acento)}.muro h2{margin:10px 0 6px}.muro .pri{margin:18px auto 8px}.g{width:20px;height:20px;flex:none;background:#fff;border-radius:50%;padding:2px;box-sizing:content-box}
+/* Sin cuenta el álbum es un catálogo: todo a color y sin progreso */
+.invitado .falta img{filter:none;opacity:1}.invitado #album .cuenta,.invitado #album .portada .barra,.invitado #album .set .barra,.invitado #album .set .pie{display:none}

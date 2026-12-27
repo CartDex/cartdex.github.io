@@ -28,7 +28,8 @@
   </section>
   <section id="v-portafolio" hidden>
     <div class="cabeza"><h1>Portafolio</h1><button id="b-ajustes" class="redondo" aria-label="Ajustes"><svg class="i" aria-hidden="true"><use href="#i-ajustes"/></svg></button></div>
-    <div class="dos"><div class="lado">
+    <div id="muro-portafolio" class="solo-inv"></div>
+    <div class="dos solo-mio"><div class="lado">
       <div id="carteras"></div>
       <div class="heroe"><span id="etiqueta">Valor según Cardmarket</span><p id="total">0,00 €</p><p id="resumen"></p><div id="grafica"></div></div>
       <div id="listas"></div>
@@ -50,11 +51,13 @@
 <div id="toast" role="status" hidden></div>
 <nav><b class="marca">Cart<i>Dex</i></b><button data-v="escanear" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-escanear"/></svg>Escanear</button><button data-v="coleccion"><svg class="i" aria-hidden="true"><use href="#i-coleccion"/></svg>Colección</button><button data-v="portafolio"><svg class="i" aria-hidden="true"><use href="#i-portafolio"/></svg>Portafolio</button><button data-v="mazos"><svg class="i" aria-hidden="true"><use href="#i-mazos"/></svg>Mazos</button><button data-v="buscar"><svg class="i" aria-hidden="true"><use href="#i-buscar"/></svg>Buscar</button></nav>
 <dialog id="ficha"></dialog>
+<dialog id="acceso" aria-label="Entrar en CartDex"><div class="cab"><h2>Entra en CartDex</h2><button data-cerrar aria-label="Cerrar"><svg class="i" aria-hidden="true"><use href="#i-cerrar"/></svg></button></div><p>Para guardar cartas, portafolios y mazos necesitas una cuenta. Es gratis y los tendrás en todos tus dispositivos.</p><p id="acceso-error" class="baja" role="alert" hidden></p><div class="acc"><button class="pri" id="b-google">Entrar con Google</button></div><p class="suave">Al entrar confirmas que tienes 14 años o más y que has leído la <a href="privacidad.html" target="_blank">página de privacidad</a>.</p></dialog>
 <dialog id="ajustes" aria-label="Ajustes"><div class="cab"><h2>Ajustes</h2><button data-cerrar aria-label="Cerrar"><svg class="i" aria-hidden="true"><use href="#i-cerrar"/></svg></button></div>
   <div class="tema"><b>Aspecto</b><div class="idioma" id="tema"><button data-tema="claro">Claro</button><button data-tema="oscuro">Oscuro</button><button data-tema="auto">Automático</button></div></div>
-  <button class="opc" id="b-sinc"><svg class="i" aria-hidden="true"><use href="#i-sinc"/></svg><span id="sinc"></span></button><p id="sinc-estado" class="suave" role="status"></p>
+  <button class="opc" id="b-sinc"><svg class="i" aria-hidden="true"><use href="#i-sinc"/></svg><span id="sinc"></span></button><p id="sinc-estado" class="suave" role="status"></p><button class="opc" id="salir" hidden><svg class="i" aria-hidden="true"><use href="#i-volver"/></svg>Salir de mi cuenta</button>
   <button class="opc" id="exportar"><svg class="i" aria-hidden="true"><use href="#i-bajar"/></svg>Guardar copia</button><label class="btn opc"><svg class="i" aria-hidden="true"><use href="#i-subir"/></svg>Restaurar copia<input id="importar" type="file" accept=".json,application/json" hidden></label>
   <button class="opc" id="ayuda"><svg class="i" aria-hidden="true"><use href="#i-ayuda"/></svg>Cómo funciona</button>
+  <button class="opc baja" id="borrar-cuenta" hidden><svg class="i" aria-hidden="true"><use href="#i-cerrar"/></svg>Borrar mi cuenta</button><a id="privacidad" class="suave" href="privacidad.html" target="_blank" hidden>Privacidad</a>
   <p class="suave">CartDex es un proyecto de fans, sin relación con Bandai, Cardmarket ni TCGplayer.</p></dialog>
 <script src="lib/tesseract.min.js" defer></script><script type="module" src="app.js"></script>
 </body></html>
