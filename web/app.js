@@ -950,9 +950,11 @@ function modoAcceso(crear) {
   $('#f-usuario').hidden = $('#acceso-olvido').hidden = crear; $('#f-registro').hidden = !crear; $('#acceso-error').hidden = true; acceso.querySelector('h2').textContent = crear ? 'Crea tu cuenta' : 'Entra en CartDex';
   for (const b of $('#acceso-modo').children) b.setAttribute('aria-pressed', (b.dataset.modo === 'crear') === crear);
 }
+// Solo se recuerda el nombre de usuario, nunca la contraseña
+const K_USUARIO = 'op-usuario-recordado', recordar = u => u ? localStorage.setItem(K_USUARIO, u.trim()) : localStorage.removeItem(K_USUARIO);
 const errorAcceso = e => { if (e.nada) return; const p = $('#acceso-error'); p.textContent = (e.red ? 'No hay conexión. Prueba más tarde' : e.message) + '.'; p.hidden = false; if (e.fuera) p.insertAdjacentHTML('beforeend', ` Estás en ${esc(location.host)}. <a href="https://cartdex.github.io/">Abre cartdex.github.io</a> y entra desde ahí.`); };
 function pedirCuenta(despues = null, crear = false) {
-  luego = despues; const b = $('#b-google'), r = $('#f-registro .pri'); modoAcceso(crear); $('#f-usuario').clave.value = $('#f-registro').clave.value = ''; reglas($('#f-registro')); b.disabled = r.disabled = true; b.innerHTML = 'Preparando…'; if (!acceso.open) acceso.showModal();
+  luego = despues; const b = $('#b-google'), r = $('#f-registro .pri'); modoAcceso(crear); $('#f-usuario').clave.value = $('#f-registro').clave.value = ''; reglas($('#f-registro')); b.disabled = r.disabled = true; b.innerHTML = 'Preparando…'; { const f = $('#f-usuario'), u = localStorage.getItem(K_USUARIO); f.recordar.checked = localStorage.getItem('op-no-recordar') !== '1'; if (u) f.usuario.value = u; } if (!acceso.open) acceso.showModal(); if (!crear && $('#f-usuario').usuario.value) $('#f-usuario').clave.focus();
   // Se prepara antes de pulsar: si no, el navegador bloquearía la ventana de Google
   cuenta.preparar().then(() => { b.disabled = r.disabled = false; b.innerHTML = `${GOOGLE}Continuar con Google`; }, e => { errorAcceso(e); b.innerHTML = 'Continuar con Google'; });
 }
@@ -998,12 +1000,12 @@ if (cuenta) {
   $('#f-registro [data-ver]').onchange = e => { $('#f-registro').clave.type = e.target.checked ? 'text' : 'password'; };
   $('#f-registro').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = f.querySelector('.pri'); $('#acceso-error').hidden = true; b.disabled = true;
-    try { await cuenta.registrar(f.usuario.value, f.clave.value); f.reset(); f.clave.type = 'password'; avisar(`Cuenta creada. Tu usuario es ${cuenta.quien.usuario}`); } catch (e) { errorAcceso(e); } finally { b.disabled = false; }
+    try { await cuenta.registrar(f.usuario.value, f.clave.value); f.reset(); f.clave.type = 'password'; avisar(`Cuenta creada. Tu usuario es ${cuenta.quien.usuario}`); if (localStorage.getItem('op-no-recordar') !== '1') recordar(cuenta.quien.usuario); } catch (e) { errorAcceso(e); } finally { b.disabled = false; }
   };
   $('#b-vincular').onclick = vincular;
   $('#f-usuario').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = f.querySelector('button'); $('#acceso-error').hidden = true; b.disabled = true;
-    try { await cuenta.entrarUsuario(f.usuario.value, f.clave.value); f.reset(); } catch (e) { errorAcceso(e); } finally { b.disabled = false; }
+    try { const u = f.usuario.value, si = f.recordar.checked; await cuenta.entrarUsuario(u, f.clave.value); recordar(si && u); si ? localStorage.removeItem('op-no-recordar') : localStorage.setItem('op-no-recordar', '1'); f.reset(); } catch (e) { errorAcceso(e); } finally { b.disabled = false; }
   };
   $('#b-usuario').onclick = () => { ajustes.close(); formUsuario(); };
   $('#salir').onclick = async () => {
@@ -1013,7 +1015,7 @@ if (cuenta) {
   };
   $('#borrar-cuenta').onclick = () => {
     if (!confirm('¿Borrar tu cuenta? Se eliminan para siempre tus portafolios, tu colección, tus mazos y tu diario, aquí y en la nube. No se puede deshacer. Si quieres conservarlos, pulsa antes «Guardar copia».')) return;
-    const q = cuenta.quien, borrar = async actual => { await cuenta.borrar(actual, mis.perfil.alias); for (const k of ['op-datos-' + q.uid, 'op-nube-' + q.uid, 'op-pub-' + q.uid]) localStorage.removeItem(k); ajustes.close(); avisar('Cuenta borrada'); };
+    const q = cuenta.quien, borrar = async actual => { await cuenta.borrar(actual, mis.perfil.alias); recordar(null); for (const k of ['op-datos-' + q.uid, 'op-nube-' + q.uid, 'op-pub-' + q.uid]) localStorage.removeItem(k); ajustes.close(); avisar('Cuenta borrada'); };
     if (q.google !== false) return borrar().catch(e => { if (!e.nada) alert(`No se ha podido borrar: ${e.message}.`); });
     ajustes.close();
     ficha.innerHTML = `<div class="cab"><h2>Borrar mi cuenta</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><p>Escribe tu contraseña para confirmar que eres tú. Después no se puede deshacer.</p><form><div class="campos una"><label>Contraseña<input name="clave" type="password" required maxlength="100" autocomplete="current-password"></label></div><p class="baja" role="alert" hidden></p><div class="acc"><button class="baja">Borrar para siempre</button><button type="button" data-cerrar>Cancelar</button></div></form>`;
