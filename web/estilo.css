@@ -112,7 +112,7 @@ dialog .idioma{margin:4px 0 6px}dialog h3{margin:20px 0 2px;font-size:1.05rem}di
 #ajustes .opc{display:flex;width:100%;justify-content:flex-start;gap:14px;margin-top:8px;min-height:56px;background:var(--panel)}#ajustes .opc .i{color:var(--acento)}#ajustes p{margin:10px 4px 0;font-size:.88rem}
 dialog .pasos{list-style:none;padding:0;margin:6px 0 16px}.pasos li{display:flex;gap:14px;align-items:flex-start;margin:0;padding:13px 0}.pasos .i{width:44px;height:44px;padding:10px;border-radius:14px;background:var(--panel);color:var(--acento)}.pasos b{display:block}.pasos span{color:var(--suave);font-size:.94rem}
 #toast{position:fixed;z-index:9;inset:auto;margin:0;border:0;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:12px;background:var(--texto);color:var(--inv);border-radius:16px;padding:8px 8px 8px 18px;box-shadow:0 10px 30px #17456a66;font-weight:600;font-size:.94rem;line-height:1.3;animation:luz .2s}#toast span{padding:6px 10px 6px 0}#toast button{background:var(--oro);color:var(--tinta);min-height:40px}
-@media (prefers-reduced-motion:reduce){*,::backdrop{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){:root:not(.anima) *,::backdrop{animation:none!important;transition:none!important}}
 
 .idioma,.tipos button,#carteras button:not([data-nueva]),#listas button,.set,.portada,.rapido,.lupa input{box-shadow:var(--sombra)}.panel .tipos button,dialog .tipos button{box-shadow:none}dialog .tipos button{background:var(--alto)}dialog .tipos [aria-pressed=true]{background:var(--texto)}
 #carteras,#v-coleccion .tipos{padding-bottom:10px}

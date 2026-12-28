@@ -19,6 +19,18 @@ export const ligera = m => m && leerMesa(Object.fromEntries(Object.entries(m).fi
 export const conFotos = m => !!m && Object.values(m).some(v => v.i);
 
 const hechas = new Map();
+// Una carta es vertical y el tapete muy ancho: el arte va entero al centro, a su tamaño, y los lados se rellenan con sus colores desenfocados
+const panos = new Map();
+function panoramica(u) {
+  if (!panos.has(u)) panos.set(u, (async () => {
+    const i = new Image(); i.crossOrigin = 'anonymous'; await new Promise((si, no) => { i.onload = si; i.onerror = no; i.src = u; });
+    const L = (w, h) => { const z = document.createElement('canvas'); z.width = w; z.height = h; const g = z.getContext('2d'); g.imageSmoothingQuality = 'high'; return [z, g]; }, W = 1400, H = 620, w = 720, h = w * i.naturalHeight / i.naturalWidth, [z, g] = L(W, H), [m, k] = L(18, 8), [a, b] = L(w, H);
+    k.drawImage(i, 0, i.naturalHeight * .1, i.naturalWidth, i.naturalHeight * .42, 0, 0, 18, 8); g.drawImage(m, 0, 0, W, H); g.fillStyle = '#04101c66'; g.fillRect(0, 0, W, H);
+    b.drawImage(i, 0, -h * .06, w, h); b.globalCompositeOperation = 'destination-in'; const d = b.createLinearGradient(0, 0, w, 0); d.addColorStop(0, '#0000'); d.addColorStop(.24, '#000'); d.addColorStop(.76, '#000'); d.addColorStop(1, '#0000'); b.fillStyle = d; b.fillRect(0, 0, w, H); g.drawImage(a, (W - w) / 2, 0);
+    return URL.createObjectURL(await new Promise(r => z.toBlob(r, 'image/webp', .9)));
+  })().catch(() => { panos.delete(u); return u; }));
+  return panos.get(u);
+}
 function hornear(v, carta) { // la imagen ya recortada y como archivo en memoria, para no repetir sus letras en cada dibujo de la mesa
   const k = `${carta ? 1 : 0}|${v.x}|${v.y}|${v.z}|${v.i}`; if (hechas.has(k)) return hechas.get(k);
   const p = (async () => {
@@ -34,7 +46,7 @@ export async function estilo(m, lider, url) {
   const s = []; m ||= {};
   for (const [k, n] of [['fun', 'dorso'], ['fud', 'dorsodon'], ['don', 'don']]) { const v = m[k]; if (!v) continue; if (v.c) { s.push(`--${n}:${plana(v.c)}`); continue; } const u = v.i ? await hornear(v, 1) : url(v.id, 400); if (u) s.push(`--${n}:url("${u}")`); }
   const t = m.tap; if (t) {
-    if (t.i) { const u = await hornear(t, 0); if (u) s.push(`--tapi:url("${u}") ${t.x}% ${t.y}%/cover no-repeat`); } else if (t.id || t.l) { const u = url(t.id || lider, 1000); if (u) s.push(`--tapi:url("${u}") 50% 24%/cover no-repeat`); }
+    if (t.i) { const u = await hornear(t, 0); if (u) s.push(`--tapi:url("${u}") ${t.x}% ${t.y}%/cover no-repeat`); } else if (t.id || t.l) { const u = url(t.id || lider, 1000); if (u) s.push(`--tapi:url("${await panoramica(u)}") 50% 24%/cover no-repeat`); }
     else if (t.d) { const b = BANNERS[t.d]; s.push(`--tapi:${b[1]} center/${b[2] || 'auto'}`); }
   }
   return s.join(';');
