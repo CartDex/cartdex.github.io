@@ -697,7 +697,7 @@ async function encender() {
   try {
     const f = await pedirCamara();
     if (yo !== vuelta) return f.getTracks().forEach(t => t.stop());
-    flujo = f; video.srcObject = f; await video.play(); $('#inicio').hidden = true; $('#estado').textContent = 'Preparando el lector…';
+    flujo = f; video.srcObject = f; await video.play(); $('#inicio').hidden = true; $('#v-escanear').classList.add('viendo'); $('#estado').textContent = 'Preparando el lector…';
     await pintarCamaras(f).catch(() => {});
     f.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
     lector().catch(() => {}); await preparaOjo(); $('#estado').textContent = 'Enseña la carta entera. Da igual dónde esté.';
@@ -733,7 +733,7 @@ async function encender() {
 }
 // Carta recta en el centro que ocupa k de la imagen, para las pocas que no tienen ilustración en el catálogo
 function centrada(lz, k) { const h = Math.min(lz.height, lz.width * 88 / 63) * k, w = h * 63 / 88, a = (1 - w / lz.width) / 2, b = (1 - h / lz.height) / 2; return [a, b, 1 - a, b, 1 - a, 1 - b, a, 1 - b]; }
-function apagar() { vuelta++; flujo?.getTracks().forEach(t => t.stop()); flujo = null; video.srcObject = null; $('#inicio').hidden = false; marcar(null); }
+function apagar() { vuelta++; $('#v-escanear').classList.remove('viendo'); flujo?.getTracks().forEach(t => t.stop()); flujo = null; video.srcObject = null; $('#inicio').hidden = false; marcar(null); }
 
 $('#foto').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -846,7 +846,7 @@ function bienvenida() {
 }
 $('#orden').onchange = pintarPortafolio;
 // Con el buscador vacío: las más valiosas en tu idioma
-const valiosas = () => { const t = poseidas(); return `<h2 class="sub">Las más valiosas</h2><div class="rejilla">${cartas.filter(c => c.idioma === idiomaPref && c.img && c.seguro).sort((a, b) => b.precio - a.precio).slice(0, 12).map(c => cromo([c], t, true).replace('class="falta"', '')).join('')}</div>`; };
+const valiosas = () => { const t = poseidas(); return `<h2 class="sub">Las más valiosas</h2><div class="rejilla top">${cartas.filter(c => c.idioma === idiomaPref && c.img && c.seguro).sort((a, b) => b.precio - a.precio).slice(0, 24).map(c => cromo([c], t, true).replace('class="falta"', '')).join('')}</div>`; };
 function buscar() {
   $('#q-idioma').innerHTML = [['EN', 'Inglés'], ['JP', 'Japonés']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join('');
   const p = sinTildes($('#q').value).split(' ').filter(Boolean);
