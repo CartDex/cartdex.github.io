@@ -126,3 +126,10 @@
 @media (min-width:2100px) and (min-height:1050px){#combate.pc :is(.cz-panel,.cz-acaba,.cz-ver .cz-texto,.cz-mh,.cz-flota,.cz-quien,.cz-suya>b){zoom:1.3}.pc :is(.cz-vacio,.cz-coste){--g:1}#combate.pc .cz-vacio{font-size:.95rem}#combate.pc .cz-coste::after{font-size:.9rem}#combate.pc .cz-vida::before{font-size:.95rem}#combate.pc .cz-pila>b,#combate.pc .cz-dmazo>b,#combate.pc .cz-p,#combate.pc .cz-vida>b{font-size:1.05rem}}
 @keyframes cz-luz{from{opacity:0}}
 @media not all and (min-width:1100px) and (min-aspect-ratio:7/5){.cz-quien{background:#0814249e;border-radius:9px;padding:3px 7px;box-sizing:border-box}}
+/* Preguntas de cada acción */
+.cz-trg.vida>:is(img,.cz-sin){box-shadow:0 0 0 3px #ff7f6a,0 0 34px #ff7f6a80}.cz-trg.vida>b{background:#ff7f6a;color:#2b0702;transform:none;font-size:.9rem;white-space:nowrap}
+.cz-conf{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:11px;border-radius:12px;background:#0b1f38;box-shadow:inset 0 0 0 1px #f8bd35a6,0 0 18px #f8bd3540}.cz-conf p{grid-column:1/-1;text-align:center;font-weight:700}
+.cz-pasos{display:flex;gap:4px}.cz-pasos i{flex:1;text-align:center;font-style:normal;font-size:.72rem;font-weight:650;padding:3px 2px;border-radius:5px;background:#ffffff12;color:#9fb6ca}.cz-pasos .va{background:#f8bd35;color:#231802}.cz-paso{font-style:normal;font-size:.7rem;font-weight:750;text-transform:capitalize;background:#f8bd35;color:#231802;border-radius:5px;padding:1px 6px;margin-right:5px}
+.cz-sube{position:fixed;left:0;top:0;z-index:62;pointer-events:none;font-size:1.9rem;font-weight:800;color:#6df0a0;text-shadow:0 2px 0 #04101c,0 0 14px #04101c}.cz-sube.malo{color:#ff8a76}.cz-vc.grande{z-index:61}.cz-vc.grande>div{box-shadow:0 0 0 2px #5cc8f5,0 24px 70px #000d}
+.cz-trg>img,.cz-grande img{aspect-ratio:5/7;background:center/cover var(--dorso,#123a66)}.cz-mesa,.cz-medio{min-width:0;max-width:100%}.cz-medio b{min-width:0;flex:0 1 auto}.cz-medio :is(em,.cz-paso){flex:none}
+@media (max-width:480px){.cz-medio b{font-size:.72rem}}

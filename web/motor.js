@@ -231,7 +231,7 @@ export class Partida {
     await this.lanza(a, 'atacar'); for (const y of [a, t]) if (y === this.j[y.d].lider) for (const s of this.enMesa(y.d)) for (const [i, h] of this.ef(s)[3].entries()) if (h.k[0] === 'alAtaqueL' && this.vale(y, h.f, s)) await this.hace(s, h, i); await this.vacia(); for (const c of this.enMesa(r)) if (sigue()) await this.lanza(c, 'rival', { pregunta: true }); if (!sigue()) return fin();
     // Bloqueo
     const bl = R.campo.filter(c => c !== b.a && !c.g && this.tiene(c, 'bloqueador') && !this.tiene(c, 'nogira') && !this.tiene(c, 'nobloquea') && !(this.sinBloq?.l === r && (this.sinBloq.p == null || this.poder(c) <= this.sinBloq.p))); b.paso = 'bloqueo';
-    if (bl.length && !this.tiene(a, 'imbloqueable')) { const u = await this.pide(r, () => ({ k: 'bloquear', texto: '¿Bloqueas el ataque?', ops: bl.map(c => c.u), at: this.poder(a), df: this.poder(b.a), a: b.a.u }), x => x === null || bl.some(c => c.u === x)); if (u) { const c = this.cartas.get(u); this.gira(c); b.a = c; this.di(`${this.nom(c)} bloquea`, r); await this.cambia(); await this.lanza(c, 'bloq'); await this.avisa('alBloqR', null, l); await this.vacia(); if (!sigue()) return fin(); } }
+    if ((bl.length || !this.jug[r].ia) && !this.tiene(a, 'imbloqueable')) { const u = await this.pide(r, () => ({ k: 'bloquear', texto: '¿Bloqueas el ataque?', ops: bl.map(c => c.u), at: this.poder(a), df: this.poder(b.a), a: b.a.u }), x => x === null || bl.some(c => c.u === x)); if (u) { const c = this.cartas.get(u); this.gira(c); b.a = c; this.di(`${this.nom(c)} bloquea`, r); await this.cambia(); await this.lanza(c, 'bloq'); await this.avisa('alBloqR', null, l); await this.vacia(); if (!sigue()) return fin(); } }
     // Counter
     b.paso = 'counter'; for (let i = 0; i < 60 && sigue(); i++) {
       const cs = R.mano.filter(c => this.counterDe(c) && this.clase(c) !== 'E' || this.clase(c) === 'E' && this.jugable(c, 'counter')); if (!cs.length && this.jug[r].ia) break;
@@ -241,12 +241,14 @@ export class Partida {
     if (!sigue()) return fin(); const at = this.poder(a), df = this.poder(b.a), t2 = b.a; b.paso = 'daño'; await this.cambia();
     if (at < df) this.di(`el ataque falla (${MIL(at)} contra ${MIL(df)})`, l); else if (t2 === R.lider) await this.dano(r, this.tiene(a, 'doble') ? 2 : 1, this.tiene(a, 'destierro'), a); else await this.ko(t2, 'b', a); await fin();
   }
+  // La vida perdida se le enseña siempre a quien la pierde, tenga Trigger o no
+  async ensena(l, c, texto) { if (!this.jug[l].ia) await this.pide(l, { k: 'ver', p: 'vida', texto, cartas: [{ u: c.u, n: c.n }] }, z => z === true); }
   async dano(l, n, destierro, por) {
     const p = this.j[l]; for (let i = 0; i < n; i++) { let salva = 0; for (const s of this.enMesa(l)) for (const [k, a] of this.ef(s)[3].entries()) if (!salva && a.k[0] === 'salvarVida' && this.disponible(s, a, k) && await this.si(l, `¿Evitar el daño? ${dilo(a.c)} (${this.nom(s)})`, s, { p: 'salvar', c: a.c, v: p.vida.length ? 4 : 9 })) { await this.paga(a.c, s); this.di(`${this.nom(s)} evita el daño`, l); salva = 1; } if (salva) continue;
       if (!p.vida.length) this.acaba(1 - l, 'vidas'); const c = p.vida[0];
-      if (destierro) { this.pon(c, 'basura'); this.di(`pierde una vida desterrada: ${this.nom(c)}`, l); } else {
+      if (destierro) { await this.ensena(l, c, 'Vida desterrada: va a tu descarte y su Trigger no se puede usar'); this.pon(c, 'basura'); this.di(`pierde una vida desterrada: ${this.nom(c)}`, l); } else {
         const tr = this.ef(c)[3].some(a => a.k.includes('trig') && a.l.length); this.di('pierde una vida', l); await this.avisa('alDano', null, l);
-        if (tr && await this.si(l, `¡Trigger! ${this.nom(c)}: ${dilo(this.ef(c)[3].filter(a => a.k.includes('trig')).flatMap(a => [...(a.c || []), ...a.l])) }. ¿Lo usas o te la quedas en la mano?`, c, { p: 'trigger', cartas: [{ u: c.u, n: c.n }], bot: ['Usar', 'A la mano'] })) { this.di(`usa el Trigger de ${this.nom(c)}`, l); this.saca(c); this.aire.add(c); await this.lanza(c, 'trig', { limbo: 1 }); if (!this.sitio(c)) this.pon(c, 'basura'); this.aire.delete(c); } else this.pon(c, 'mano');
+        if (tr && await this.si(l, `¡Trigger! ${this.nom(c)}: ${dilo(this.ef(c)[3].filter(a => a.k.includes('trig')).flatMap(a => [...(a.c || []), ...a.l])) }. ¿Lo usas o te la quedas en la mano?`, c, { p: 'trigger', cartas: [{ u: c.u, n: c.n }], bot: ['Usar', 'A la mano'] })) { this.di(`usa el Trigger de ${this.nom(c)}`, l); this.saca(c); this.aire.add(c); await this.lanza(c, 'trig', { limbo: 1 }); if (!this.sitio(c)) this.pon(c, 'basura'); this.aire.delete(c); } else { if (!tr && this.sitio(c) === 'vida') await this.ensena(l, c, 'No tiene Trigger: va a tu mano'); this.pon(c, 'mano'); }
       } await this.cambia(); if (por && this.sitio(por)) await this.lanza(por, 'dano', { pregunta: true }); if (!this.nivel) await this.vacia(); }
   }
   /* ---------- Turnos ---------- */

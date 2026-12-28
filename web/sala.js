@@ -1,24 +1,25 @@
 // Partidas privadas. La partida la lleva quien crea la sala; el otro recibe solo lo que puede ver y manda sus decisiones.
 // Primero se hablan por Firestore y, en cuanto pueden, directamente (WebRTC). Si la conexión directa falla, siguen por Firestore.
 // Siempre se manda el último estado completo, así que da igual si un mensaje se pierde o llega dos veces.
+// Van numerados: al pasar a la conexión directa puede llegar tarde uno viejo por Firestore y no debe pisar al nuevo.
 const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', HIELO = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 export const nuevoCodigo = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), n => LETRAS[n % LETRAS.length]).join('');
 export const limpiarCodigo = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 export async function abrirSala(cuenta, codigo, crea, alRecibir, alEstado) {
-  const { F, db, uid } = await cuenta.vivo(), ref = F.doc(db, 'salas', codigo), yo = crea ? 'a' : 'b', el = crea ? 'b' : 'a'; let cerrada = false, pc = null, canal = null, ultimo = null, extra = '', trozos = [], visto = '', hay = false, sucio = 0, sdp = '', reloj = null, escrito = 0, fin = () => {};
+  const { F, db, uid } = await cuenta.vivo(), ref = F.doc(db, 'salas', codigo), yo = crea ? 'a' : 'b', el = crea ? 'b' : 'a'; let cerrada = false, pc = null, canal = null, ultimo = null, extra = '', trozos = [], visto = '', hay = false, sucio = 0, sdp = '', reloj = null, escrito = 0, num = 0, orden = 0, fin = () => {};
   if (crea) await F.setDoc(ref, { a: uid, b: null, t: F.serverTimestamp() });
   else {
     const s = await F.getDoc(ref).catch(e => { if (e.code === 'permission-denied') throw new Error('Esa partida ya está completa'); throw e; }); if (!s.exists()) throw new Error('No hay ninguna partida con ese código');
     const d = s.data(); if (d.a === uid) throw new Error('Esta partida la has creado tú. Entra desde otra cuenta'); if (d.b && d.b !== uid) throw new Error('Esa partida ya está completa'); if (!d.b) await F.updateDoc(ref, { b: uid, t: F.serverTimestamp() });
   }
   const directo = () => canal?.readyState === 'open';
-  const recibe = t => { if (!t || t === visto || cerrada) return; visto = t; try { alRecibir(JSON.parse(t)); } catch (e) { if (!(e instanceof SyntaxError)) throw e; } };
+  const recibe = t => { if (!t || t === visto || cerrada) return; visto = t; try { const o = JSON.parse(t); if (o?._) { if (o._ <= orden) return; orden = o._; } alRecibir(o); } catch (e) { if (!(e instanceof SyntaxError)) throw e; } };
   // Por Firestore se manda como mucho una vez por segundo: solo importa lo último
   const relevo = () => { if (cerrada || reloj || !sucio) return; reloj = setTimeout(async () => { reloj = null; if (cerrada || directo() || !sucio) return; sucio = 0; escrito = Date.now(); try { await F.updateDoc(ref, { ['m' + yo]: ultimo, t: F.serverTimestamp() }); } catch (e) { if (cerrada) return; if (e.code === 'not-found') return alEstado('cerrada'); sucio = 1; setTimeout(relevo, 3000); } }, Math.max(150, 1000 - (Date.now() - escrito))); };
   // Las imágenes del diseño pesan mucho: van aparte, en trozos y solo por la conexión directa
   const mandaExtra = () => { if (!extra || !directo()) return; const t = Math.ceil(extra.length / 12000); try { for (let i = 0; i < t; i++) canal.send(`~${i}/${t}|${extra.slice(i * 12000, (i + 1) * 12000)}`); } catch { /* se queda con el diseño sencillo */ } };
   const llega = d => { if (typeof d !== 'string' || d[0] !== '~') return recibe(d); const m = /^~(\d{1,2})\/(\d{1,2})\|/.exec(d); if (!m || cerrada) return; const i = +m[1], t = +m[2]; if (i === 0) trozos = []; if (i !== trozos.length || t > 30) return; trozos.push(d.slice(m[0].length)); if (trozos.length === t) { const x = trozos.join(''); trozos = []; try { alRecibir({ diseno: JSON.parse(x) }); } catch (e) { if (!(e instanceof SyntaxError)) throw e; } } };
-  const s = { directo, extra(o) { extra = JSON.stringify(o); mandaExtra(); }, enviar(o) { ultimo = JSON.stringify(o); if (directo()) { try { canal.send(ultimo); return; } catch { /* se cae al relevo */ } } sucio = 1; relevo(); },
+  const s = { directo, extra(o) { extra = JSON.stringify(o); mandaExtra(); }, enviar(o) { num = Math.max(Date.now(), num + 1); ultimo = JSON.stringify({ ...o, _: num }); if (directo()) { try { canal.send(ultimo); return; } catch { /* se cae al relevo */ } } sucio = 1; relevo(); },
     async cerrar(borrar) { if (cerrada) return; cerrada = true; clearTimeout(reloj); fin(); setTimeout(() => { canal?.close(); pc?.close(); }, 600); if (borrar) await F.deleteDoc(ref).catch(() => {}); } };
   const escuchar = c => { canal = c; c.onopen = () => { alEstado('directo'); if (ultimo) c.send(ultimo); mandaExtra(); }; c.onmessage = e => llega(e.data); c.onclose = () => { if (cerrada) return; alEstado('relevo'); if (ultimo) { sucio = 1; relevo(); } }; };
   const nueva = () => { const p = new RTCPeerConnection({ iceServers: HIELO }); p.onconnectionstatechange = () => { if (p.connectionState === 'failed') { canal?.close(); } }; return p; };
