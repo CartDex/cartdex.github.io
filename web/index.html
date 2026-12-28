@@ -12,10 +12,10 @@
   <section id="v-escanear">
     <div class="cabeza"><b class="marca">Cart<i>Dex</i></b><button class="redondo b-lupa" data-ir="buscar" aria-label="Buscar cartas"><svg class="i" aria-hidden="true"><use href="#i-buscar"/></svg></button></div>
     <button id="b-empezar" class="opc"><svg class="i" aria-hidden="true"><use href="#i-ayuda"/></svg><span><b>¿Empiezas ahora?</b><small>Qué mazo comprar, cómo se juega y qué significa cada cosa</small></span></button>
-    <div id="visor"><video id="video" playsinline muted></video><div id="guia"><i></i></div>
+    <div id="visor"><video id="video" playsinline muted></video><svg id="marca" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points=""/></svg>
       <div id="inicio"><span class="abanico" aria-hidden="true"><i></i><i></i><i>C</i></span><button id="b-camara" class="pri"><svg class="i" aria-hidden="true"><use href="#i-camara"/></svg>Abrir cámara</button><label class="btn"><svg class="i" aria-hidden="true"><use href="#i-imagen"/></svg>Usar una foto<input id="foto" type="file" accept="image/*" capture="environment" hidden></label></div></div>
     <label id="camaras" hidden>Cámara<select id="camara"></select></label>
-    <p id="estado" role="status">Encaja la carta en el marco. El código de abajo a la derecha debe verse nítido.</p>
+    <p id="estado" role="status">Enseña la carta entera a la cámara. Da igual dónde esté o si está algo torcida.</p><div id="dudas" hidden></div>
     <form id="manual"><input id="codigo" placeholder="Escribe el código: OP05-119" autocomplete="off" autocapitalize="characters" aria-label="Código de la carta"><button>Ver</button></form>
     <label class="rapido"><span>Modo rápido<small>Pasa varias cartas y guárdalas al final</small></span><input type="checkbox" id="rapido" role="switch" aria-label="Modo rápido"></label>
     <button id="es-don" class="llano">Es un DON!! (no lleva código)</button>

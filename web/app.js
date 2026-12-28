@@ -1,4 +1,5 @@
 import { ZONA, variantes, extraerCodigo } from './ocr.js';
+import { segura, posible, endereza } from './lector.js';
 import { iniciarMazos } from './mazos.js';
 import { iniciarCombate } from './combate.js';
 import { empaquetar, desempaquetar } from './juego.js';
@@ -579,20 +580,43 @@ const lector = () => motor ??= (async () => {
 
 const lienzo = document.createElement('canvas'), ctx = lienzo.getContext('2d', { willReadFrequently: true });
 const salida = document.createElement('canvas'), sctx = salida.getContext('2d');
-// r = rectángulo de la carta dentro de la imagen de origen
-async function leer(origen, r) {
-  const w = await lector();
-  lienzo.width = 600; lienzo.height = Math.round(600 * (ZONA.h * r.h) / (ZONA.w * r.w));
-  ctx.drawImage(origen, r.x + ZONA.x * r.w, r.y + ZONA.y * r.h, ZONA.w * r.w, ZONA.h * r.h, 0, 0, lienzo.width, lienzo.height);
-  const px = ctx.getImageData(0, 0, lienzo.width, lienzo.height).data, g = new Uint8ClampedArray(px.length / 4);
-  for (let i = 0; i < g.length; i++) g[i] = px[i * 4] * .299 + px[i * 4 + 1] * .587 + px[i * 4 + 2] * .114;
-  for (const [v, vw, vh] of variantes(g, lienzo.width, lienzo.height)) {
+async function codigoEn(g, w, h) {
+  const t = await lector();
+  for (const [v, vw, vh] of variantes(g, w, h)) {
     const im = new ImageData(vw, vh); for (let i = 0; i < v.length; i++) { im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v[i]; im.data[i * 4 + 3] = 255; }
     salida.width = vw; salida.height = vh; sctx.putImageData(im, 0, 0);
-    const c = extraerCodigo((await w.recognize(salida)).data.text, n => porNum.has(n)); if (c) return c;
+    const c = extraerCodigo((await t.recognize(salida)).data.text, n => porNum.has(n)); if (c) return c;
   }
   return null;
 }
+// Lee el código impreso de la carta que hay en q (esquinas de 0 a 1), aunque esté torcida
+async function leerCodigo(lz, q) {
+  const xs = [0, 2, 4, 6].map(i => q[i] * lz.width), ys = [1, 3, 5, 7].map(i => q[i] * lz.height), x0 = Math.max(0, Math.floor(Math.min(...xs))), y0 = Math.max(0, Math.floor(Math.min(...ys)));
+  const w = Math.min(lz.width, Math.ceil(Math.max(...xs))) - x0, h = Math.min(lz.height, Math.ceil(Math.max(...ys))) - y0; if (w < 40 || h < 40) return null;
+  const im = lz.getContext('2d', { willReadFrequently: true }).getImageData(x0, y0, w, h), z = q.map((v, i) => i % 2 ? (v * lz.height - y0) / h : (v * lz.width - x0) / w), H = Math.round(600 * ZONA.h * 88 / (ZONA.w * 63));
+  return codigoEn(endereza(im, z, ZONA.x, ZONA.y, ZONA.x + ZONA.w, ZONA.y + ZONA.h, 600, H), 600, H);
+}
+
+/* ---------- Reconocer la carta en toda la imagen ---------- */
+let ojo = null;
+const preparaOjo = () => ojo ??= (async () => {
+  const d = await fetch('datos/huellas.json').then(r => r.ok ? r.json() : Promise.reject(new Error('sin conexión'))); for (const n in d) if (!porNum.has(n)) delete d[n];
+  try {
+    const w = new Worker('lector-w.js', { type: 'module' }), esp = new Map(); let id = 0;
+    w.onmessage = ({ data }) => { const p = esp.get(data.id); esp.delete(data.id); data.error ? p?.[1](new Error(data.error)) : p?.[0](data.r); };
+    w.onerror = e => { for (const p of esp.values()) p[1](new Error(e.message || 'worker')); esp.clear(); };
+    const pide = m => new Promise((a, b) => { esp.set(++id, [a, b]); w.postMessage({ id, ...m }); });
+    await pide({ huellas: d }); return (im, g, op) => pide({ im, g, op });
+  } catch { // navegadores antiguos sin workers de este tipo
+    const m = await import('./lector.js'), cat = m.catalogo(d); return async (im, g, op) => m.buscar(im, cat, g, op);
+  }
+})().catch(e => { ojo = null; throw e; });
+const mini = document.createElement('canvas'), mctx = mini.getContext('2d', { willReadFrequently: true });
+function reducida(lz, lado) { const k = lado / Math.min(lz.width, lz.height); mini.width = Math.round(lz.width * k); mini.height = Math.round(lz.height * k); mctx.imageSmoothingQuality = 'high'; mctx.drawImage(lz, 0, 0, mini.width, mini.height); const i = mctx.getImageData(0, 0, mini.width, mini.height); return { data: i.data, width: i.width, height: i.height }; }
+const RADIO = Math.PI / 180;
+// Cuando varias cartas se parecen demasiado, se pregunta
+function preguntar(l) { $('#dudas').innerHTML = l.map(n => { const c = porId.get(preferida(n)); return c ? `<button data-num="${n}">${img(c, 200)}<b>${n}</b></button>` : ''; }).join(''); $('#dudas').hidden = !l.length; }
+$('#dudas').onclick = e => { const n = e.target.closest('[data-num]')?.dataset.num; if (n) { preguntar([]); leida(n, true); } };
 
 /* ---------- Escaneo rápido ---------- */
 const LOTE = 'op-lote', rapido = () => $('#rapido').checked;
@@ -633,15 +657,17 @@ $('#lote').onclick = e => {
   x.n += Number(b.dataset.mas); if (x.n < 1) { lote = lote.filter(m => m !== x); ultimaLeida = ''; } pintarLote();
 };
 $('#rapido').checked = localStorage.getItem('op-rapido') === '1';
-$('#rapido').onchange = () => { localStorage.setItem('op-rapido', rapido() ? '1' : '0'); ultimaLeida = ''; $('#estado').textContent = rapido() ? 'Ve pasando cartas: se apuntan abajo y las guardas todas al final.' : 'Encaja la carta en el marco. El código de abajo a la derecha debe verse nítido.'; };
+$('#rapido').onchange = () => { localStorage.setItem('op-rapido', rapido() ? '1' : '0'); ultimaLeida = ''; $('#estado').textContent = rapido() ? 'Ve pasando cartas: se apuntan abajo y las guardas todas al final.' : 'Enseña la carta entera a la cámara. Da igual dónde esté o si está algo torcida.'; };
 
 /* ---------- Cámara ---------- */
 const video = $('#video'); let flujo = null, vuelta = 0;
-function rectGuia() { // la guía en pantalla -> píxeles reales del vídeo (object-fit: cover)
-  const v = video.getBoundingClientRect(), g = $('#guia').getBoundingClientRect(), k = Math.max(v.width / video.videoWidth, v.height / video.videoHeight);
-  const ox = (video.videoWidth * k - v.width) / 2, oy = (video.videoHeight * k - v.height) / 2;
-  return { x: (g.left - v.left + ox) / k, y: (g.top - v.top + oy) / k, w: g.width / k, h: g.height / k };
+// Lo que se ve en pantalla, entero, en píxeles reales del vídeo (object-fit: cover)
+const toma = document.createElement('canvas'), fctx = toma.getContext('2d', { willReadFrequently: true });
+function fotograma() {
+  const v = video.getBoundingClientRect(), k = Math.max(v.width / video.videoWidth, v.height / video.videoHeight), w = v.width / k, h = v.height / k;
+  toma.width = Math.round(w); toma.height = Math.round(h); fctx.drawImage(video, (video.videoWidth - w) / 2, (video.videoHeight - h) / 2, w, h, 0, 0, toma.width, toma.height); return toma;
 }
+function marcar(q, ok) { const m = $('#marca'); m.classList.toggle('ok', !!ok); m.firstElementChild.setAttribute('points', q ? [0, 2, 4, 6].map(i => `${q[i] * 100},${q[i + 1] * 100}`).join(' ') : ''); }
 const CAMARA = 'op-camara';
 const listarCamaras = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId);
 async function pedirCamara() {
@@ -674,42 +700,57 @@ async function encender() {
     flujo = f; video.srcObject = f; await video.play(); $('#inicio').hidden = true; $('#estado').textContent = 'Preparando el lector…';
     await pintarCamaras(f).catch(() => {});
     f.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
-    await lector(); $('#estado').textContent = 'Buscando el código…';
+    lector().catch(() => {}); await preparaOjo(); $('#estado').textContent = 'Enseña la carta entera. Da igual dónde esté.';
   } catch (e) { if (yo !== vuelta) return; apagar(); $('#estado').textContent = e.name === 'NotAllowedError' ? 'Has bloqueado la cámara. Permítela en los ajustes del navegador o usa una foto.' : `No se pudo abrir la cámara (${e.message}). Usa una foto.`; return; }
-  // Nadie encaja la carta exacta: cada fotograma prueba un tamaño y altura algo distintos
-  const TANTEOS = [[1, 0], [.94, 0], [1.04, 0], [.88, 0], [1, .02], [.94, -.02], [1, -.02], [.82, 0]];
-  let ultimo = null, veces = 0, vacias = 0, intento = 0;
+  const ve = await preparaOjo();
+  // Cada fotograma mira toda la imagen con una inclinación; si ya se ha visto una carta, basta con seguirla
+  const GIROS = [0, 12, -12, 0, 25, -25, 0, 180]; let n = 0, pista = null, ultimo = null, veces = 0, vacias = 0, dudosas = 0, antes = '';
   while (yo === vuelta && flujo) {
-    if (ficha.open || !video.videoWidth) { ultimo = null; await espera(250); continue; }
+    if (ficha.open || !video.videoWidth || !$('#v-escanear') || $('#v-escanear').hidden) { ultimo = pista = null; marcar(null); await espera(250); continue; }
     try {
-      const [k, dy] = TANTEOS[intento++ % TANTEOS.length], g = rectGuia();
-      const c = await leer(video, { x: g.x + g.w * (1 - k) / 2, y: g.y + g.h * ((1 - k) / 2 + dy), w: g.w * k, h: g.h * k });
-      if (c) intento--; // ese tamaño funciona: se repite para confirmar
+      const lz = fotograma(); if (lz.width < 60) { await espera(250); continue; }
+      const im = reducida(lz, 180); let r = pista ? await ve(im, 0, { pista, giros: [0] }) : null; if (!posible(r)) r = await ve(im, GIROS[n++ % GIROS.length] * RADIO, { min: .45, giros: [0, -.12, .12] });
       if (yo !== vuelta) return;
-      if (c) { veces = c === ultimo ? veces + 1 : 1; ultimo = c; vacias = 0; $('#guia').classList.add('ok'); } // dos lecturas iguales = fiable
-      else if (++vacias === 40) $('#estado').textContent = 'No leo el código. Acerca la carta hasta llenar el marco y evita reflejos.';
-      if (c && veces >= 2 && !ficha.open) { leida(c); ultimo = null; }
+      let c = null;
+      if (segura(r)) c = r.l[0][0];
+      else {
+        // La ilustración no basta: decide el código impreso
+        const leido = posible(r) ? await leerCodigo(lz, r.q) : n % 4 === 1 ? await leerCodigo(lz, centrada(lz, [.95, .85, .75][(n >> 2) % 3])) : null; if (yo !== vuelta) return;
+        if (leido) { c = leido; if (r?.l.slice(0, 12).some(x => x[0] === leido)) { veces = Math.max(veces, 1); ultimo = leido; } }
+      }
+      const fuerte = posible(r) && (c || r.l[0][1] >= .7); pista = fuerte ? r.q : null; marcar(fuerte ? r.q : null, c);
+      if (c) {
+        vacias = dudosas = 0; veces = c === ultimo ? veces + 1 : 1; ultimo = c; // dos veces la misma = fiable
+        if (veces >= 2 && !ficha.open) { if (c !== antes) preguntar([]); antes = c; leida(c); ultimo = null; veces = 0; if (rapido()) await espera(500); }
+      } else {
+        ultimo = null; veces = 0; vacias++;
+        if (fuerte && ++dudosas === 5) { preguntar(r.l.slice(0, 4).map(x => x[0])); $('#estado').textContent = 'Se parece a varias. Toca la tuya, o acércala para leer el código.'; }
+        else if (vacias === 14) preguntar([]), $('#estado').textContent = 'No encuentro la carta. Acércala un poco, con más luz y sin reflejos.';
+      }
     } catch (e) { console.error(e); $('#estado').textContent = 'Fallo del lector: ' + e.message; await espera(1000); }
-    if (!ficha.open) $('#guia').classList.toggle('ok', !!ultimo);
-    await espera(60);
+    await espera(40);
   }
 }
-function apagar() { vuelta++; flujo?.getTracks().forEach(t => t.stop()); flujo = null; video.srcObject = null; $('#inicio').hidden = false; $('#guia').classList.remove('ok'); }
+// Carta recta en el centro que ocupa k de la imagen, para las pocas que no tienen ilustración en el catálogo
+function centrada(lz, k) { const h = Math.min(lz.height, lz.width * 88 / 63) * k, w = h * 63 / 88, a = (1 - w / lz.width) / 2, b = (1 - h / lz.height) / 2; return [a, b, 1 - a, b, 1 - a, 1 - b, a, 1 - b]; }
+function apagar() { vuelta++; flujo?.getTracks().forEach(t => t.stop()); flujo = null; video.srcObject = null; $('#inicio').hidden = false; marcar(null); }
 
 $('#foto').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   $('#estado').textContent = 'Leyendo la foto…';
   try {
-    const b = await createImageBitmap(f), votos = {};
-    // No se sabe cuánto ocupa la carta en la foto: se prueban varios tamaños y pequeños desplazamientos
-    const base = Math.min(b.width, b.height * 63 / 88);
-    for (const [dx, dy] of [[0, 0], [0, .03], [0, -.03], [.03, 0], [-.03, 0]]) for (const k of [1, .95, .9, .85, .8, .75, .7]) {
-      const w = base * k, h = w * 88 / 63, c = await leer(b, { x: (b.width - w) / 2 + dx * w, y: (b.height - h) / 2 + dy * h, w, h });
-      if (c && (votos[c] = (votos[c] || 0) + 1) >= 2) return leida(c, true);
+    const b = await createImageBitmap(f), e = Math.min(1, 2400 / Math.max(b.width, b.height)), lz = document.createElement('canvas'); lz.width = Math.round(b.width * e); lz.height = Math.round(b.height * e); lz.getContext('2d', { willReadFrequently: true }).drawImage(b, 0, 0, lz.width, lz.height);
+    const ve = await preparaOjo(), im = reducida(lz, 180), im2 = reducida(lz, 260); let mejor = null; preguntar([]);
+    // Primero, cartas de buen tamaño; después, giradas del todo o pequeñas, donde se exige más parecido
+    for (const [g, chica] of [[0], [12], [-12], [25], [-25], [90], [-90], [180], [0, 1], [15, 1], [-15, 1]]) {
+      const r = await ve(chica ? im2 : im, g * RADIO, { min: chica ? .26 : .45, giros: [0, -.12, .12], semillas: chica ? 24 : 16 }); if (!posible(r)) continue;
+      if (segura(r) && (!chica || r.l[0][1] >= .83)) return leida(r.l[0][0], true); const c = await leerCodigo(lz, r.q); if (c && r.l.some(x => x[0] === c)) return leida(c, true);
+      if (!mejor || r.l[0][1] > mejor.l[0][1]) mejor = r;
     }
-    const uno = Object.keys(votos)[0];
-    if (uno) { $('#codigo').value = uno; $('#estado').textContent = `Creo que es ${uno}. Compruébalo y pulsa «Ver».`; }
-    else $('#estado').textContent = 'No he podido leer el código. Haz la foto recta, con la carta llenando la imagen, o escríbelo abajo.';
+    const votos = {}; for (const k of [1, .92, .85, .77, .7]) { const c = await leerCodigo(lz, centrada(lz, k)); if (c && (votos[c] = (votos[c] || 0) + 1) >= 2) return leida(c, true); }
+    const l = [...new Set([...Object.keys(votos), ...(mejor && mejor.l[0][1] >= .7 ? mejor.l.slice(0, 4).map(x => x[0]) : [])])].slice(0, 4);
+    if (l.length) { preguntar(l); $('#estado').textContent = 'No estoy seguro. ¿Es una de estas?'; }
+    else $('#estado').textContent = 'No encuentro la carta en la foto. Prueba con más luz y sin reflejos, o escribe el código abajo.';
   } catch (err) { $('#estado').textContent = 'No se pudo leer la foto: ' + err.message; }
 };
 $('#b-camara').onclick = encender;
@@ -1015,7 +1056,7 @@ else if (!social?.desdeEnlace() && !verLista()) {
 }
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'simulador.js', 'motor.js', 'rival.js', 'sala.js', 'mesa.js', 'combate.js', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'lector.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'simulador.js', 'motor.js', 'rival.js', 'sala.js', 'mesa.js', 'combate.js', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); huellas().then(h => { huella = h; }, () => {});
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();
