@@ -14,7 +14,7 @@ export class Partida {
   }
   nueva(n, d) { const c = { u: this.sig++, n, d, g: 0, don: 0, t: 0, mods: [], us: {}, v: 0 }; this.cartas.set(c.u, c); return c; }
   /* ---------- Datos de una carta ---------- */
-  dat(c) { return this.D.cartas[c.n] || ['', 'C', 0, 0, 0, [], [], '', 0]; } ef(c) { return this.EF[c.n] || [c.n, '', [], [], 1]; } nom(c) { return this.ef(c)[0]; }
+  dat(c) { return this.D.cartas[c.n] || ['', 'C', 0, 0, 0, [], [], '', 0]; } ef(c) { return this.EF[c.n] || [c.n, '', [], [], 1]; } nom(c) { (this.dichas ||= []).push(c.n); return this.ef(c)[0]; }
   clase(c) { return this.dat(c)[1]; } nombres(c) { return [this.nom(c), ...this.ef(c)[3].flatMap(a => a.alias || [])]; }
   enMesa(l) { const p = this.j[l]; return [p.lider, ...p.campo, ...(p.esc ? [p.esc] : [])]; } mesa() { return [...this.enMesa(this.activo), ...this.enMesa(1 - this.activo)]; }
   sitio(c) { const p = this.j[c.d]; return p.lider === c ? 'lider' : p.esc === c ? 'esc' : ['campo', 'mano', 'vida', 'mazo', 'basura'].find(z => p[z].includes(c)) || ''; }
@@ -80,7 +80,7 @@ export class Partida {
   // ¿Se dan ahora las condiciones de la etiqueta? (DON!! xN, tu turno…)
   puede(c, a) { return c.don >= (a.don || 0) && (a.tu == null || (this.activo === c.d) === !!a.tu); }
   /* ---------- Conversación con los jugadores ---------- */
-  di(t, l = this.activo) { this.log.push([++this.nlog, l, t]); if (this.log.length > 80) this.log.shift(); }
+  di(t, l = this.activo) { const ns = [...new Map((this.dichas || []).slice(-40).filter(n => t.includes(this.EF[n]?.[0])).map(n => [this.EF[n][0], n])).values()].slice(-4); this.dichas = []; this.log.push(ns.length ? [++this.nlog, l, t, ns] : [++this.nlog, l, t]); if (this.log.length > 80) this.log.shift(); }
   async cambia() { await this.alCambiar(this); }
   acaba(gana, porque) { this.fin = { gana, porque }; throw new Fin(); }
   // Pregunta hasta tener una respuesta válida. En cualquier pregunta se puede uno rendir
@@ -267,7 +267,7 @@ export class Partida {
   }
   async jugar() {
     try {
-      const s = azar(2); this.di(`${this.j[s].nombre} gana el sorteo`, s); this.activo = await this.pide(s, { k: 'opcion', texto: 'Has ganado el sorteo. ¿Empiezas tú?', ops: ['Empezar yo', 'Que empiece el rival'], p: 'primero' }, r => r === 0 || r === 1) ? 1 - s : s;
+      let d; do d = [azar(6) + 1, azar(6) + 1]; while (d[0] === d[1]); this.dados = d; const s = d[0] > d[1] ? 0 : 1; this.di(`gana el sorteo (${d[s]} contra ${d[1 - s]})`, s); this.activo = await this.pide(s, { k: 'opcion', texto: 'Has ganado el sorteo. ¿Empiezas tú?', ops: ['Empezar yo', 'Que empiece el rival'], p: 'primero' }, r => r === 0 || r === 1) ? 1 - s : s;
       for (const l of [this.activo, 1 - this.activo]) for (const n of this.ef(this.j[l].lider)[3]) if (n.k[0] === 'inicioPartida') await this.ops(n.l, { c: this.j[l].lider });
       for (const l of [this.activo, 1 - this.activo]) { this.roba(l, 5); if (await this.pide(l, { k: 'mulligan', texto: '¿Cambias la mano? Solo se puede una vez' }, r => typeof r === 'boolean')) { const p = this.j[l]; p.mazo.push(...p.mano.splice(0)); barajar(p.mazo); this.roba(l, 5); this.di('cambia la mano', l); } }
       for (const p of this.j) for (let i = this.dat(p.lider)[2]; i > 0; i--) p.vida.push(p.mazo.shift()); for (;;) await this.juegaTurno();
@@ -277,7 +277,7 @@ export class Partida {
   vista(l) {
     const c1 = c => c && { u: c.u, n: c.n, g: c.g, don: c.don, p: 'LC'.includes(this.clase(c)) ? this.poder(c) : 0, c: this.coste(c), k: [...this.claves(c)], ...(c.t === this.turno && this.clase(c) === 'C' && { nv: 1 }) };
     const j = this.j.map((p, i) => ({ nombre: p.nombre, lider: c1(p.lider), campo: p.campo.map(c1), esc: c1(p.esc), mano: i === l ? p.mano.map(c => ({ u: c.u, n: c.n, c: this.costeMano(c) })) : p.mano.length, vida: p.vida.map(c => c.v ? { n: c.n } : 0), mazo: p.mazo.length, basura: p.basura.map(c => ({ u: c.u, n: c.n })), donA: p.donA, donG: p.donG, donMazo: p.donMazo }));
-    return { yo: l, j, turno: this.turno, activo: this.activo, fase: this.fase, espera: this.espera, batalla: this.batalla && { de: this.batalla.de.u, a: this.batalla.a.u, paso: this.batalla.paso, at: this.poder(this.batalla.de), df: this.poder(this.batalla.a) }, limbo: [...this.aire].filter(c => !this.sitio(c)).map(c => ({ u: c.u, n: c.n })).at(-1) || null, log: this.log.slice(-40), fin: this.fin };
+    return { yo: l, j, turno: this.turno, activo: this.activo, fase: this.fase, espera: this.espera, batalla: this.batalla && { de: this.batalla.de.u, a: this.batalla.a.u, paso: this.batalla.paso, at: this.poder(this.batalla.de), df: this.poder(this.batalla.a) }, limbo: [...this.aire].filter(c => !this.sitio(c)).map(c => ({ u: c.u, n: c.n })).at(-1) || null, log: this.log.slice(-40), fin: this.fin, dados: this.dados };
   }
 }
 /* ---------- Efectos en español, para que se entienda qué se pregunta ---------- */
