@@ -875,7 +875,7 @@ ajustes.onclick = e => { if (e.target === ajustes || e.target.closest('[data-cer
 const SECCION = { escanear: 'Escanear', coleccion: 'Colección', portafolio: 'Portafolio', sellado: 'Sellado', mazos: 'Mazos', buscar: 'Buscar', perfil: 'Perfil', empezar: 'Empezar' };
 let version = '?'; if (self.caches) caches.keys().then(k => { version = k.filter(x => /^op-\d+$/.test(x)).sort((a, b) => a.slice(3) - b.slice(3)).at(-1) || '?'; }).catch(() => {});
 const avisarFallo = iniciarFallo({ $, esc, avisar, contacto: config?.contacto, version: () => version, ficha, mostrar, comunes, donde: () => { if (!$('#combate').hidden) return 'Combate'; const v = document.querySelector('main>section:not([hidden])')?.id.slice(2); return v === 'otra' ? $('#otra-t').textContent : SECCION[v] || v; } });
-$('#b-fallo').onclick = () => { ajustes.close(); avisarFallo(); };
+$('#b-avisar').onclick = () => { ajustes.close(); avisarFallo(); };
 // Idioma de la app: se guarda en el dispositivo y se vuelve a cargar
 const marcarLengua = () => document.querySelectorAll('[data-lengua]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lengua === document.documentElement.lang));
 marcarLengua(); document.addEventListener('click', e => { const l = e.target.closest?.('[data-lengua]')?.dataset.lengua; if (!l || l === document.documentElement.lang) return; localStorage.setItem('op-lengua', l); location.reload(); });
