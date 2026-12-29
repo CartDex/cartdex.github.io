@@ -452,7 +452,7 @@ function pintarColeccion() {
   const tengo = poseidas(), lista = albumes(idiomaPref);
   const caja = $('#buscar-set'), dentro = modo !== 'dones' && (modo === 'especiales' ? !!TIPOS[abierta] : lista.some(x => x.nombre === abierta));
   $('#col-modo').innerHTML = [['sets', 'Colecciones'], ['especiales', 'Especiales'], ['dones', 'DON!!']].map(([v, t]) => `<button data-modo="${v}" aria-pressed="${modo === v}">${t}</button>`).join('');
-  $('#col-cab').hidden = $('#col-modo').hidden = dentro; $('#b-cal').hidden = dentro; $('#reto-tira').innerHTML = !dentro && modo === 'sets' && porId.size ? reto.tira() + sobres.tira() : ''; $('#caja-set').hidden = modo === 'especiales' || modo === 'sets' && lista.some(x => x.nombre === abierta);
+  $('#col-cab').hidden = $('#col-modo').hidden = dentro; $('#b-cal').hidden = dentro; $('#reto-tira').innerHTML = !dentro && modo === 'sets' && porId.size ? reto.tira() + (conSobres ? sobres.tira() : '') : ''; $('#caja-set').hidden = modo === 'especiales' || modo === 'sets' && lista.some(x => x.nombre === abierta);
   caja.placeholder = modo === 'dones' ? 'Buscar DON!!: Zoro, OP17, foil…' : 'Buscar colección: OP18, Zoro, mazos…';
   const porTipo = Object.keys(TIPOS).map(t => [t, lista.filter(a => a.k < 4).map(a => [a.nombre, a.esp.filter(([c]) => tipoDe(c) === t)]).filter(g => g[1].length)]).filter(x => x[1].length);
   $('#col-idioma').innerHTML = [['EN', 'Inglés'], ['JP', 'Japonés']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join('');
@@ -889,6 +889,9 @@ $('#b-combate').onclick = () => { if (flujo) apagar(); combate.abrir(); };
 /* ---------- Simulador de sobres: otra zona aparte ---------- */
 const sobres = iniciarSobres({ $, esc, ico, eur, fotoEn, avisar, ficha, mostrar: () => mostrar(), comunes: e => comunes(e), cartas: () => cartas, carta: id => porId.get(id), productos: () => [...productos.values()], datos: () => mazos.datos(), mis: () => mis, guardar: () => guardar(), quien: libre, conCuenta: !!cuenta, reto: f => { let v = 0; try { v = leerRetos(JSON.parse(localStorage.getItem('op-retos')))[f] || 0; } catch { /* sin datos */ } return Math.max(v, libre() && mis.retos[f] || 0); },
   traer: x => social.traer(x), postal: d => postal.abrir(d), pedirCuenta: luego => pedirCuenta(luego), desea: id => { if (!libre()) return pedirCuenta(); if (mis.deseos.includes(id)) return avisar('Ya la tienes en Deseos'); mis.deseos.push(id); guardar('Añadida a tus deseos'); } });
+// Oculto hasta que se dé por bueno: solo se ve en los dispositivos que hayan abierto el enlace #sobres-prueba
+if (location.hash === '#sobres-prueba') { localStorage.setItem('op-sim-prueba', '1'); history.replaceState(null, '', location.pathname + '#sobres'); }
+const conSobres = localStorage.getItem('op-sim-prueba') === '1'; $('#b-sobres').hidden = !conSobres;
 const abreSobres = () => { if (flujo) apagar(); sobres.abrir(); };
 $('#b-sobres').onclick = abreSobres; $('#reto-tira').addEventListener('click', e => { if (e.target.closest('[data-sobres]')) abreSobres(); });
 /* ---------- Guía para empezar ---------- */
@@ -1185,7 +1188,7 @@ else if (location.hash.startsWith('#perfil=')) perfil.desdeEnlace();
 else if (location.hash.startsWith('#torneo=')) { const x = location.hash.slice(8); history.replaceState(null, '', location.pathname); combate.abrir('', x); }
 else if (location.hash.startsWith('#sala=')) { const x = location.hash.slice(6); history.replaceState(null, '', location.pathname); combate.abrir(x); }
 else if (location.hash === '#combate') { history.replaceState(null, '', location.pathname); combate.abrir(); }
-else if (location.hash === '#sobres') { history.replaceState(null, '', location.pathname); sobres.abrir(); }
+else if (location.hash === '#sobres') { history.replaceState(null, '', location.pathname); if (conSobres) sobres.abrir(); }
 else if (['#escanear', '#portafolio', '#sellado'].includes(location.hash)) { const v = location.hash.slice(1); history.replaceState(null, '', location.pathname); irA(v); }
 else if (location.hash === '#reto') { history.replaceState(null, '', location.pathname); irA('coleccion'); abrirOtra('reto'); }
 else if (/^#carta=[A-Z0-9-]+$/.test(location.hash) && porId.size) { const n = location.hash.slice(7); history.replaceState(null, '', location.pathname); localStorage.setItem('op-visto', '1'); irA('coleccion'); porNum.has(n) ? abrirNumero(n) : avisar('No encuentro esa carta'); }

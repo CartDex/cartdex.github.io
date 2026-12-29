@@ -290,7 +290,7 @@ dialog .cab{touch-action:none;padding-top:22px}dialog .cab::before{content:"";po
 /* ---------- Ordenador: toda la pantalla ---------- */
 @media (min-width:900px){
 .solo-pc{display:inline-flex}#b-cal[hidden]+.solo-pc{display:none}main{max-width:1680px;padding-inline:clamp(28px,3.4vw,72px)}
-nav [data-v=escanear]{order:2}nav :is(#b-combate,#b-sobres){order:1}nav #yo{order:3}#reto-tira{display:grid;grid-template-columns:repeat(2,minmax(0,480px));gap:0 14px}
+nav [data-v=escanear]{order:2}nav :is(#b-combate,#b-sobres){order:1}#b-sobres[hidden]{display:none}nav #yo{order:3}#reto-tira{display:grid;grid-template-columns:repeat(2,minmax(0,480px));gap:0 14px}
 #album{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.rejilla{grid-template-columns:repeat(auto-fill,minmax(162px,1fr))}
 #v-coleccion{grid-template-columns:minmax(340px,420px) minmax(260px,420px) auto auto 1fr;gap:0 14px;align-items:center}#v-coleccion:not([hidden]){display:grid}#v-coleccion>:is(.cabeza,#album){grid-column:1/-1}#v-coleccion>.lupa{margin:0;max-width:none}#col-modo{max-width:none}#v-coleccion>.llano{padding-inline:10px;white-space:nowrap}#b-empezar2 .i{width:18px;height:18px}
 #v-escanear{max-width:1080px}#v-escanear:not([hidden]){display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);column-gap:36px;align-content:start}#v-escanear>*{grid-column:2}#visor{grid-column:1;grid-row:1/12;height:min(calc(100dvh - 160px),680px)}#estado{text-align:left;min-height:0;margin:20px 2px 12px}#v-escanear #es-don{justify-content:flex-start}
