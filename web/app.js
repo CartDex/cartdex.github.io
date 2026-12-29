@@ -151,7 +151,7 @@ async function historia(id) {
   const d = await r.json(); return (d.p[n] || []).map((v, i) => [d.f[i], v / 100]).filter(x => x[1]);
 }
 const valorDe = l => l.reduce((s, x) => s + (porId.get(x.id)?.precio || 0) * x.n, 0);
-const LISTAS = { deseos: ['corazon', 'Deseos'], avisos: ['campana', 'Avisos'], cambios: ['cambio', 'Cambios'], sellado: ['caja', 'Sellado'], graduadas: ['medalla', 'Graduadas'], ventas: ['venta', 'Ventas'] };
+const LISTAS = { deseos: ['corazon', 'Deseos'], avisos: ['campana', 'Avisos'], cambios: ['cambio', 'Cambios'], sellado: ['caja', 'Sellado'], graduadas: ['medalla', 'Gradeadas'], ventas: ['venta', 'Ventas'] };
 const cumplida = ([id, a]) => { const p = porId.get(Number(id))?.precio; return !!p && (a.d === 'b' ? p <= a.p : p >= a.p); };
 const perdida = (x, extra = '') => `<div class="carta"><span class="sin"></span><span class="t"><b>${esc(x.nombre || x.id)}</b><small>Ya no aparece en Cardmarket</small></span>${extra}</div>`;
 function pintarPortafolio() {
@@ -178,7 +178,7 @@ function pintarPortafolio() {
   const con = l.filter(i => i.g != null), total = l.reduce((s, i) => s + i.v, 0), g = con.reduce((s, i) => s + i.g, 0), n = l.reduce((s, i) => s + i.x.n, 0);
   const todo = vista === 'todos' && aparte; $('#total').textContent = eur(total + (todo ? extra : 0));
   const s7 = l.filter(i => pct(i.c) != null).reduce((s, i) => s + (i.c.precio - i.c.m7) * i.x.n, 0);
-  $('#resumen').innerHTML = `<span>${n} ${n === 1 ? 'carta' : 'cartas'}</span>` + (todo ? [['sellado', colector.sellado()], ['graduadas', colector.graduadas()]].filter(y => y[1]).map(([k, v]) => `<span>${eur(v)} en ${k}</span>`).join('') : '') + (n ? `<span>${signo(s7)} en 7 días</span>` : '') + (con.length ? `<span>${signo(g)} sobre lo pagado</span>` : '');
+  $('#resumen').innerHTML = `<span>${n} ${n === 1 ? 'carta' : 'cartas'}</span>` + (todo ? [['sellado', colector.sellado()], ['graduadas', colector.graduadas()]].filter(y => y[1]).map(([k, v]) => `<span>${eur(v)} en ${k === 'sellado' ? k : 'gradeadas'}</span>`).join('') : '') + (n ? `<span>${signo(s7)} en 7 días</span>` : '') + (con.length ? `<span>${signo(g)} sobre lo pagado</span>` : '');
   const o = $('#orden').value;
   l.sort((a, b) => o === 'sube' ? (pct(b.c) ?? -1e9) - (pct(a.c) ?? -1e9) : o === 'baja' ? (pct(a.c) ?? 1e9) - (pct(b.c) ?? 1e9) : o === 'nombre' ? (a.c?.nombre || '').localeCompare(b.c?.nombre || '') : o === 'reciente' ? b.x.alta - a.x.alta : o === 'ganancia' ? (b.g ?? -1e12) - (a.g ?? -1e12) : b.v - a.v);
   $('#lista').innerHTML = (deseos && l.length ? `<div class="acc ancha"><button data-col="cm">${ico('compartir')}Lista para Cardmarket</button></div>` : '') + (l.map(({ x, c, v, g }) => c
@@ -186,8 +186,8 @@ function pintarPortafolio() {
     : perdida(x)).join('') || `<p class="suave">${deseos ? 'Abre cualquier carta y pulsa «La quiero» para apuntarla aquí.' : 'Aún no hay cartas aquí. Escanéalas o pulsa «Añadir carta» para buscarlas a mano.'}</p>`);
 }
 
-/* ---------- Sellado, graduadas y archivador ---------- */
-const colector = iniciarColector({ $, esc, ico, eur, img, foto, fila, signo, datos, etiqueta, avisar, guardar, sinTildes, meter, nuevaCartera, leerEuros, ficha, mostrar, comunes, abrirCarta: id => abrirCarta(id), albumes: i => albumes(i), poseidas, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, versiones: n => porNum.get(n), producto: id => productos.get(id), productos: () => [...productos.values()], idioma: () => idiomaPref, quien: libre, muro: () => muro('portafolio'), pagina: () => paginaOtra });
+/* ---------- Sellado, gradeadas y archivador ---------- */
+const colector = iniciarColector({ $, esc, ico, eur, img, foto, fila, signo, datos, etiqueta, avisar, guardar, sinTildes, meter, nuevaCartera, leerEuros, ficha, mostrar, comunes, abrirCarta: id => abrirCarta(id), albumes: i => albumes(i), poseidas, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, versiones: n => porNum.get(n), producto: id => productos.get(id), pedirCuenta: () => pedirCuenta(), productos: () => [...productos.values()], idioma: () => idiomaPref, quien: libre, muro: () => muro('portafolio'), pagina: () => paginaOtra });
 
 /* ---------- Avisos de precio ---------- */
 function pintarAvisos() {
@@ -521,7 +521,7 @@ function abrirCarta(id, idCartera, estado) {
     ${otra ? pulsa('gemela', [['EN', 'Inglés'], ['JP', 'Japonés']], c.idioma) : ''}<div class="linea-p"><div><p class="precio">${c.precio ? eur(c.precio) : 'Sin precio'}</p><small class="suave">Tendencia ${pct(c) == null ? '' : `${signoPct(pct(c))} en 7 días`}</small></div><button data-deseo data-privado aria-pressed="${mis.deseos.includes(id)}">${ico('corazon')}La quiero</button></div>
     <p class="vale v${veredicto(c)[0]}"><b>${veredicto(c)[1]}</b> ${veredicto(c)[2]}</p>
     <dl><div><dt>Desde</dt><dd>${v(c.low)}</dd></div><div><dt>7 días</dt><dd>${v(c.m7)}</dd></div><div><dt>30 días</dt><dd>${v(c.m30)}</dd></div></dl>
-    <p class="solo-mio tengo ${total || album || grad.length ? 'sube' : 'suave'}">${total || album || grad.length ? ico('ok') : ''}${grad.length && !total ? 'La tienes graduada' : total ? `La tienes (${total} en portafolios)` : album ? 'Registrada en tu colección' : 'Te falta en la colección'}</p>
+    <p class="solo-mio tengo ${total || album || grad.length ? 'sube' : 'suave'}">${total || album || grad.length ? ico('ok') : ''}${grad.length && !total ? 'La tienes gradeada' : total ? `La tienes (${total} en portafolios)` : album ? 'Registrada en tu colección' : 'Te falta en la colección'}</p>
     ${hermanas(c).length > 1 ? `<div class="tipos" role="group" aria-label="Acabado">${hermanas(c).map(h => `<button data-hermana="${h.id}" aria-pressed="${h.id === id}">${esc(etiqueta(h))} <small>${h.precio ? eur(h.precio) : 'Sin precio'}</small></button>`).join('')}</div>` : ''}
     ${c.junto ? '<p class="aviso">Cardmarket da un solo precio para la normal y la foil de esta carta: la foil suele valer más.</p>' : ''}
     ${c.idioma === 'JP' && c.img && !c.jp ? '<p class="aviso">Imagen de la versión inglesa: la japonesa aún no está identificada.</p>' : ''}
@@ -532,7 +532,7 @@ function abrirCarta(id, idCartera, estado) {
     <label class="ancho">Estado<select name="estado">${Object.entries(ESTADOS).map(([e, t]) => `<option value="${e}"${(x?.estado || '') === e ? ' selected' : ''}>${e ? `${t} (${e})` : t}</option>`).join('')}</select></label>
     <label>Cantidad<input name="n" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="${x?.n || 1}"></label>
     <label>Pagado por carta (€)<input name="pagado" inputmode="decimal" placeholder="Opcional" value="${x?.pagado != null ? String(x.pagado).replace('.', ',') : ''}"></label></div>
-    <div class="acc varias"><button class="pri">${x ? 'Guardar cambios' : 'Añadir al portafolio'}</button>${x ? '<button type="button" data-vender>Vender</button><button type="button" data-quitar>Quitar</button>' : ''}</div></form>${total ? '' : `<div class="acc"><button data-album class="llano">${album ? 'Quitar de la colección' : 'Registrar solo en la colección'}</button></div>`}${total || album ? `<div class="acc"><button data-a-vitrina class="llano">${ico('imagen')}${perfil.enVitrina(id) ? 'Quitar de mi vitrina' : 'Poner en mi vitrina'}</button></div>` : ''}<div class="acc">${grad.map(y => `<button data-graduada="${y.g}" class="llano">${colector.sello(y)} Ver</button>`).join('')}<button data-graduada="" class="llano">${ico('medalla')}Tengo una graduada</button></div></div>
+    <div class="acc varias"><button class="pri">${x ? 'Guardar cambios' : 'Añadir al portafolio'}</button>${x ? '<button type="button" data-vender>Vender</button><button type="button" data-quitar>Quitar</button>' : ''}</div></form>${total ? '' : `<div class="acc"><button data-album class="llano">${album ? 'Quitar de la colección' : 'Registrar solo en la colección'}</button></div>`}${total || album ? `<div class="acc"><button data-a-vitrina class="llano">${ico('imagen')}${perfil.enVitrina(id) ? 'Quitar de mi vitrina' : 'Poner en mi vitrina'}</button></div>` : ''}<div class="acc">${grad.map(y => `<button data-graduada="${y.g}" class="llano">${colector.sello(y)} Ver</button>`).join('')}<button data-graduada="" class="llano">${ico('medalla')}Tengo una gradeada</button></div></div>
     <details class="solo-mio"${alerta ? ' open' : ''}><summary>${ico('campana')}Avisarme del precio</summary><form id="f-alerta"><div class="campos"><label>Cuando<select name="d"><option value="b">baje de</option><option value="s"${alerta?.d === 's' ? ' selected' : ''}>suba de</option></select></label><label>Precio (€)<input name="p" inputmode="decimal" required value="${alerta ? String(alerta.p).replace('.', ',') : ''}"></label></div><div class="acc"><button>${alerta ? 'Cambiar aviso' : 'Crear aviso'}</button>${alerta ? '<button type="button" data-sin-alerta>Quitar aviso</button>' : ''}</div></form></details>
     <div class="acc"><a class="btn" target="_blank" rel="noopener" href="https://www.cardmarket.com/es/OnePiece/Products?idProduct=${Math.abs(c.id)}">Ver en Cardmarket</a>${porNum.get(c.num)?.length > 1 ? '<button data-otras>Otras versiones</button>' : ''}</div></div></div>`;
   const f = ficha.querySelector('.panel form');
@@ -802,7 +802,7 @@ document.querySelector('nav').onclick = e => {
   irA(v); if (repite) mazos.inicio();
 };
 for (const b of document.querySelectorAll('[data-ir]')) b.onclick = () => { irA(b.dataset.ir); $('#q').focus(); };
-$('#carteras').onclick = $('#listas').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('nueva' in b.dataset) return formCartera(); vista = b.dataset.cartera; if (vista !== 'todos' && !LISTAS[vista]) ultima = vista; pintarPortafolio(); };
+$('#carteras').onclick = $('#listas').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('nueva' in b.dataset) return formCartera(); vista = b.dataset.cartera; if (vista !== 'todos' && !LISTAS[vista]) ultima = vista; pintarPortafolio(); if (LISTAS[vista] && !matchMedia('(min-width:900px)').matches) $('#lista').scrollIntoView({ behavior: 'smooth' }); };
 $('#compartir').onclick = () => compartirCartera();
 $('#editar').onclick = () => formCartera(cartera(vista));
 $('#es-don').onclick = () => { modo = 'dones'; abierta = null; acab = ''; filtro = 'todas'; $('#buscar-set').value = ''; pintarColeccion(); irA('coleccion'); };
@@ -878,8 +878,10 @@ function bienvenida() {
 $('#orden').onchange = pintarPortafolio;
 // Con el buscador vacío: las más valiosas en tu idioma
 const valiosas = () => { const t = poseidas(); return `<h2 class="sub">Las más valiosas</h2><div class="rejilla top">${cartas.filter(c => c.idioma === idiomaPref && c.img && c.seguro).sort((a, b) => b.precio - a.precio).slice(0, 24).map(c => cromo([c], t, true).replace('class="falta"', '')).join('')}</div>`; };
+let buscaSello = false; $('#q-modo').onclick = e => { const b = e.target.closest('button'); if (!b) return; buscaSello = !!b.dataset.sello; for (const o of $('#q-modo').children) o.setAttribute('aria-pressed', o === b); $('#q').placeholder = buscaSello ? 'Caja OP18, mazo Zoro…' : 'Nombre o código'; buscar(); };
 function buscar() {
   $('#q-idioma').innerHTML = [['EN', 'Inglés'], ['JP', 'Japonés']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join('');
+  if (buscaSello) return colector.buscarSellado($('#q').value);
   const p = sinTildes($('#q').value).split(' ').filter(Boolean);
   let r = p.join('').length < 2 ? [] : cartas.filter(c => p.every(x => c.busca.includes(x))).sort((a, b) => (b.idioma === idiomaPref) - (a.idioma === idiomaPref) || b.precio - a.precio);
   if (r.some(c => c.idioma === idiomaPref)) r = r.filter(c => c.idioma === idiomaPref || !c.idioma);

@@ -43,7 +43,7 @@ export function casar(filas, cat) {
     const v = k => C[k] < 0 ? '' : String(f[C[k]] ?? '').replace(/^'(?=[=+\-@])/, '').trim(), n = Math.max(1, Math.min(9999, Math.floor(numero(v('n')) ?? 1))), pagado = C.pago < 0 ? null : numero(v('pago')) || null, id = Number(v('id')) || 0;
     if (numero(v('n')) === 0 && v('n')) continue; const base = { n, pagado, carp: v('carp') };
     if (plano(v('clase')) === 'sellado') { const s = cat.sello(id); s ? r.sellado.push({ ...base, id }) : r.fuera.push(v('nombre')); continue; }
-    const g = v('nota'); if (plano(v('clase')) === 'graduada' || g && !/^(ungraded|raw|none|sin graduar|-|0)?$/i.test(g)) { r.graduadas++; continue; }
+    const g = v('nota'); if (/^gradu?e?ada$/.test(plano(v('clase'))) || g && !/^(ungraded|raw|none|sin graduar|-|0)?$/i.test(g)) { r.graduadas++; continue; }
     const directa = id && cat.id(id); if (directa) { r.cartas.push({ ...base, id, estado: estadoDe(v('estado')) }); continue; }
     const cod = codigoDe(v('cod')) || codigoDe(v('nombre')), l = cod ? cat.num(cod) || [] : []; if (!l.length) { r.fuera.push(v('nombre') || v('cod') || 'Fila sin nombre'); continue; }
     const texto = plano([v('nombre'), v('version')].join(' ')), jp = /japan|\bjp\b|\bja\b|japones/.test(plano(v('idioma') + ' ' + v('set'))) ? 'JP' : 'EN', tipo = TIPO.find(([x]) => x.test(texto))?.[1] || '', set = plano(v('set')), foil = /\bfoil\b|\bholo/.test(texto) && !/non ?foil/.test(texto);

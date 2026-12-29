@@ -1,6 +1,6 @@
 // Red primero (precios y app al día); si no hay conexión, lo último guardado. El OCR no cambia: caché primero.
 importScripts('avisos-sw.js');
-const CACHE = 'op-19';
+const CACHE = 'op-20';
 const BASE = ['./', 'app.js', 'ocr.js', 'lector.js', 'lector-w.js', 'sync.js', 'mazos.js', 'simulador.js', 'extras.js', 'juego.js', 'vision.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'taller.js', 'combate.css', 'avisos-sw.js', 'firebase-config.js', 'privacidad.html', 'legal.html', 'estilo.css', 'lib/archivo.woff2', 'manifest.webmanifest', 'icono-192.png', 'datos/cartas.json', 'datos/mazos.json', 'datos/efectos.json', 'datos/meta.json', 'datos/calendario.json'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE && x !== 'op-avisos').map(x => caches.delete(x)))).then(() => self.clients.claim())));

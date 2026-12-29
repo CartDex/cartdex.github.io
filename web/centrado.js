@@ -89,7 +89,7 @@ export function reparto(a, b, e = .12) {
 
 /* ---------- Pantalla ---------- */
 export function pantallaCentrado(c, { esc, ico, avisar, detectar }) {
-  const AVISO = `<p class="aviso estima">${ico('ayuda')}<span><b>Es solo una estimación.</b> No es una nota de graduación ni la garantiza: PSA, BGS o CGC miden con su propio equipo y también miran esquinas, bordes y superficie.</span></p>`;
+  const AVISO = `<p class="aviso estima">${ico('ayuda')}<span><b>Es solo una estimación.</b> No es una nota de gradeo ni la garantiza: PSA, Beckett o CGC miden con su propio equipo y también miran esquinas, bordes y superficie.</span></p>`;
   let foto = null, im = null, q = null, recta = null, m = null, listo = false;
   const lienzoDe = d => { const z = document.createElement('canvas'); z.width = d.width; z.height = d.height; z.getContext('2d').putImageData(new ImageData(d.data, d.width, d.height), 0, 0); return z; };
   function inicio() {

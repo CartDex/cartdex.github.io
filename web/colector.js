@@ -1,10 +1,13 @@
-// Sellado, cartas graduadas, archivador, lista para Cardmarket y hoja de cálculo. app.js le pasa sus herramientas en `x`.
+// Sellado, cartas gradeadas, archivador, lista para Cardmarket y hoja de cálculo. app.js le pasa sus herramientas en `x`.
 import { lineasCM, aCSV, leerCSV, casar } from './listas.js';
 import { empaquetar, desempaquetar } from './juego.js';
 
 export const CASAS = ['PSA', 'BGS', 'CGC', 'SGC', 'TAG', 'ACE', 'Otra'];
-export const NOTAS = ['10', '9.5', '9', '8.5', '8', '7.5', '7', '6.5', '6', '5.5', '5', '4.5', '4', '3.5', '3', '2.5', '2', '1.5', '1', 'Auténtica'];
+const NOMBRES = { BGS: 'Beckett (BGS)' }, nombreCasa = c => NOMBRES[c] || c;
+export const NOTAS = ['10 Black Label', '10 Pristine', '10', '9.5', '9', '8.5', '8', '7.5', '7', '6.5', '6', '5.5', '5', '4.5', '4', '3.5', '3', '2.5', '2', '1.5', '1', 'Auténtica'];
 const CLASES = { s: 'Sobre', c: 'Caja', m: 'Mazo', o: 'Pack' }, HUECOS = 360, UID = /^[a-z0-9]{6,24}$/;
+// Notas que da cada empresa
+const notasDe = c => NOTAS.filter(n => n === '10 Black Label' ? c === 'BGS' : n === '10 Pristine' ? c === 'CGC' || c === 'TAG' : n === '9.5' ? c !== 'PSA' : true);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const eu = v => Number.isFinite(v) && v >= 0 ? v : null, lista = v => Array.isArray(v) ? v : [], unicos = (l, k) => [...new Map(l.map(v => [v[k], v])).values()];
 
@@ -36,18 +39,23 @@ export function iniciarColector(x) {
   const mias = () => [...x.poseidas()].map(x.carta).filter(Boolean);
 
   /* ---------- Producto sellado ---------- */
-  const imgS = p => p?.img ? `<img src="https://tcgplayer-cdn.tcgplayer.com/product/${p.img}_in_200x200.jpg" alt="" loading="lazy">` : `<span class="sin caja">${esc(p?.set || '')}</span>`;
+  const imgS = p => p?.img ? `<img src="https://tcgplayer-cdn.tcgplayer.com/product/${p.img}_in_200x200.jpg" alt="" loading="lazy">` : `<span class="sin caja">${esc(p?.set || CLASES[p?.clase] || '')}</span>`;
   const datosS = p => [CLASES[p.clase], p.set, p.idioma].filter(Boolean).map(esc).join(' · ');
   const filaS = (p, der, extra = '', attr = 'elige') => `<button class="carta sellado" data-${attr}="${p.id}">${imgS(p)}<span class="t"><b>${esc(p.nombre)}</b><small>${datosS(p)}</small>${extra}</span><span class="p">${der}</span></button>`;
   function pintarSellado() {
     const l = [...x.mis().sellado].sort((a, b) => valorS(b) - valorS(a)), con = l.filter(v => v.pagado != null && x.producto(v.id)?.precio), g = suma(con, v => valorS(v) - v.pagado * v.n), n = suma(l, v => v.n);
-    $('#etiqueta').textContent = 'Tu producto sellado'; $('#total').textContent = eur(suma(l, valorS)); $('#resumen').innerHTML = l.length ? `<span>${n} ${n === 1 ? 'producto' : 'productos'}</span>${con.length ? `<span>${signo(g)} sobre lo pagado</span>` : ''}` : 'Cajas, sobres, mazos y packs sin abrir.';
-    $('#lista').innerHTML = `<div class="acc ancha"><button class="pri" data-col="sellado">${ico('mas')}Añadir producto</button></div>` + l.map(v => { const p = x.producto(v.id); return p ? filaS(p, `${p.precio ? eur(valorS(v)) : 'Sin precio'}${v.pagado == null || !p.precio ? '' : `<br><small>${signo(valorS(v) - v.pagado * v.n)}</small>`}`, v.n > 1 ? `<small>${v.n} × ${eur(p.precio)}</small>` : '', 'sello') : `<button class="carta" data-sello="${v.id}"><span class="sin"></span><span class="t"><b>${esc(v.nombre || v.id)}</b><small>Ya no aparece en Cardmarket</small></span></button>`; }).join('');
+    $('#etiqueta').textContent = 'Tu producto sellado'; $('#total').textContent = eur(suma(l, valorS)); $('#resumen').innerHTML = l.length ? `<span>${n} ${n === 1 ? 'producto' : 'productos'}</span>${con.length ? `<span>${signo(g)} sobre lo pagado</span>` : ''}` : 'Lo que guardas sin abrir: cajas, sobres, mazos y packs.';
+    $('#lista').innerHTML = `<div class="acc ancha"><button class="pri" data-col="sellado">${ico('mas')}Añadir producto</button></div>${l.length ? '' : '<p class="suave ancha">Elige una caja, un sobre o un mazo de la lista, di cuántos tienes y verás lo que valen hoy en Cardmarket. Suman al total de tu portafolio.</p>'}` + l.map(v => { const p = x.producto(v.id); return p ? filaS(p, `${p.precio ? eur(valorS(v)) : 'Sin precio'}${v.pagado == null || !p.precio ? '' : `<br><small>${signo(valorS(v) - v.pagado * v.n)}</small>`}`, v.n > 1 ? `<small>${v.n} × ${eur(p.precio)}</small>` : '', 'sello') : `<button class="carta" data-sello="${v.id}"><span class="sin"></span><span class="t"><b>${esc(v.nombre || v.id)}</b><small>Ya no aparece en Cardmarket</small></span></button>`; }).join('');
   }
+  const T = { '': 'Todo', c: 'Cajas', s: 'Sobres', m: 'Mazos', o: 'Packs' }, chips = k => `<div class="tipos">${Object.entries(T).map(([c, t]) => `<button data-clase="${c}" aria-pressed="${c === k}">${t}</button>`).join('')}</div>`;
+  const buscaS = (t, clase) => { const p = x.sinTildes(t).split(' ').filter(Boolean); return x.productos().filter(s => (!clase || s.clase === clase) && p.every(w => s.busca.includes(w))).sort((a, b) => (b.idioma === x.idioma()) - (a.idioma === x.idioma()) || b.id - a.id); };
+  // Catálogo de sellado en Buscar: se ve sin cuenta
+  let claseB = '';
+  const buscarSellado = t => { const l = buscaS(t, claseB); $('#resultados').innerHTML = `${chips(claseB)}<p class="suave">Producto sin abrir, con su precio en Cardmarket. Toca uno para guardarlo en tu portafolio.</p>${l.slice(0, 60).map(p => filaS(p, p.precio ? eur(p.precio) : 'Sin precio', '', 'sello')).join('') || '<p class="suave">Nada coincide.</p>'}${l.length > 60 ? `<p class="suave">Mostrando 60 de ${l.length}. Escribe algo más para afinar.</p>` : ''}`; };
+  $('#resultados').addEventListener('click', e => { const b = e.target.closest('[data-clase],[data-sello]'); if (!b) return; if (b.dataset.sello) return formSellado(Number(b.dataset.sello)); claseB = b.dataset.clase; buscarSellado($('#q').value); });
   function nuevoSellado() {
-    const T = { '': 'Todo', c: 'Cajas', s: 'Sobres', m: 'Mazos', o: 'Packs' }; let clase = '';
-    const todos = x.productos(), busca = t => { const p = x.sinTildes(t).split(' ').filter(Boolean); return todos.filter(s => (!clase || s.clase === clase) && p.every(w => s.busca.includes(w))).sort((a, b) => (b.idioma === x.idioma()) - (a.idioma === x.idioma()) || b.id - a.id); };
-    elegir({ titulo: 'Añadir producto sellado', nota: `<div class="tipos">${Object.entries(T).map(([k, t]) => `<button data-clase="${k}" aria-pressed="${!k}">${t}</button>`).join('')}</div>`, pista: 'Caja OP18, mazo Zoro…', busca, filas: s => filaS(s, s.precio ? eur(s.precio) : 'Sin precio'), luego: id => formSellado(id) });
+    let clase = ''; const busca = t => buscaS(t, clase);
+    elegir({ titulo: 'Añadir producto sellado', nota: chips(''), pista: 'Caja OP18, mazo Zoro…', busca, filas: s => filaS(s, s.precio ? eur(s.precio) : 'Sin precio'), luego: id => formSellado(id) });
     const antes = ficha.onclick; ficha.onclick = e => { const b = e.target.closest('[data-clase]'); if (!b) return antes(e); clase = b.dataset.clase; for (const o of ficha.querySelectorAll('[data-clase]')) o.setAttribute('aria-pressed', o === b); ficha.querySelector('input').oninput(); };
   }
   function formSellado(id) {
@@ -57,33 +65,33 @@ export function iniciarColector(x) {
       <div class="acc varias"><button class="pri">${v ? 'Guardar cambios' : 'Añadir'}</button>${v ? '<button type="button" data-quitar>Quitar</button>' : '<button type="button" data-atras>Buscar otro</button>'}<a class="btn" target="_blank" rel="noopener" href="https://www.cardmarket.com/es/OnePiece/Products?idProduct=${id}">Ver en Cardmarket</a></div></form>${v ? '<p class="suave">Si lo has abierto, baja la cantidad o quítalo, y añade a tu portafolio las cartas que te hayan salido.</p>' : ''}`;
     const f = ficha.querySelector('form');
     ficha.onclick = e => { if (e.target.closest('[data-atras]')) return nuevoSellado(); if (e.target.closest('[data-quitar]')) { const m = x.mis(); m.sellado = m.sellado.filter(s => s.id !== id); ficha.close(); return guardar(`Quitado: ${nombre}`); } comunes(e); };
-    f.onsubmit = e => { e.preventDefault(); const pg = leerEuros(f.pagado); if (pg === undefined) return; const m = x.mis(), s = m.sellado.find(s => s.id === id), d = { n: Number(f.n.value), pagado: pg }; s ? Object.assign(s, d) : m.sellado.push({ id, ...d, alta: Date.now(), nombre }); ficha.close(); guardar(s ? 'Cambios guardados' : `Añadido: ${nombre}`); };
+    f.onsubmit = e => { e.preventDefault(); if (!x.quien()) return x.pedirCuenta(); const pg = leerEuros(f.pagado); if (pg === undefined) return; const m = x.mis(), s = m.sellado.find(s => s.id === id), d = { n: Number(f.n.value), pagado: pg }; s ? Object.assign(s, d) : m.sellado.push({ id, ...d, alta: Date.now(), nombre }); ficha.close(); guardar(s ? 'Cambios guardados' : `Añadido: ${nombre}`); };
     mostrar();
   }
 
-  /* ---------- Cartas graduadas ---------- */
-  const sello = v => `<span class="slab">${esc(v.casa)} ${esc(v.nota.replace('.', ','))}</span>`;
+  /* ---------- Cartas gradeadas ---------- */
+  const sello = v => `<span class="slab">${v.casa === 'BGS' ? 'Beckett' : v.casa === 'Otra' ? 'Nota' : esc(v.casa)} ${esc(v.nota.replace('.', ','))}</span>`;
   function pintarGraduadas() {
     const l = [...x.mis().graduadas].sort((a, b) => valorG(b) - valorG(a)), con = l.filter(v => v.pagado != null), sin = l.filter(v => v.valor == null).length;
-    $('#etiqueta').textContent = 'Tus cartas graduadas'; $('#total').textContent = eur(suma(l, valorG)); $('#resumen').innerHTML = l.length ? `<span>${l.length} ${l.length === 1 ? 'carta' : 'cartas'}</span>${con.length ? `<span>${signo(suma(con, v => valorG(v) - v.pagado))} sobre lo pagado</span>` : ''}` : 'PSA, BGS, CGC y otras, con su nota.';
-    $('#lista').innerHTML = `<div class="acc ancha"><button class="pri" data-col="graduada">${ico('mas')}Añadir graduada</button><button data-otra="centrado">Medir centrado</button></div>${sin ? `<p class="suave ancha">El valor de una graduada lo pones tú: no hay precios gratis de graduadas. ${sin === 1 ? 'Una cuenta' : `${sin} cuentan`} con el precio de la carta sin graduar.</p>` : ''}` + l.map(v => { const c = x.carta(v.id), der = `${valorG(v) ? eur(valorG(v)) : 'Sin valor'}${v.pagado == null ? '' : `<br><small>${signo(valorG(v) - v.pagado)}</small>`}`, ex = `<small>${sello(v)}${v.valor == null ? ' precio sin graduar' : ''}</small>`; return c ? fila(c, der, ex).replace(/data-id="[^"]*"/, `data-grad="${v.g}"`) : `<button class="carta" data-grad="${v.g}"><span class="sin"></span><span class="t"><b>${esc(v.nombre)}</b>${ex}</span><span class="p">${der}</span></button>`; }).join('');
+    $('#etiqueta').textContent = 'Tus cartas gradeadas'; $('#total').textContent = eur(suma(l, valorG)); $('#resumen').innerHTML = l.length ? `<span>${l.length} ${l.length === 1 ? 'carta' : 'cartas'}</span>${con.length ? `<span>${signo(suma(con, v => valorG(v) - v.pagado))} sobre lo pagado</span>` : ''}` : 'PSA, Beckett, CGC y otras, con su nota.';
+    $('#lista').innerHTML = `<div class="acc ancha"><button class="pri" data-col="graduada">${ico('mas')}Añadir gradeada</button><button data-otra="centrado">Medir centrado</button></div>${sin ? `<p class="suave ancha">El valor de una gradeada lo pones tú: no hay precios gratis de gradeadas. ${sin === 1 ? 'Una cuenta' : `${sin} cuentan`} con el precio de la carta sin gradear.</p>` : ''}` + l.map(v => { const c = x.carta(v.id), der = `${valorG(v) ? eur(valorG(v)) : 'Sin valor'}${v.pagado == null ? '' : `<br><small>${signo(valorG(v) - v.pagado)}</small>`}`, ex = `<small>${sello(v)}${v.valor == null ? ' precio sin gradear' : ''}</small>`; return c ? fila(c, der, ex).replace(/data-id="[^"]*"/, `data-grad="${v.g}"`) : `<button class="carta" data-grad="${v.g}"><span class="sin"></span><span class="t"><b>${esc(v.nombre)}</b>${ex}</span><span class="p">${der}</span></button>`; }).join('');
   }
   const nuevaGraduada = () => elegir({ titulo: '¿Qué carta es?', pista: 'Nombre o código', busca: buscaCarta(mias), filas: filaCarta, luego: id => formGraduada(id) });
   function formGraduada(id, g) {
     const m = x.mis(), v = g && m.graduadas.find(s => s.g === g), c = x.carta(id), nombre = c?.nombre || v?.nombre || '', lotes = v ? [] : m.carteras.flatMap(k => k.cartas.filter(y => y.id === id).map(y => [k, y])), psa = v?.casa === 'PSA' && /^\d+$/.test(v.cert);
     const op = (l, a, t = y => y) => l.map(y => `<option value="${y}"${y === a ? ' selected' : ''}>${t(y)}</option>`).join('');
-    ficha.innerHTML = `${cab(v ? 'Carta graduada' : 'Añadir graduada', `${esc(nombre)}${c ? ' · ' + x.datos(c) : ''}`)}<div class="det-s">${c ? img(c, 200) : '<span class="sin"></span>'}<div><p class="precio">${c?.precio ? eur(c.precio) : 'Sin precio'}</p><small class="suave">Sin graduar, según Cardmarket</small></div></div>
-      <form><div class="campos"><label>Empresa<select name="casa">${op(CASAS, v?.casa || 'PSA')}</select></label><label>Nota<select name="nota">${op(NOTAS, v?.nota || '10', y => y.replace('.', ','))}</select></label>
+    ficha.innerHTML = `${cab(v ? 'Carta gradeada' : 'Añadir gradeada', `${esc(nombre)}${c ? ' · ' + x.datos(c) : ''}`)}<div class="det-s">${c ? img(c, 200) : '<span class="sin"></span>'}<div><p class="precio">${c?.precio ? eur(c.precio) : 'Sin precio'}</p><small class="suave">Sin gradear, según Cardmarket</small></div></div>
+      <form><fieldset class="casas"><legend>¿Quién la ha gradeado?</legend>${CASAS.map(y => `<label><input type="radio" name="casa" value="${y}"${y === (v?.casa || 'PSA') ? ' checked' : ''}><span>${nombreCasa(y)}</span></label>`).join('')}</fieldset><div class="campos"><label class="ancho">Nota<select name="nota"></select></label>
       <label>Valor que le das (€)<input name="valor" inputmode="decimal" placeholder="Opcional" value="${dec(v?.valor)}"></label><label>Pagado en total (€)<input name="pagado" inputmode="decimal" placeholder="Opcional" value="${dec(v?.pagado)}"></label>
       <label class="ancho">Número de certificado<input name="cert" maxlength="20" autocomplete="off" pattern="[A-Za-z0-9\\-]*" title="Solo letras, números y guiones" placeholder="Opcional" value="${esc(v?.cert || '')}"></label></div>
-      ${lotes.length ? `<label class="rapido"><span>Pasarla desde «${esc(lotes[0][0].nombre)}»<small>Quita una copia de ahí, para no contarla dos veces</small></span><input type="checkbox" name="pasa" role="switch" checked></label>` : ''}<p class="suave">Mira ventas recientes de esa nota para poner el valor. Si lo dejas vacío, cuenta el precio sin graduar.</p>
+      ${lotes.length ? `<label class="rapido"><span>Pasarla desde «${esc(lotes[0][0].nombre)}»<small>Quita una copia de ahí, para no contarla dos veces</small></span><input type="checkbox" name="pasa" role="switch" checked></label>` : ''}<p class="suave">Mira ventas recientes de esa nota para poner el valor. Si lo dejas vacío, cuenta el precio sin gradear.</p>
       <div class="acc varias"><button class="pri">${v ? 'Guardar cambios' : 'Añadir'}</button>${v ? '<button type="button" data-quitar>Quitar</button><button type="button" data-vercarta>Ver la carta</button>' : ''}${psa ? `<a class="btn" target="_blank" rel="noopener" href="https://www.psacard.com/cert/${v.cert}">Comprobar en PSA</a>` : ''}</div></form>`;
-    const f = ficha.querySelector('form');
-    ficha.onclick = e => { if (e.target.closest('[data-vercarta]')) return x.abrirCarta(id); if (e.target.closest('[data-quitar]')) { m.graduadas = m.graduadas.filter(s => s !== v); ficha.close(); return guardar(`Graduada quitada: ${nombre}`); } comunes(e); };
+    const f = ficha.querySelector('form'), notas = a => { const l = notasDe(f.casa.value); f.nota.innerHTML = op(l, l.includes(a) ? a : '10', y => y.replace('.', ',')); }; notas(v?.nota || '10'); for (const r of f.casa) r.onchange = () => notas(f.nota.value);
+    ficha.onclick = e => { if (e.target.closest('[data-vercarta]')) return x.abrirCarta(id); if (e.target.closest('[data-quitar]')) { m.graduadas = m.graduadas.filter(s => s !== v); ficha.close(); return guardar(`Gradeada quitada: ${nombre}`); } comunes(e); };
     f.onsubmit = e => {
       e.preventDefault(); const valor = leerEuros(f.valor); if (valor === undefined) return; const pagado = leerEuros(f.pagado); if (pagado === undefined) return; const d = { casa: f.casa.value, nota: f.nota.value, cert: f.cert.value.trim(), valor, pagado };
       if (v) Object.assign(v, d); else { if (f.pasa?.checked) { const [k, y] = lotes[0]; if (y.n > 1) y.n--; else k.cartas = k.cartas.filter(z => z !== y); if (d.pagado == null && y.pagado != null) d.pagado = y.pagado; } m.graduadas.push({ g: uid(), id, ...d, alta: Date.now(), nombre }); }
-      ficha.close(); guardar(v ? 'Cambios guardados' : `Graduada añadida: ${nombre}`);
+      ficha.close(); guardar(v ? 'Cambios guardados' : `Gradeada añadida: ${nombre}`);
     };
     mostrar();
   }
@@ -167,7 +175,7 @@ export function iniciarColector(x) {
   function exportar() {
     const m = x.mis(), filas = [], c4 = c => [c.num, c.en || c.nombre, c.set, c.idioma, x.etiqueta(c)], perdida = v => ['', v.nombre, '', '', ''];
     for (const k of m.carteras) for (const y of k.cartas) { const c = x.carta(y.id); filas.push([k.nombre, 'Carta', ...(c ? c4(c) : perdida(y)), y.estado, y.n, y.pagado, c?.precio || null, c?.precio ? c.precio * y.n : null, y.id]); }
-    for (const v of m.graduadas) { const c = x.carta(v.id); filas.push(['Graduadas', 'Graduada', ...(c ? c4(c) : perdida(v)), `${v.casa} ${v.nota}`, 1, v.pagado, v.valor ?? c?.precio ?? null, valorG(v) || null, v.id]); }
+    for (const v of m.graduadas) { const c = x.carta(v.id); filas.push(['Gradeadas', 'Gradeada', ...(c ? c4(c) : perdida(v)), `${v.casa} ${v.nota}`, 1, v.pagado, v.valor ?? c?.precio ?? null, valorG(v) || null, v.id]); }
     for (const v of m.sellado) { const p = x.producto(v.id); filas.push(['Sellado', 'Sellado', '', p?.nombre || v.nombre, p?.set || '', p?.idioma || '', p ? CLASES[p.clase] : '', '', v.n, v.pagado, p?.precio || null, p?.precio ? valorS(v) : null, v.id]); }
     if (!filas.length) return avisar('Todavía no tienes nada que exportar'); bajar(aCSV(filas), `cartdex-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8'); avisar('Archivo guardado: ábrelo con Excel');
   }
@@ -175,7 +183,7 @@ export function iniciarColector(x) {
     if (f.size > 5e6) return avisar('Ese archivo es demasiado grande'); let r = null; try { r = casar(leerCSV(await f.text()), { id: i => x.carta(i), num: x.versiones, sello: x.producto }); } catch { /* no se entiende */ }
     if (!r) return avisar('No entiendo ese archivo: necesita una fila con los nombres de las columnas y otra por carta'); if (!r.cartas.length && !r.sellado.length) return avisar('No he encontrado cartas de One Piece en ese archivo');
     const n = suma(r.cartas, y => y.n), varias = new Set(r.cartas.map(y => y.carp).filter(Boolean)).size > 1;
-    ficha.innerHTML = `${cab('Importar lista')}<p><b>${n} ${n === 1 ? 'carta' : 'cartas'}</b>${r.sellado.length ? ` y <b>${suma(r.sellado, y => y.n)} productos sellados</b>` : ''} listas para añadir.</p>${r.dudosas ? `<p class="aviso">En ${r.dudosas} hay varias versiones posibles y he puesto la más barata. Repásalas después.</p>` : ''}${r.graduadas ? `<p class="suave">${r.graduadas} graduadas no se importan: añádelas a mano con su nota.</p>` : ''}
+    ficha.innerHTML = `${cab('Importar lista')}<p><b>${n} ${n === 1 ? 'carta' : 'cartas'}</b>${r.sellado.length ? ` y <b>${suma(r.sellado, y => y.n)} productos sellados</b>` : ''} listas para añadir.</p>${r.dudosas ? `<p class="aviso">En ${r.dudosas} hay varias versiones posibles y he puesto la más barata. Repásalas después.</p>` : ''}${r.graduadas ? `<p class="suave">${r.graduadas} gradeadas no se importan: añádelas a mano con su nota.</p>` : ''}
       ${r.fuera.length ? `<details><summary>${r.fuera.length === 1 ? '1 fila no reconocida' : `${r.fuera.length} filas no reconocidas`}</summary><p class="suave">${r.fuera.slice(0, 40).map(esc).join('<br>')}${r.fuera.length > 40 ? '<br>…' : ''}</p></details>` : ''}<form><div class="campos una"><label>Se guardan en un portafolio nuevo<input name="nombre" maxlength="40" required value="${esc(f.name.replace(/\.\w+$/, '').slice(0, 40) || 'Importado')}"></label></div>${varias ? '<label class="rapido"><span>Respetar los portafolios del archivo<small>Crea uno por cada nombre</small></span><input type="checkbox" name="cada" role="switch"></label>' : ''}<p class="suave">No borra nada de lo que ya tienes.</p><div class="acc"><button class="pri">Importar</button></div></form>`;
     ficha.onclick = comunes; ficha.querySelector('form').onsubmit = e => {
       e.preventDefault(); const F = e.target, m = x.mis(), ks = new Map(), de = y => { const k = F.cada?.checked && y.carp ? y.carp.slice(0, 40) : F.nombre.value.trim() || 'Importado'; if (!ks.has(k)) ks.set(k, x.nuevaCartera(k)); return ks.get(k); };
@@ -186,5 +194,5 @@ export function iniciarColector(x) {
   }
 
   $('#lista').addEventListener('click', e => { const b = e.target.closest('[data-col],[data-sello],[data-grad]'); if (!b) return; const d = b.dataset; if (d.col === 'sellado') nuevoSellado(); else if (d.col === 'graduada') nuevaGraduada(); else if (d.col === 'cm') paraCardmarket(x.mis().deseos.map(i => [1, i]), { versiones: true }); else if (d.sello) formSellado(Number(d.sello)); else { const v = x.mis().graduadas.find(y => y.g === d.grad); if (v) formGraduada(v.id, v.g); } });
-  return { total, sellado: () => suma(x.mis().sellado, valorS), graduadas: () => suma(x.mis().graduadas, valorG), pintarSellado, pintarGraduadas, formGraduada, sello, pintarArchivador, verArchivador, paraCardmarket, exportar, importar, cambiaCuenta: () => { abierto = sel = null; } };
+  return { total, buscarSellado, sellado: () => suma(x.mis().sellado, valorS), graduadas: () => suma(x.mis().graduadas, valorG), pintarSellado, pintarGraduadas, formGraduada, sello, pintarArchivador, verArchivador, paraCardmarket, exportar, importar, cambiaCuenta: () => { abierto = sel = null; } };
 }
