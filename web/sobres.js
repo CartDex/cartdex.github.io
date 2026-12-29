@@ -1,0 +1,212 @@
+// Simulador de sobres: una zona aparte, como Combate. Nada de lo que sale aquí toca la colección real
+import { suena, despierta, conSonido, cambiaSonido } from './sonido.js';
+import { diaDe } from './reto.js';
+
+/* ---------- Datos: todo son números, para poder unir dos dispositivos sumando ---------- */
+// c<id> copias · p:<colección> puntos · n sobres · g gastado · v valor · t reloj de sobres · x extras · xd/xn extras cobrados hoy · b semana de la última caja
+// mp mejor sobre · mc mejor carta · r/pr racha sin especial y la peor · u0…u11 último sobre bueno, ud su día · k día de la última elección a ciegas
+export const leerSim = d => Object.fromEntries(Object.entries(d && typeof d === 'object' && !Array.isArray(d) ? d : {}).filter(([k, v]) => /^(c\d{1,9}|p:[A-Z0-9-]{2,12}|u\d\d?|[a-z]{1,2})$/.test(k) && Number.isFinite(v) && v >= 0).slice(0, 20000));
+const HORAS = 12 * 36e5, TOPE = 2, CARTAS = 12, SUELTAS = 5;
+export const quedan = (s, ahora) => Math.max(0, Math.min(TOPE, Math.floor((ahora - (s.t || 0)) / HORAS)));
+const gasta = (s, ahora) => { if (quedan(s, ahora)) s.t = quedan(s, ahora) === TOPE ? ahora - HORAS * (TOPE - 1) : s.t + HORAS; else s.x--; };
+const numDia = f => Math.round(Date.parse(f + 'T12:00Z') / 864e5), semana = d => Math.floor((d + 3) / 7); // las semanas empiezan en lunes
+
+/* ---------- Reparto ---------- */
+// Probabilidad del último hueco del sobre. Son aproximadas: Bandai no publica las de los sobres en inglés
+export const SUERTE = [['M', .0008], ['G', .0004], ['S', .009], ['A', .075], ['SEC', .05], ['SR', .27], ['L', .25], ['R', 0]];
+const TIPO = { alt: 'A', lider: 'A', sp: 'S', tr: 'S', wanted: 'S', super: 'G', oro: 'G', manga: 'M' };
+const NIVEL = { C: 0, UC: 0, R: 1, L: 1, SR: 2, SEC: 3, A: 4, S: 5, G: 6, M: 6 };
+export const COSTE = { C: 15, UC: 15, R: 30, L: 30, SR: 80, SEC: 200, A: 300, S: 600, G: 1000, M: 1500 };
+export function bolsas(cartas, rar, cod) {
+  const b = { C: [], UC: [], R: [], L: [], SR: [], SEC: [], A: [], S: [], G: [], M: [] }, base = new Map();
+  for (const c of cartas) {
+    if (c.idioma !== 'EN' || c.id < 0 || !c.img || !c.num || c.set.split(':')[0] !== cod) continue;
+    if (TIPO[c.tipo]) b[TIPO[c.tipo]].push(c);
+    // De la carta normal hay a veces una versión de presentación, más cara: se queda la corriente
+    else if (!c.tipo && cod.includes(c.num.split('-')[0]) && b[rar[c.num]]) { const a = base.get(c.num); if (!a || (c.precio || 1e9) < (a.precio || 1e9)) base.set(c.num, c); }
+  }
+  for (const c of base.values()) b[rar[c.num]].push(c);
+  return b;
+}
+export function reparte(b, azar = Math.random, fijo = '') {
+  const saca = (k, n) => { const l = [...b[k]], r = []; while (r.length < n && l.length) r.push(l.splice(Math.floor(azar() * l.length), 1)[0]); return r; };
+  let x = azar(), k = 'R'; for (const [q, p] of SUERTE) { if (x < p) { k = b[q].length ? q : 'R'; break; } x -= p; } if (fijo) k = b[fijo].length ? fijo : 'R';
+  const r = saca('R', 2); return [...(b.UC.length ? [...saca('C', 7), ...saca('UC', 3)] : saca('C', 10)), r[0], k === 'R' ? r[1] : saca(k, 1)[0]].filter(Boolean);
+}
+
+// Una caja está más repartida que 24 sobres sueltos: 2 Alt Art, 1 secreta y 7 super raras, y a veces una de las Alt Art es algo mejor
+export function reparteCaja(b, azar = Math.random) {
+  const x = azar(), l = [x < .02 ? 'M' : x < .03 ? 'G' : x < .24 ? 'S' : 'A', 'A', 'SEC', ...Array(7).fill('SR'), ...Array(6).fill('L'), ...Array(8).fill('R')]; if (!b[l[0]].length) l[0] = 'A';
+  for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(azar() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l.map(k => reparte(b, azar, k));
+}
+
+export function iniciarSobres(a) {
+  const { $, esc, ico, eur, fotoEn, avisar } = a, caja = $('#sobres'), LOCAL = 'op-sim';
+  const CAT = { C: 'Común', UC: 'Poco común', R: 'Rara', L: 'Líder', SR: 'Super rara', SEC: 'Secreta', A: 'Alt Art', S: 'SP y Treasure', G: 'Super Alt y Gold', M: 'Manga' };
+  let dentro = false, pagina = 'inicio', rar = null, sets = [], cod = localStorage.getItem('op-sim-set') || '', ap = null, amigos = null, vez = 0; const hechas = new Map();
+  const hoy = () => numDia(diaDe()), red = n => Math.round(n * 100) / 100, cat = c => TIPO[c.tipo] || rar[c.num] || 'C', nivel = c => NIVEL[cat(c)], corto = s => esc(s.split(':').slice(1).join(':').trim() || s);
+  const lee = () => { try { return leerSim(JSON.parse(localStorage.getItem(LOCAL))); } catch { return {}; } };
+  let S = {};
+  // Lo jugado sin cuenta pasa a la primera cuenta que entre
+  function carga() { const l = lee(); if (!a.quien()) return S = l; S = a.mis().sim; if (!S.n && l.n) { Object.assign(S, l); localStorage.removeItem(LOCAL); a.guardar(); } return S; }
+  function guarda() { if (a.quien()) { a.mis().sim = S; a.guardar(); } else try { localStorage.setItem(LOCAL, JSON.stringify(S)); } catch { /* sin sitio */ } }
+  const bolsa = c => { if (!hechas.has(c)) hechas.set(c, bolsas(a.cartas(), rar, c)); return hechas.get(c); };
+  const precio = (c, clase) => a.productos().find(p => p.idioma === 'EN' && p.set === c && p.clase === clase && (clase === 's' ? / Booster$/ : / Booster Box$/).test(p.nombre))?.precio || 0;
+  const total = () => quedan(S, Date.now()) + (S.x || 0), hayCaja = () => semana(hoy()) > (S.b || 0), suma = l => l.reduce((s, c) => s + (c.precio || 0), 0);
+  // Un sobre extra por acabar el reto del día y otro por ganar una partida de Combate
+  function recoge() {
+    const d = hoy(), v = a.reto(diaDe()), n = (v >= 10 && v % 10 > 0 ? 1 : 0) + (a.mis().partidas.some(p => p.g && p.o && numDia(diaDe(new Date(p.f))) === d) ? 1 : 0), ya = S.xd === d ? S.xn || 0 : 0;
+    if (n <= ya) return; S.x = Math.min(10, (S.x || 0) + n - ya); S.xd = d; S.xn = n; guarda(); avisar(n - ya === 1 ? '¡Has ganado un sobre extra!' : '¡Has ganado dos sobres extra!');
+  }
+  function apunta(l, c, coste) {
+    const v = suma(l), m = l.reduce((x, y) => nivel(y) > nivel(x) ? y : x); for (const y of l) S['c' + y.id] = (S['c' + y.id] || 0) + 1;
+    S.n = (S.n || 0) + 1; S['p:' + c] = (S['p:' + c] || 0) + 5; S.g = red((S.g || 0) + coste); S.v = red((S.v || 0) + v); S.mp = Math.max(S.mp || 0, red(v));
+    const cara = l.reduce((x, y) => (y.precio || 0) > (x.precio || 0) ? y : x); if ((cara.precio || 0) > (a.carta(S.mc)?.precio || 0)) S.mc = cara.id;
+    if (nivel(m) >= 4) S.r = 0; else { S.r = (S.r || 0) + 1; S.pr = Math.max(S.pr || 0, S.r); }
+    if (nivel(m) >= 2 && l.length === CARTAS) { l.forEach((y, i) => { S['u' + i] = y.id; }); S.ud = hoy(); }
+  }
+
+  /* ---------- Trozos de pantalla ---------- */
+  const arriba = () => `<div class="so-arriba"><button data-s="${pagina === 'inicio' ? 'salir' : 'inicio'}">${ico('volver')} ${pagina === 'inicio' ? 'Salir' : 'Volver'}</button><span class="so-marca">SIMULADOR</span><button data-s="sonido" aria-label="${conSonido() ? 'Quitar el sonido' : 'Poner el sonido'}">${ico(conSonido() ? 'sonido' : 'mudo')}</button></div>`;
+  const arte = c => { const b = bolsa(c), l = b.A.length ? b.A : b.SR; return l.reduce((x, y) => !x || (y.precio || 0) > (x.precio || 0) ? y : x, null); };
+  const sobre = c => { const x = arte(c); return `<span class="so-sobre"><i></i>${x ? `<img src="${esc(fotoEn(x, 400))}" alt="" draggable="false">` : ''}<b>${esc(c)}</b><em>SIM</em><i></i></span>`; };
+  const brilla = c => nivel(c) >= 2 ? ` foil n${nivel(c)}` : '';
+  const carta = (c, t = 400) => `<span class="so-carta${brilla(c)}"><img src="${esc(fotoEn(c, t))}" alt="${esc(c.nombre)} ${c.num}" draggable="false"><em>SIM</em></span>`;
+  const DORSO = '<span class="so-dorso"><b>SIM</b></span>';
+  const avance = c => { const l = Object.values(bolsa(c)).flat(); return [l.filter(y => S['c' + y.id]).length, l.length]; };
+  const falta = () => { const ms = (S.t || 0) + HORAS * (quedan(S, Date.now()) + 1) - Date.now(), h = Math.ceil(ms / 36e5); return h > 1 ? `Otro dentro de ${h} horas` : 'Otro en menos de una hora'; };
+
+  /* ---------- Páginas ---------- */
+  const P = {
+    inicio() {
+      const n = quedan(S, Date.now()), [y, z] = avance(cod), hay = total();
+      return `<div class="so-pag"><h1>Simulador de sobres</h1><p class="so-nota">Es un juego: las cartas de aquí no son reales y no se añaden a tu colección.</p>
+        <div class="so-fila" role="group" aria-label="Elige colección">${sets.map(([c]) => `<button data-set="${c}" aria-pressed="${c === cod}" aria-label="${c}">${sobre(c)}</button>`).join('')}</div>
+        <div class="so-elegida"><h2>${esc(cod)}</h2><p>${corto(sets.find(x => x[0] === cod)[1])}</p><small>${y} de ${z} cartas en tu álbum del simulador</small></div>
+        <div class="so-quedan"><span aria-hidden="true">${[0, 1].map(i => `<i class="${i < n ? 'si' : ''}"></i>`).join('')}${S.x ? `<b>+${S.x}</b>` : ''}</span><span><b>${hay === 1 ? 'Te queda 1 sobre' : hay ? `Te quedan ${hay} sobres` : 'No te quedan sobres'}</b><small>${n < TOPE ? falta() : 'Tienes el máximo guardado'}</small></span></div>
+        <div class="so-acc"><button class="pri" data-s="anillo"${hay ? '' : ' disabled'}>Abrir un sobre</button><button data-s="caja"${hayCaja() ? '' : ' disabled'}>${hayCaja() ? 'Abrir la caja semanal' : 'Otra caja el lunes'}</button></div>
+        <p class="so-nota">Consigue un sobre extra al día con el reto diario y otro ganando una partida en Combate. Los sobres nunca se compran.</p>
+        <div class="so-menu"><button data-s="album">${ico('archivador')}<b>Álbum del simulador</b><small>${S['p:' + cod] || 0} puntos de ${esc(cod)}</small></button><button data-s="amigos">${ico('amigos')}<b>A ciegas con amigos</b><small>${S.k === hoy() ? 'Hecho. Mañana hay otra' : 'Llévate una carta de su sobre'}</small></button><button data-s="records">${ico('medalla')}<b>Tus récords</b><small>${S.n || 0} sobres abiertos</small></button><button data-s="suerte">${ico('ayuda')}<b>Probabilidades</b><small>Qué puede salir en cada sobre</small></button></div></div>`;
+    },
+    anillo: () => `<div class="so-escena"><h2>Elige tu sobre</h2><p class="so-nota">Gíralos y toca el que quieras. Todos tienen la misma suerte.</p><div class="so-anillo"><div class="so-rueda">${Array.from({ length: 8 }, (_, i) => `<button data-sobre="${i}" aria-label="Sobre ${i + 1}" style="--n:${i}">${sobre(cod)}</button>`).join('')}</div></div><button class="pri" data-s="este">Me quedo este</button></div>`,
+    sobre() { const m = nivel(ap.l.at(-1)); return `<div class="so-escena so-tension${m >= 6 ? ' t3' : m >= 4 ? ' t2' : m >= 3 ? ' t1' : ''}"><div class="so-rayos" aria-hidden="true"></div><div class="so-abre">${sobre(ap.cod)}</div><p class="so-nota">Desliza el dedo por el sobre para rasgarlo</p><button data-s="rasga">Rasgar</button></div>`; },
+    cartas() {
+      const c = ap.l[ap.i], ult = ap.i === ap.l.length - 1, m = nivel(c), tapada = ult && !ap.girada;
+      return `<div class="so-escena so-toca${ult && ap.girada && m >= 5 ? ' gran' : ''}" data-s="sigue"><div class="so-rayos" aria-hidden="true"></div><p class="so-cuenta">${ap.i + 1} de ${ap.l.length}</p>
+        <button class="so-viva${ult ? ` ult n${m}${ap.girada ? ' girada' : ''}` : ''}" aria-label="${tapada ? 'Girar la última carta' : `${esc(c.nombre)}. Siguiente`}">${ult ? `<span class="so-gira">${DORSO}${carta(c, 1000)}</span>` : carta(c, 1000)}</button>
+        <p class="so-nombre">${tapada ? '<b>La última…</b><small>Toca para girarla</small>' : `<b>${esc(c.nombre)}</b><small>${CAT[cat(c)]}${ap.nuevas.has(c.id) ? ' · ¡Nueva!' : ''}</small>`}</p><button class="llano" data-s="todas">Ver todas</button></div>`;
+    },
+    fin() {
+      const { l, coste, caja: k } = ap, v = suma(l), orden = [...l].sort((x, y) => nivel(y) - nivel(x) || (y.precio || 0) - (x.precio || 0)), ver = k ? orden.filter(c => nivel(c) >= 2) : orden;
+      return `<div class="so-pag"><h1>${k ? 'Tu caja del simulador' : 'Tu sobre del simulador'}</h1><div class="so-cuentas"><span><small>En la vida real valdrían</small><b>${eur(v)}</b></span><span><small>${k ? 'La caja cuesta' : 'El sobre cuesta'}</small><b>${coste ? eur(coste) : 'Sin precio'}</b></span></div>
+        ${coste ? `<p class="so-nota">${v >= coste ? 'Esta vez habría salido a cuenta. No es lo normal.' : `Habrías perdido ${eur(coste - v)}. Es lo más habitual al abrir ${k ? 'cajas' : 'sobres'}.`}</p>` : ''}${k ? `<p class="so-nota">Las mejores de ${l.length} cartas. El resto también está en tu álbum.</p>` : ''}
+        <div class="so-rej">${ver.map(c => `<button data-carta="${c.id}">${carta(c)}<small>${ap.nuevas.has(c.id) ? '<b>Nueva</b> ' : ''}${c.precio ? eur(c.precio) : ''}</small></button>`).join('')}</div>
+        <div class="so-acc">${!k && total() ? '<button class="pri" data-s="anillo">Abrir otro</button>' : ''}<button data-s="comparte">${ico('compartir')}Compartir la mejor</button><button data-s="inicio">Volver</button></div></div>`;
+    },
+    album() {
+      const b = bolsa(cod), [y, z] = avance(cod), pts = S['p:' + cod] || 0;
+      return `<div class="so-pag"><h1>Álbum del simulador</h1><label class="so-sel">Colección<select id="so-set">${sets.map(([c, n]) => `<option value="${c}"${c === cod ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+        <div class="so-cuentas"><span><small>Cartas conseguidas</small><b>${y} de ${z}</b></span><span><small>Puntos de ${esc(cod)}</small><b>${pts}</b></span></div><p class="so-nota">Cada sobre da 5 puntos de su colección. Toca una carta que te falte para cambiarla por puntos.</p>
+        ${['M', 'G', 'S', 'A', 'SEC', 'SR', 'L', 'R', 'UC', 'C'].filter(k => b[k].length).map(k => `<h2>${CAT[k]} <small>${b[k].filter(c => S['c' + c.id]).length} de ${b[k].length}</small></h2><div class="so-rej chica">${[...b[k]].sort((p, q) => p.num.localeCompare(q.num)).map(c => { const n = S['c' + c.id] || 0; return `<button data-carta="${c.id}" class="${n ? '' : 'no'}" aria-label="${esc(c.nombre)} ${c.num}${n ? '' : ', te falta'}">${carta(c, 200)}<small>${n > 1 ? `×${n}` : n ? c.num : `${COSTE[k]} pts`}</small></button>`; }).join('')}</div>`).join('')}</div>`;
+    },
+    records() {
+      const m = a.carta(S.mc), g = S.g || 0, v = S.v || 0, f = (t, x) => `<div><dt>${t}</dt><dd>${x}</dd></div>`;
+      return `<div class="so-pag"><h1>Tus récords</h1>${S.n ? `<dl class="so-datos">${f('Sobres abiertos', S.n)}${f('Te habrías gastado', eur(g))}${f('Esas cartas valdrían', eur(v))}${f(v >= g ? 'Habrías ganado' : 'Habrías perdido', eur(Math.abs(v - g)))}${f('Tu mejor sobre', eur(S.mp || 0))}${f('Sin una carta especial, ahora', S.r === 1 ? '1 sobre' : `${S.r || 0} sobres`)}${f('Tu peor racha', S.pr === 1 ? '1 sobre' : `${S.pr || 0} sobres`)}</dl><p class="so-nota">Con los precios de Cardmarket del día en que abriste cada sobre. Especial es una Alt Art o mejor.</p>${m ? `<h2>Tu mejor carta</h2><button class="so-mejor" data-carta="${m.id}">${carta(m)}</button>` : ''}` : '<p class="so-nota">Abre tu primer sobre y aquí verás tu mejor carta, tu peor racha y cuánto te habrías gastado de verdad.</p>'}</div>`;
+    },
+    suerte: () => `<div class="so-pag"><h1>Probabilidades</h1><p class="so-nota">Son aproximadas: no hay cifras oficiales de los sobres en inglés. Las hemos calculado con lo que suele salir en las cajas.</p><p>Cada sobre trae 12 cartas: 7 comunes, 3 poco comunes, 1 rara y una última carta que puede ser:</p><dl class="so-datos">${SUERTE.map(([k, p]) => { const q = p || 1 - SUERTE.reduce((s, y) => s + y[1], 0); return `<div><dt>${CAT[k]}</dt><dd>${(q * 100).toLocaleString('es-ES', { maximumFractionDigits: 2 })} %<small>1 de cada ${Math.round(1 / q).toLocaleString('es-ES')}</small></dd></div>`; }).join('')}</dl><p>La caja semanal trae 24 sobres, con 7 super raras, 1 secreta y 2 Alt Art. A veces, una de las Alt Art es algo mejor.</p><p class="so-nota">Si una colección no tiene ese tipo de carta, sale una rara. Las EB no tienen poco comunes: traen 10 comunes. Elegir un sobre u otro no cambia la suerte.</p></div>`,
+    amigos() {
+      const ya = S.k === hoy();
+      return `<div class="so-pag"><h1>A ciegas con amigos</h1><p class="so-nota">Eliges el último sobre bueno de un amigo, sus 5 mejores cartas se ponen boca abajo y te llevas una copia. Tu amigo no pierde nada. Una vez al día.</p>${!a.conCuenta || !a.quien() ? '<p>Para ver los sobres de tus amigos hace falta una cuenta gratis.</p><div class="so-acc"><button class="pri" data-s="entrar">Entrar o crear cuenta</button></div>' : `${ya ? '<p><b>Hoy ya has elegido.</b> Vuelve mañana.</p>' : ''}${!amigos ? '<p class="so-nota">Buscando los sobres de tus amigos…</p>' : amigos.length ? `<div class="so-amigos">${amigos.map((x, i) => `<button data-amigo="${i}"${ya ? ' disabled' : ''}>${sobre(x.cod)}<span><b>@${esc(x.a)}</b><small>Sobre de ${esc(x.cod)}</small></span></button>`).join('')}</div>` : '<p>Ninguno de tus amigos tiene todavía un sobre bueno. Añade amigos en Portafolio y diles que abran alguno.</p>'}<p class="so-nota">${a.mis().perfil.alias ? 'Tu último sobre bueno también lo pueden ver y elegir los demás en tu perfil público.' : 'Para que tus amigos puedan elegir en tus sobres, activa tu perfil público en Portafolio, Amigos.'}</p>`}</div>`;
+    },
+    ciegas: () => `<div class="so-escena"><h2>${ap.sale == null ? 'Elige una' : '¡Para tu álbum!'}</h2><p class="so-nota">Del sobre de @${esc(ap.de)}</p><div class="so-cinco">${ap.l.map((c, i) => `<button data-ciega="${i}" class="so-viva${ap.ver || ap.sale === i ? ' girada' : ''}${ap.sale === i ? ' mia' : ''}" aria-label="${ap.ver || ap.sale === i ? esc(c.nombre) : `Carta ${i + 1}`}"${ap.sale == null ? '' : ' disabled'}><span class="so-gira">${DORSO}${carta(c)}</span></button>`).join('')}</div>${ap.ver ? '<button class="pri" data-s="inicio">Volver</button>' : ''}</div>`
+  };
+  function pintar() { if (!dentro) return; const y = caja.dataset.p === pagina ? caja.scrollTop : 0; caja.dataset.p = pagina; caja.innerHTML = arriba() + P[pagina](); caja.scrollTop = y; if (pagina === 'inicio') { const f = caja.querySelector('.so-fila'), b = f.querySelector('[aria-pressed=true]'); f.scrollLeft = b.offsetLeft - (f.clientWidth - b.offsetWidth) / 2; } if (pagina === 'anillo') gira(0); if (pagina === 'sobre') rasgable(); }
+  const ve = p => { vez++; pagina = p; pintar(); };
+
+  /* ---------- Elegir, rasgar y pasar cartas ---------- */
+  let ang = 0, arrastre = null;
+  function gira(g) { ang = g; caja.querySelector('.so-rueda')?.style.setProperty('--g', g + 'deg'); }
+  const delante = () => ((Math.round(-ang / 45) % 8) + 8) % 8;
+  caja.addEventListener('pointerdown', e => { if (pagina === 'anillo' && e.target.closest('.so-anillo')) arrastre = { x: e.clientX, g: ang, m: 0 }; });
+  caja.addEventListener('pointermove', e => {
+    if (arrastre) { arrastre.m = Math.max(arrastre.m, Math.abs(e.clientX - arrastre.x)); gira(arrastre.g + (e.clientX - arrastre.x) * .3); }
+    const v = e.pointerType === 'mouse' && pagina === 'cartas' && caja.querySelector('.so-viva'); if (v) { const r = v.getBoundingClientRect(); inclina((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1); }
+  });
+  const suelta = () => { if (!arrastre) return; const m = arrastre.m; arrastre = null; if (m > 8) { gira(Math.round(ang / 45) * 45); movido = Date.now(); } }; let movido = 0;
+  addEventListener('pointerup', suelta); addEventListener('pointercancel', suelta);
+  function inclina(x, y) { const c = v => Math.max(-1, Math.min(1, v)), s = caja.style; s.setProperty('--ix', c(x).toFixed(3)); s.setProperty('--iy', c(y).toFixed(3)); }
+  // Inclinar el móvil mueve el brillo. En iPhone el navegador pide permiso la primera vez
+  let mira = false; const alInclinar = e => { if (dentro && e.gamma != null) inclina(e.gamma / 28, (e.beta - 45) / 28); };
+  function sensor() { if (mira || !window.DeviceOrientationEvent) return; mira = true; const on = () => addEventListener('deviceorientation', alInclinar); DeviceOrientationEvent.requestPermission ? DeviceOrientationEvent.requestPermission().then(r => r === 'granted' && on()).catch(() => {}) : on(); }
+  // carga() antes de cada cambio: la sincronización puede haber traído datos nuevos mientras tanto
+  function empieza() {
+    carga(); if (!total()) return ve('inicio'); const l = reparte(bolsa(cod)), nuevas = new Set(l.filter(c => !S['c' + c.id]).map(c => c.id)), coste = precio(cod, 's');
+    gasta(S, Date.now()); apunta(l, cod, coste); guarda(); // se guarda antes de abrirlo: recargar no cambia lo que toca
+    const lista = cargadas(l, 1000); ap = { l, cod, coste, nuevas, lista, i: 0, girada: false }; ve('sobre'); if (nivel(l.at(-1)) >= 4) suena('trigger');
+  }
+  function rasgable() { const s = caja.querySelector('.so-abre'); let x0 = null; s.onpointerdown = e => { x0 = e.clientX; try { s.setPointerCapture(e.pointerId); } catch { /* da igual */ } }; s.onpointermove = e => { if (x0 == null) return; const p = Math.min(1, Math.abs(e.clientX - x0) / (s.clientWidth * .55)); s.style.setProperty('--ras', p); if (p === 1) { x0 = null; rasga(); } }; s.onpointerup = s.onpointercancel = () => { x0 = null; s.style.setProperty('--ras', 0); }; }
+  async function rasga() { const v = vez, s = caja.querySelector('.so-abre'); if (!s || s.classList.contains('roto')) return; sensor(); s.classList.add('roto'); suena('ataque'); try { navigator.vibrate?.(40); } catch { /* no vibra */ } await Promise.all([new Promise(r => setTimeout(r, 750)), ap.lista]); if (v === vez && dentro) ve('cartas'); }
+  function sigue() {
+    const ult = ap.i === ap.l.length - 1; if (!ult) { ap.i++; suena('carta'); return pintar(); } if (ap.girada) return ve('fin');
+    const m = nivel(ap.l[ap.i]), b = caja.querySelector('.so-viva'); if (b.classList.contains('girada')) return; b.classList.add('girada'); suena(m >= 5 ? 'gana' : m >= 3 ? 'trigger' : 'carta'); if (m >= 5) caja.querySelector('.so-escena').classList.add('gran'); if (m >= 4) try { navigator.vibrate?.(m >= 5 ? [60, 40, 60, 40, 200] : 80); } catch { /* no vibra */ }
+    const v = vez; setTimeout(() => { if (v !== vez || !dentro || pagina !== 'cartas') return; ap.girada = true; const c = ap.l[ap.i]; caja.querySelector('.so-nombre').innerHTML = `<b>${esc(c.nombre)}</b><small>${CAT[cat(c)]}${ap.nuevas.has(c.id) ? ' · ¡Nueva!' : ''}</small>`; b.setAttribute('aria-label', `${c.nombre}. Ver todas`); }, 650);
+  }
+  function abreCaja() {
+    carga(); if (!hayCaja()) return; const coste = precio(cod, 'c'), l = [], nuevas = new Set(), b = bolsa(cod); S.b = semana(hoy());
+    for (const s of reparteCaja(b)) { for (const c of s) if (!S['c' + c.id]) nuevas.add(c.id); apunta(s, cod, coste / 24); l.push(...s); } guarda(); ap = { l, cod, coste, nuevas, caja: true };
+    const v = ++vez; pagina = 'fin'; caja.innerHTML = `${arriba()}<div class="so-escena"><h2>Abriendo 24 sobres…</h2><div class="so-24" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--n:${i}"></i>`).join('')}</div></div>`; suena('robar', 10, .16); setTimeout(() => { if (v === vez && dentro) { suena('gana'); pintar(); } }, 2300);
+  }
+  /* ---------- Carta suelta y amigos ---------- */
+  function verCarta(id) {
+    const c = a.carta(id), n = S['c' + id] || 0, k = cat(c), cs = c.set.split(':')[0], pts = S['p:' + cs] || 0, F = a.ficha;
+    F.innerHTML = `<div class="cab"><h2>${esc(c.nombre)}<small class="suave">Simulador</small></h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><div class="so-ficha${n ? '' : ' no'}">${carta(c, 1000)}</div><p>${[c.num, CAT[k]].join(' · ')}. ${n ? `Tienes ${n === 1 ? '1 copia' : `${n} copias`} en el simulador.` : 'Te falta en el simulador.'}</p>${c.precio ? `<p class="suave">En la vida real vale ${eur(c.precio)}, según Cardmarket.</p>` : ''}
+      <div class="acc varias">${n ? '' : `<button class="pri" data-puntos${pts < COSTE[k] ? ' disabled' : ''}>Conseguir por ${COSTE[k]} puntos</button>`}<button data-desea>${ico('corazon')}Añadir a mis deseos reales</button></div>${n || pts >= COSTE[k] ? '' : `<p class="suave">Tienes ${pts} puntos de ${esc(cs)}.</p>`}`;
+    F.onclick = e => { if (e.target.closest('[data-desea]')) return a.desea(id); if (!e.target.closest('[data-puntos]')) return a.comunes(e); carga(); if ((S['p:' + cs] || 0) < COSTE[k]) return; S['p:' + cs] -= COSTE[k]; S['c' + id] = (S['c' + id] || 0) + 1; guarda(); suena('trigger'); F.close(); pintar(); avisar('Carta añadida a tu álbum del simulador'); };
+    a.mostrar();
+  }
+  async function buscaAmigos() {
+    if (!a.conCuenta || !a.quien()) return; amigos = null; const l = await Promise.all(a.mis().amigos.slice(0, 30).map(async x => { try { const d = await a.traer(x), s = d?.s?.map(a.carta).filter(c => c?.img && c.num && c.idioma === 'EN'); if (!s || s.length < SUELTAS) return null; const c = s[0].set.split(':')[0]; return sets.some(y => y[0] === c) ? { a: x, cod: c, l: s } : null; } catch { return null; } }));
+    amigos = l.filter(Boolean); if (pagina === 'amigos') pintar();
+  }
+  // Se esperan las imágenes un momento, para que al girar no salga la carta en negro
+  const cargadas = (l, t) => Promise.race([Promise.all(l.map(c => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = fotoEn(c, t); }))), new Promise(r => setTimeout(r, 4000))]);
+  async function ciegas(i) { const x = amigos[i], v = vez; if (!x || S.k === hoy()) return; const l = [...x.l].sort((p, q) => nivel(q) - nivel(p) || (q.precio || 0) - (p.precio || 0)).slice(0, SUELTAS); for (let j = l.length - 1; j > 0; j--) { const k = Math.floor(Math.random() * (j + 1)); [l[j], l[k]] = [l[k], l[j]]; } await cargadas(l, 400); if (v !== vez || !dentro) return; ap = { l, de: x.a, sale: null }; ve('ciegas'); }
+  function elige(i) {
+    carga(); if (ap.sale != null || S.k === hoy()) return; const c = ap.l[i]; ap.sale = i; S.k = hoy(); S['c' + c.id] = (S['c' + c.id] || 0) + 1; if ((c.precio || 0) > (a.carta(S.mc)?.precio || 0)) S.mc = c.id; guarda(); const b = caja.querySelectorAll('.so-cinco .so-viva'); b[i].classList.add('girada', 'mia'); b.forEach(x => { x.disabled = true; }); suena(nivel(c) >= 4 ? 'gana' : 'trigger');
+    const v = vez; setTimeout(() => { if (v !== vez || !dentro) return; b.forEach(x => x.classList.add('girada')); setTimeout(() => { if (v === vez && dentro) { ap.ver = true; pintar(); } }, 700); }, 1300);
+  }
+  const comparte = () => { const c = ap.l.reduce((x, y) => nivel(y) > nivel(x) || nivel(y) === nivel(x) && (y.precio || 0) > (x.precio || 0) ? y : x); a.postal({ antes: 'Me ha tocado en el simulador', grande: c.nombre, debajo: `${c.num} · ${CAT[cat(c)]} · No es una carta real`, cartas: [c], sim: true }); };
+
+  caja.addEventListener('change', e => { if (e.target.id === 'so-set') { cod = e.target.value; localStorage.setItem('op-sim-set', cod); pintar(); } });
+  caja.addEventListener('click', e => {
+    const b = e.target.closest('button,[data-s]'); if (!b || b.disabled) return; despierta(); const d = b.dataset;
+    if (d.set) { cod = d.set; localStorage.setItem('op-sim-set', cod); return pintar(); } if (d.carta) return verCarta(Number(d.carta)); if (d.amigo) return ciegas(Number(d.amigo)); if (d.ciega) return elige(Number(d.ciega));
+    if (d.sobre) { if (Date.now() - movido < 250) return; let dif = (-45 * d.sobre - ang) % 360; if (dif > 180) dif -= 360; if (dif < -180) dif += 360; return Number(d.sobre) === delante() ? empieza() : gira(ang + dif); }
+    const s = d.s || e.target.closest('[data-s]')?.dataset.s; if (!s) return;
+    if (s === 'salir') return history.state?.sobres ? history.back() : cerrar(); if (s === 'sonido') { cambiaSonido(); b.outerHTML = `<button data-s="sonido" aria-label="${conSonido() ? 'Quitar el sonido' : 'Poner el sonido'}">${ico(conSonido() ? 'sonido' : 'mudo')}</button>`; return; }
+    if (s === 'entrar') return a.pedirCuenta(() => { carga(); pintar(); buscaAmigos(); }); if (s === 'este') return empieza(); if (s === 'rasga') return rasga(); if (s === 'sigue') return sigue(); if (s === 'todas') return ve('fin'); if (s === 'caja') return abreCaja(); if (s === 'comparte') return comparte();
+    if (s === 'amigos') { ve('amigos'); return buscaAmigos(); } if (s === 'inicio') { carga(); recoge(); } if (s === 'anillo' && !total()) return ve('inicio'); ve(s);
+  });
+  caja.addEventListener('keydown', e => { if (pagina === 'anillo' && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); gira(ang + (e.key === 'ArrowLeft' ? 45 : -45)); } });
+
+  /* ---------- Entrar y salir ---------- */
+  async function abrir() {
+    if (dentro) return; dentro = true; history.pushState({ sobres: 1 }, '', location.pathname + '#sobres'); caja.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('en-sobres')));
+    pagina = 'inicio'; caja.innerHTML = `${arriba()}<p class="so-carga">Preparando los sobres…</p>`;
+    try {
+      rar = (await a.datos()).rar; if (!rar || !a.cartas().length) throw 0;
+      if (!sets.length) { const m = new Map(); for (const c of a.cartas()) if (c.idioma === 'EN' && /^(OP|EB)\d\d[^:]*:/.test(c.set)) m.set(c.set.split(':')[0], c.set); const n = c => -Math.max(...a.cartas().filter(y => y.idioma === 'EN' && y.set.startsWith(c + ':')).slice(0, 9).map(y => y.id)); sets = [...m].filter(([c]) => { const b = bolsa(c); return b.C.length >= 7 && (b.UC.length >= 3 || b.C.length >= 10) && b.R.length >= 2; }).map(x => [n(x[0]), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]); }
+      if (!sets.length) throw 0; if (!sets.some(x => x[0] === cod)) cod = sets[0][0];
+    } catch { if (dentro) caja.innerHTML = `${arriba()}<p class="so-carga">No se han podido cargar los sobres. Comprueba la conexión y vuelve a entrar.</p>`; return; }
+    if (!dentro) return; carga(); recoge(); pintar();
+    if (!localStorage.getItem('op-sim-visto')) { a.ficha.innerHTML = `<div class="cab"><h2>Esto es un juego</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><p>Las cartas que saques aquí <b>no son reales</b>, no se añaden a tu colección y no suman nada a lo que vale.</p><p>Tienes 2 sobres al día y una caja a la semana. Todo es gratis y nunca se podrá pagar por abrir más.</p><div class="acc"><button class="pri" data-cerrar>Entendido</button></div>`; a.ficha.onclick = a.comunes; a.mostrar(); localStorage.setItem('op-sim-visto', '1'); }
+  }
+  function cerrar() { dentro = false; vez++; removeEventListener('deviceorientation', alInclinar); mira = false; document.documentElement.classList.remove('en-sobres'); setTimeout(() => { if (!dentro) { caja.hidden = true; caja.innerHTML = ''; } }, 420); }
+  addEventListener('popstate', () => { if (dentro && !history.state?.sobres) cerrar(); });
+  return {
+    abrir,
+    // Lo que se ve en el perfil público: el día y las cartas del último sobre bueno
+    publico: () => { const s = a.mis().sim, l = Array.from({ length: CARTAS }, (_, i) => s['u' + i]).filter(Boolean); return l.length >= SUELTAS ? l : null; },
+    tira() { const s = a.quien() ? a.mis().sim : lee(), n = quedan(s, Date.now()) + (s.x || 0); return `<button class="reto-tira so-tira" data-sobres>${ico('sobre')}<span><b>Simulador de sobres</b><small>${n === 1 ? 'Te queda 1 sobre' : n ? `Te quedan ${n} sobres` : 'Un juego aparte, con su propio álbum'}</small></span></button>`; }
+  };
+}

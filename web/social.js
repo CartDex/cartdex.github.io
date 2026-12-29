@@ -14,12 +14,12 @@ export function iniciarSocial(x) {
   const URLde = a => `${location.origin}${location.pathname}#u=${a}`, cab = (t, s = '') => `<div class="cab"><h2>${t}${s && `<small class="suave">${s}</small>`}</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>`;
   async function traer(a, fresco) {
     const c = cache.get(a); if (c && !fresco && Date.now() - c.t < 3e5) return c.d; const d = await x.cuenta.verPublico(a); let r = null;
-    if (d) { const v = perfil.leerPublico(d.p); r = v && { v, f: /^\d{4}-\d\d-\d\d$/.test(d.f) ? d.f : '', cartas: Array.isArray(d.r) ? leerCartas(d.r) : null, liga: Array.isArray(d.l) ? leerLiga(d.l) : null }; }
+    if (d) { const v = perfil.leerPublico(d.p); r = v && { v, f: /^\d{4}-\d\d-\d\d$/.test(d.f) ? d.f : '', cartas: Array.isArray(d.r) ? leerCartas(d.r) : null, liga: Array.isArray(d.l) ? leerLiga(d.l) : null, s: Array.isArray(d.s) ? d.s.filter(Number.isInteger).slice(0, 12) : null }; }
     cache.set(a, { t: Date.now(), d: r }); return r;
   }
   /* ---------- Mi perfil público ---------- */
   let pub = null, reloj, ultimo = 0;
-  function datosPublicos() { const m = [...x.mias()].map(([i, n]) => [i, n]); return { p: perfil.publico(), f: new Date().toISOString().slice(0, 10), ...(P().noCmp ? {} : { r: m }), ...(P().liga ? { l: publica(x.mis().partidas) } : {}) }; }
+  function datosPublicos() { const m = [...x.mias()].map(([i, n]) => [i, n]); return { p: perfil.publico(), f: new Date().toISOString().slice(0, 10), ...(P().noCmp ? {} : { r: m }), ...(P().liga ? { l: publica(x.mis().partidas) } : {}), ...(x.sobre() && { s: x.sobre() }) }; }
   // Se sube solo cuando algo ha cambiado, y como mucho una vez cada 30 segundos
   async function publicar(ya) {
     const q = x.quien(), a = P().alias; if (!q || !a || !x.hay()) return; const k = 'op-pub-' + q.uid, d = datosPublicos(), s = JSON.stringify([a, d]); let h = 0; for (let i = 0; i < s.length; i++) h = Math.imul(h, 31) + s.charCodeAt(i) | 0; h = `${a} ${h} ${s.length}`;
@@ -88,5 +88,5 @@ export function iniciarSocial(x) {
   $('#v-otra').addEventListener('submit', e => { if (e.target.id !== 'f-amigo') return; e.preventDefault(); ver(e.target.a.value); });
   function desdeEnlace() { if (!location.hash.startsWith('#u=') || !x.hay()) return false; let a = ''; try { a = decodeURIComponent(location.hash.slice(3)); } catch { /* no vale */ } history.replaceState(null, '', location.pathname); if (!x.cuenta) return false; ver(a); return true; }
   addEventListener('hashchange', desdeEnlace);
-  return { pintar, publicar, desdeEnlace, ver, quitar };
+  return { pintar, publicar, desdeEnlace, ver, quitar, traer };
 }

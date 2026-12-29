@@ -29,9 +29,10 @@ const COLORES = { Red: 'R', Green: 'G', Blue: 'B', Purple: 'P', Black: 'K', Yell
 // Datos que faltan en TCGplayer
 const ARREGLOS = { 'OP17-064': { Color: 'Purple' }, 'OP16-019': { Color: 'Red' }, 'OP16-020': { Color: 'Red' } };
 export function reglas(productos, bloques) {
-  const mejor = new Map(), textos = new Map(), ATR = 'Slash|Strike|Ranged|Wisdom|Special';
+  const mejor = new Map(), textos = new Map(), rar = {}, ATR = 'Slash|Strike|Ranged|Wisdom|Special';
   for (const p of productos) {
     const e = Object.fromEntries((p.extendedData || []).map(x => [x.name, x.value])), n = (e.Number || '').trim();
+    if (NUM.test(n) && !rar[n] && ['C', 'UC', 'R', 'SR', 'SEC', 'L'].includes(e.Rarity)) rar[n] = e.Rarity; // la usa el simulador de sobres
     if (NUM.test(n) && e.CardType) textos.set(n, `${textos.get(n) || ''} ${limpio(e.Description).replace(/Disclaimer:.*/, '')}`), mejor.set(n, { ...e, ...mejor.get(n), nombre: mejor.get(n)?.nombre || p.name });
   }
   const tipos = [...new Set([...mejor.values()].flatMap(e => (e.Subtypes || '').split(';').map(s => s.trim()).filter(Boolean)))].sort(), iT = new Map(tipos.map((t, i) => [t.toLowerCase(), i]));
@@ -56,7 +57,7 @@ export function reglas(productos, bloques) {
       if (!solo && !ev && !co) console.warn('Líder con regla de mazo desconocida:', n);
     }
   }
-  return { tipos, cartas, extra };
+  return { tipos, cartas, extra, rar };
 }
 
 /* ---------- Prohibidas y parejas prohibidas vigentes ---------- */
