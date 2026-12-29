@@ -864,7 +864,7 @@ function irA(v) {
   uso.abre(v === 'otra' ? paginaOtra : v);
   for (const b of document.querySelectorAll('nav [data-v]')) { const si = b.dataset.v === v; si ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); $('#v-' + b.dataset.v).hidden = !si; }
   $('#v-perfil').hidden = v !== 'perfil'; v === 'perfil' ? $('#b-yo').setAttribute('aria-current', 'page') : $('#b-yo').removeAttribute('aria-current');
-  if (v === 'perfil' && !matchMedia('(min-width:900px)').matches) document.querySelector('nav [data-v=portafolio]').setAttribute('aria-current', 'page');
+  if ((v === 'perfil' || v === 'otra') && !matchMedia('(min-width:900px)').matches) document.querySelector('nav [data-v=portafolio]').setAttribute('aria-current', 'page');
   $('#v-empezar').hidden = v !== 'empezar'; $('#v-otra').hidden = v !== 'otra'; if (v !== 'escanear' && flujo) apagar();
   scrollTo(0, 0); if (v === 'mazos') mazos.pintar(); if (v === 'sellado') colector.tienda(); if (v === 'buscar') { buscar(); if (matchMedia('(hover:hover)').matches) $('#q').focus(); }
 }
@@ -908,6 +908,7 @@ const combate = iniciarCombate({ usa: k => uso.abre(k), fallo: () => avisarFallo
   // Partida del combate al diario. Devuelve si se ha podido apuntar
   apuntar: p => { if (!libre()) return false; const m = mis.mazos.find(z => z.m === p.m); mis.partidas.push({ v: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), m: m ? m.m : 'l' + p.l.toLowerCase().replace(/\W/g, ''), l: p.l, nombre: String(p.nombre || '').slice(0, 40), r: p.r, p: p.p, g: p.g, f: Date.now(), nota: '', o: p.o, ...(p.u && p.a && { u: p.u, a: p.a }) }); guardar(); return true; }, alias: () => libre() && mis.perfil.liga ? mis.perfil.alias : '',
   borrarMazo: id => { mis.mazos = mis.mazos.filter(m => m.m !== id); guardar('Mazo borrado'); }, apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '', pedirCuenta: (crear, luego) => pedirCuenta(luego, crear) });
+$('#b-mas-p').onclick = e => { const b = e.currentTarget, si = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', si); $('#mas-p').classList.toggle('todo', si); b.querySelector('b').textContent = si ? 'Menos' : 'Más'; b.querySelector('use').setAttribute('href', si ? '#i-menos' : '#i-mas'); };
 $('#b-combate').onclick = () => { uso.abre('combate'); if (flujo) apagar(); combate.abrir(); };
 /* ---------- Simulador de sobres: otra zona aparte ---------- */
 const sobres = iniciarSobres({ $, esc, ico, eur, fotoEn, avisar, ficha, mostrar: () => mostrar(), comunes: e => comunes(e), cartas: () => cartas, carta: id => porId.get(id), productos: () => [...productos.values()], datos: () => mazos.datos(), mis: () => mis, guardar: () => guardar(), quien: libre, conCuenta: !!cuenta, esAdmin: () => cuenta?.quien ? cuenta.esAdmin() : Promise.resolve(false), reto: f => { let v = 0; try { v = leerRetos(JSON.parse(localStorage.getItem('op-retos')))[f] || 0; } catch { /* sin datos */ } return Math.max(v, libre() && mis.retos[f] || 0); },
@@ -1235,7 +1236,8 @@ else if (!social?.desdeEnlace() && !verLista()) {
   const n = Object.entries(mis.alertas).filter(cumplida).length;
   if (!poseidas().size && !localStorage.getItem('op-visto') && !ficha.open) { portadaDemo(); nuevo.visto(); }
   else if (n) avisar(n === 1 ? 'Se ha cumplido un aviso de precio' : `Se han cumplido ${n} avisos de precio`, 'Ver', () => { vista = 'avisos'; pintarPortafolio(); irA('portafolio'); });
-  else if (nuevo.toca() && !ficha.open) avisar('Hay novedades en CartDex', 'Ver', nuevo.abrir);
+  // Si hay una recompensa a la vista, las novedades esperan a que se cierre
+  else if (nuevo.toca() && !ficha.open) setTimeout(function avisa(n) { const p = $('#premio'); if (p && !p.hidden || !$('#toast').hidden) return n && setTimeout(avisa, 2000, n - 1); if (!document.querySelector('dialog[open]') && !enCombate()) avisar('Hay novedades en CartDex', 'Ver', nuevo.abrir); }, 1500, 10);
   else if (libre() && poseidas().size && novedades.toca()) { novedades.visto(); avisar('Tu resumen de la semana está listo', 'Ver', () => abrirOtra('semana')); }
 }
 setTimeout(() => { mercado?.mirar(); push.repasa(); }, 4000); setTimeout(() => social?.mirarInvitaciones(true, true), 9000);
