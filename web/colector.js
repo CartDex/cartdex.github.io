@@ -40,7 +40,8 @@ export function iniciarColector(x) {
 
   /* ---------- Producto sellado ---------- */
   const imgS = p => p?.img ? `<img src="https://tcgplayer-cdn.tcgplayer.com/product/${p.img}_in_200x200.jpg" alt="" loading="lazy">` : `<span class="sin caja">${esc(p?.set || CLASES[p?.clase] || '')}</span>`;
-  const datosS = p => [CLASES[p.clase], p.set, p.idioma].filter(Boolean).map(esc).join(' · ');
+  const claseS = p => p.clase === 'c' && /\bcase\b/i.test(p.nombre) ? 'Lote de cajas' : CLASES[p.clase];
+  const datosS = p => [claseS(p), p.set, p.idioma].filter(Boolean).map(esc).join(' · ');
   const filaS = (p, der, extra = '', attr = 'elige') => `<button class="carta sellado" data-${attr}="${p.id}">${imgS(p)}<span class="t"><b>${esc(p.nombre)}</b><small>${datosS(p)}</small>${extra}</span><span class="p">${der}</span></button>`;
   function pintarSellado() {
     const l = [...x.mis().sellado].sort((a, b) => valorS(b) - valorS(a)), con = l.filter(v => v.pagado != null && x.producto(v.id)?.precio), g = suma(con, v => valorS(v) - v.pagado * v.n), n = suma(l, v => v.n);
@@ -69,7 +70,7 @@ export function iniciarColector(x) {
     const rej = l => `<div class="rejilla s-rej">${l.map(p => tarjeta(p, mios.get(p.id))).join('')}</div>`, nada = '<p class="suave">Nada coincide. Prueba con otro nombre o cambia el idioma.</p>';
     if (!S.clase && !t.trim() && o === 'nuevo') caja.innerHTML = Object.entries(PL).map(([k, v]) => { const l = hay(k).sort((a, b) => !a.img - !b.img || b.id - a.id); return l.length ? `<div class="s-cab"><h2>${v}</h2><button class="llano" data-clase="${k}" aria-label="Ver todo: ${v}">Ver todo (${l.length})</button></div>${rej(l.slice(0, grande.matches ? 8 : 4))}` : ''; }).join('') || nada;
     else { const l = hay(S.clase).sort(orden); caja.innerHTML = l.length ? `${rej(l.slice(0, S.tope))}${l.length > S.tope ? `<div class="acc"><button data-hacer="mas">Ver más (${l.length - S.tope})</button></div>` : ''}` : nada; }
-    caja.insertAdjacentHTML('beforeend', '<p class="suave">Precio de tendencia en Cardmarket. Toca un producto para guardarlo o verlo allí.</p>');
+    caja.insertAdjacentHTML('beforeend', '<p class="suave">Precio de tendencia en Cardmarket. Toca un producto para apuntar que lo tienes.</p>');
   }
   $('#v-sellado').addEventListener('click', e => {
     const b = e.target.closest('[data-lado],[data-clase],[data-sello],[data-hacer]'); if (!b) return; const d = b.dataset;
@@ -86,12 +87,12 @@ export function iniciarColector(x) {
   }
   function formSellado(id, dentro) {
     const p = x.producto(id), v = x.mis().sellado.find(s => s.id === id), nombre = p?.nombre || v?.nombre || String(id);
-    ficha.innerHTML = `${cab(esc(nombre), p ? datosS(p) : 'Ya no aparece en Cardmarket')}<div class="det-s">${imgS(p)}<div><p class="precio">${p?.precio ? eur(p.precio) : 'Sin precio'}</p><small class="suave">Tendencia en Cardmarket</small></div></div>
-      <form><div class="campos"><label>Cantidad<input name="n" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="${v?.n || 1}"></label><label>Pagado por unidad (€)<input name="pagado" inputmode="decimal" placeholder="Opcional" value="${dec(v?.pagado)}"></label></div>
-      <div class="acc varias"><button class="pri">${v ? 'Guardar cambios' : 'Añadir'}</button>${v ? '<button type="button" data-quitar>Quitar</button>' : dentro ? '' : '<button type="button" data-atras>Buscar otro</button>'}<a class="btn" target="_blank" rel="noopener" href="https://www.cardmarket.com/es/OnePiece/Products?idProduct=${id}">Ver en Cardmarket</a></div></form>${v ? '<p class="suave">Si lo has abierto, baja la cantidad o quítalo, y añade a tu portafolio las cartas que te hayan salido.</p>' : ''}`;
+    ficha.innerHTML = `${cab(esc(nombre), p ? datosS(p) : 'Ya no aparece en Cardmarket')}<div class="det-s">${imgS(p)}<div><p class="precio">${p?.precio ? eur(p.precio) : 'Sin precio'}</p><small class="suave">${p?.precio ? 'Lo que vale ahora, según Cardmarket' : 'Cardmarket no da precio ahora mismo'}</small></div></div>
+      <form class="s-tengo"><h3>${v ? 'Lo tienes apuntado' : '¿Lo tienes en casa?'}</h3><p class="suave">${v ? 'Cambia los datos si has conseguido más o has abierto alguno.' : 'Apúntalo para saber cuánto vale tu colección. Aquí no se compra ni se paga nada.'}</p><div class="campos"><label>¿Cuántos tienes?<input name="n" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="${v?.n || 1}"></label><label>Lo que te costó cada uno (€)<input name="pagado" inputmode="decimal" placeholder="Opcional" value="${dec(v?.pagado)}"></label></div>
+      <div class="acc varias"><button class="pri">${v ? 'Guardar cambios' : 'Lo tengo, apuntar'}</button>${v ? '<button type="button" data-quitar>Quitar</button>' : dentro ? '' : '<button type="button" data-atras>Buscar otro</button>'}</div></form><p class="s-cm"><a target="_blank" rel="noopener" href="https://www.cardmarket.com/es/OnePiece/Products?idProduct=${id}">Comprobar el precio en la web de Cardmarket</a></p>${v ? '<p class="suave">Si lo has abierto, baja la cantidad o quítalo, y añade a tu portafolio las cartas que te hayan salido.</p>' : ''}`;
     const f = ficha.querySelector('form');
     ficha.onclick = e => { if (e.target.closest('[data-atras]')) return nuevoSellado(); if (e.target.closest('[data-quitar]')) { const m = x.mis(); m.sellado = m.sellado.filter(s => s.id !== id); ficha.close(); return guardar(`Quitado: ${nombre}`); } comunes(e); };
-    f.onsubmit = e => { e.preventDefault(); if (!x.quien()) return x.pedirCuenta(); const pg = leerEuros(f.pagado); if (pg === undefined) return; const m = x.mis(), s = m.sellado.find(s => s.id === id), d = { n: Number(f.n.value), pagado: pg }; s ? Object.assign(s, d) : m.sellado.push({ id, ...d, alta: Date.now(), nombre }); ficha.close(); guardar(s ? 'Cambios guardados' : `Añadido: ${nombre}`); };
+    f.onsubmit = e => { e.preventDefault(); if (!x.quien()) return x.pedirCuenta(); const pg = leerEuros(f.pagado); if (pg === undefined) return; const m = x.mis(), s = m.sellado.find(s => s.id === id), d = { n: Number(f.n.value), pagado: pg }; s ? Object.assign(s, d) : m.sellado.push({ id, ...d, alta: Date.now(), nombre }); ficha.close(); guardar(s ? 'Cambios guardados' : `Apuntado: ${nombre}`); };
     mostrar();
   }
 
