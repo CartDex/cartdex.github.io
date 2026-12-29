@@ -4,3 +4,6 @@ node_modules/
 
 historial/
 .productos.json
+web/carta/
+web/cartas/
+web/sitemap.xml

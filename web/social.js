@@ -1,4 +1,5 @@
 // Amigos: perfiles públicos y comparación de repetidas y faltantes. Solo compara, no gestiona cambios.
+import { publica, leer as leerLiga, tabla, mesDe } from './liga.js';
 export const ALIAS = /^[a-z0-9._-]{3,20}$/;
 export const limpiarAlias = t => String(t || '').trim().toLowerCase().replace(/^@/, '');
 // Lista [[carta, cantidad]] que ha podido escribir cualquiera
@@ -13,12 +14,12 @@ export function iniciarSocial(x) {
   const URLde = a => `${location.origin}${location.pathname}#u=${a}`, cab = (t, s = '') => `<div class="cab"><h2>${t}${s && `<small class="suave">${s}</small>`}</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>`;
   async function traer(a, fresco) {
     const c = cache.get(a); if (c && !fresco && Date.now() - c.t < 3e5) return c.d; const d = await x.cuenta.verPublico(a); let r = null;
-    if (d) { const v = perfil.leerPublico(d.p); r = v && { v, f: /^\d{4}-\d\d-\d\d$/.test(d.f) ? d.f : '', cartas: Array.isArray(d.r) ? leerCartas(d.r) : null }; }
+    if (d) { const v = perfil.leerPublico(d.p); r = v && { v, f: /^\d{4}-\d\d-\d\d$/.test(d.f) ? d.f : '', cartas: Array.isArray(d.r) ? leerCartas(d.r) : null, liga: Array.isArray(d.l) ? leerLiga(d.l) : null }; }
     cache.set(a, { t: Date.now(), d: r }); return r;
   }
   /* ---------- Mi perfil público ---------- */
   let pub = null, reloj, ultimo = 0;
-  function datosPublicos() { const m = [...x.mias()].map(([i, n]) => [i, n]); return { p: perfil.publico(), f: new Date().toISOString().slice(0, 10), ...(P().noCmp ? {} : { r: m }) }; }
+  function datosPublicos() { const m = [...x.mias()].map(([i, n]) => [i, n]); return { p: perfil.publico(), f: new Date().toISOString().slice(0, 10), ...(P().noCmp ? {} : { r: m }), ...(P().liga ? { l: publica(x.mis().partidas) } : {}) }; }
   // Se sube solo cuando algo ha cambiado, y como mucho una vez cada 30 segundos
   async function publicar(ya) {
     const q = x.quien(), a = P().alias; if (!q || !a || !x.hay()) return; const k = 'op-pub-' + q.uid, d = datosPublicos(), s = JSON.stringify([a, d]); let h = 0; for (let i = 0; i < s.length; i++) h = Math.imul(h, 31) + s.charCodeAt(i) | 0; h = `${a} ${h} ${s.length}`;
@@ -28,14 +29,14 @@ export function iniciarSocial(x) {
   function formAlias() {
     const p = P(), ya = p.alias; ficha.innerHTML = `${cab(ya ? 'Mi perfil público' : 'Activar mi perfil público')}<p>Cualquiera que sepa tu nombre público podrá ver tu perfil, siempre al día: nombre, vitrina, medallas, logros y números. <b>Nunca se ve lo que pagaste, tus ventas ni tu correo.</b></p>
       <form><div class="campos una"><label>Nombre público<input name="alias" required maxlength="20" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="Por ejemplo: zoro92" value="${esc(ya || x.quien()?.usuario || '')}"></label></div>
-      <label class="rapido"><span>Dejar que comparen cartas<small>Se verá qué cartas tienes y cuántas repetidas</small></span><input type="checkbox" role="switch" name="cmp"${p.noCmp ? '' : ' checked'}></label><p class="suave">${p.valor ? 'También se ve cuánto vale tu colección, porque lo tienes activado en tu perfil. ' : ''}Las imágenes que has subido no salen: en su lugar se ven tus cartas.</p>
+      <label class="rapido"><span>Dejar que comparen cartas<small>Se verá qué cartas tienes y cuántas repetidas</small></span><input type="checkbox" role="switch" name="cmp"${p.noCmp ? '' : ' checked'}></label><label class="rapido"><span>Jugar la liga entre amigos<small>Se verán tus partidas privadas: contra quién, qué día y quién ganó</small></span><input type="checkbox" role="switch" name="liga"${p.liga || !ya || x.unirse ? ' checked' : ''}></label><p class="suave">${p.valor ? 'También se ve cuánto vale tu colección, porque lo tienes activado en tu perfil. ' : ''}Las imágenes que has subido no salen: en su lugar se ven tus cartas.</p>
       <p class="baja" role="alert" hidden></p><div class="acc varias"><button class="pri">${ya ? 'Guardar' : 'Activar'}</button>${ya ? '<button type="button" class="baja" data-apagar>Dejar de ser público</button>' : ''}</div></form>`;
     const f = ficha.querySelector('form'), e = f.querySelector('[role=alert]'), b = f.querySelector('.pri'), mal = t => { e.textContent = t + '.'; e.hidden = false; b.disabled = false; };
     ficha.onclick = async y => { if (!y.target.closest('[data-apagar]')) return comunes(y); try { await x.cuenta.despublicar(P().alias); P().alias = ''; localStorage.removeItem('op-pub-' + x.quien().uid); ficha.close(); guardar(); pintar(); avisar('Tu perfil ya no es público'); } catch (z) { mal(z.message); } };
     f.onsubmit = async y => {
       y.preventDefault(); if (!x.quien()) return; e.hidden = true; b.disabled = true; const a = limpiarAlias(f.alias.value); if (!ALIAS.test(a)) return mal('Entre 3 y 20 caracteres: letras sin acentos, números, puntos o guiones');
-      const antes = P().alias, no = P().noCmp; P().alias = a; P().noCmp = f.cmp.checked ? 0 : 1;
-      try { await publicar(true); if (antes && antes !== a) await x.cuenta.despublicar(antes).catch(() => {}); } catch (z) { P().alias = antes; P().noCmp = no; return mal(z.message); }
+      const antes = P().alias, no = P().noCmp, li = P().liga; P().alias = a; P().noCmp = f.cmp.checked ? 0 : 1; P().liga = f.liga.checked ? 1 : 0;
+      try { await publicar(true); if (antes && antes !== a) await x.cuenta.despublicar(antes).catch(() => {}); } catch (z) { P().alias = antes; P().noCmp = no; P().liga = li; return mal(z.message); }
       ficha.close(); guardar(); pintar(); avisar(antes ? 'Guardado' : 'Tu perfil ya es público');
     };
     mostrar();
@@ -47,8 +48,19 @@ export function iniciarSocial(x) {
     const c = $('#amigos'); if (!c) return; if (!x.quien()) { c.innerHTML = x.muro(); return; } const a = P().alias, l = x.mis().amigos;
     c.innerHTML = `<div class="panel publico">${a ? `<p><b>Tu nombre público es @${esc(a)}</b><small class="suave">${P().noCmp ? 'No dejas comparar tus cartas' : 'Tus amigos pueden comparar cartas contigo'}${pub ? `. No se ha podido actualizar: ${esc(pub)}` : ''}</small></p><div class="acc varias"><button data-compartir-yo class="pri">Compartir</button><button data-alias>Cambiar</button></div>` : `<p><b>Tu perfil es privado</b><small class="suave">Actívalo para que tus amigos te encuentren y comparen cartas contigo.</small></p><div class="acc"><button class="pri" data-alias>Activar perfil público</button></div>`}</div>
       <form id="f-amigo"><input name="a" placeholder="Nombre público de tu amigo" autocapitalize="none" spellcheck="false" autocomplete="off" maxlength="21" aria-label="Nombre público de tu amigo" required><button class="pri">Buscar</button></form>
-      <h2 class="sub">Mis amigos <small>${l.length}</small></h2><div class="amigos">${l.map(i => `<button class="amigo" data-ver="${esc(i)}"><span class="suave">@${esc(i)}</span></button>`).join('') || '<p class="suave">Todavía no sigues a nadie. Pídele a un amigo su nombre público y búscalo aquí. No se le avisa de que lo añades.</p>'}</div>`;
+      <div id="liga"></div><h2 class="sub">Mis amigos <small>${l.length}</small></h2><div class="amigos">${l.map(i => `<button class="amigo" data-ver="${esc(i)}"><span class="suave">@${esc(i)}</span></button>`).join('') || '<p class="suave">Todavía no sigues a nadie. Pídele a un amigo su nombre público y búscalo aquí. No se le avisa de que lo añades.</p>'}</div>`;
+    pintarLiga(c.querySelector('#liga'));
     for (const b of c.querySelectorAll('.amigo')) traer(b.dataset.ver).then(d => { if (d) b.innerHTML = perfil.mini(d.v, '@' + b.dataset.ver, d.cartas ? (k => `${k.tiene.length} repetidas que te faltan · ${k.tengo.length} tuyas que le faltan`)(comparar(x.mias(), d.cartas)) : 'No comparte sus cartas'); else b.innerHTML = `<span><b>@${esc(b.dataset.ver)}</b><small>Ya no es público</small></span>`; }, e => { b.innerHTML = `<span><b>@${esc(b.dataset.ver)}</b><small>${esc(e.message)}</small></span>`; });
+  }
+  /* ---------- Liga ---------- */
+  let mes = true;
+  async function pintarLiga(c) {
+    const yo = P().alias, cab = `<h2 class="sub">Liga entre amigos</h2>`; if (!yo || !P().liga) { c.innerHTML = `${cab}<div class="panel publico"><p><b>Clasificación con vuestras partidas privadas</b><small class="suave">Ganar da 3 puntos y perder, 1. Se apunta sola al terminar cada partida de Combate y empieza de cero cada mes.</small></p><div class="acc"><button class="pri" data-alias="liga">Unirme a la liga</button></div></div>`; return; }
+    c.innerHTML = `${cab}<p class="suave">Cargando la clasificación…</p>`; const am = x.mis().amigos.filter(i => i !== yo), r = await Promise.all(am.map(i => traer(i).then(d => [i, d], () => [i, null]))); if (!c.isConnected) return;
+    const gente = new Map([[yo, leerLiga(publica(x.mis().partidas))], ...r.filter(y => y[1]?.liga).map(([i, d]) => [i, d.liga])]), nom = new Map(r.filter(y => y[1]).map(([i, d]) => [i, d.v.nombre])), t = tabla(gente, mes ? mesDe() : ''), fuera = am.length - (gente.size - 1), hay = t.filas.some(f => f.g + f.p);
+    c.innerHTML = `${cab}<div class="idioma"><button data-liga="1" aria-pressed="${mes}">Este mes</button><button data-liga="0" aria-pressed="${!mes}">Siempre</button></div>
+      ${gente.size < 2 ? '<p class="suave">Todavía no hay nadie más. Añade abajo a tus amigos y pídeles que se unan a la liga desde esta misma página.</p>' : `<ol class="liga">${t.filas.map((f, i) => `<li class="${f.k === yo ? 'yo' : ''}"><i>${hay ? i + 1 : '–'}</i><span><b>${esc(f.k === yo ? 'Tú' : nom.get(f.k) || f.k)}</b><small>@${esc(f.k)} · ${f.g} ${f.g === 1 ? 'ganada' : 'ganadas'}, ${f.p} ${f.p === 1 ? 'perdida' : 'perdidas'}</small></span><strong>${f.pts}<small> pts</small></strong></li>`).join('')}</ol>${hay ? '' : '<p class="suave">Aún no hay partidas. Jugad una privada en Combate y saldrá aquí.</p>'}`}
+      ${t.espera ? `<p class="suave">${t.espera === 1 ? '1 partida espera' : `${t.espera} partidas esperan`} a que tu rival abra CartDex para confirmarla.</p>` : ''}${fuera > 0 && gente.size > 1 ? `<p class="suave">${fuera === 1 ? '1 amigo no juega' : `${fuera} amigos no juegan`} la liga.</p>` : ''}<p class="suave">Solo cuentan las partidas privadas entre personas de esta lista, con la liga activada y confirmadas por los dos.</p>`;
   }
   async function ver(a) {
     a = limpiarAlias(a); if (!ALIAS.test(a)) return avisar('Ese nombre no es válido'); ficha.innerHTML = `${cab('@' + a)}<p class="suave">Buscando…</p>`; ficha.onclick = comunes; mostrar(); let d;
@@ -72,7 +84,7 @@ export function iniciarSocial(x) {
     };
     ficha.onclick = e => { const b = e.target.closest('button'); if (b?.dataset.lado) { lado = b.dataset.lado; tope = 40; return dibujar(); } if (b && 'mas' in b.dataset) { tope += 100; return dibujar(); } if (b && 'volver' in b.dataset) return ver(a); comunes(e); }; dibujar(); mostrar();
   }
-  $('#v-otra').addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (!d) return; if ('alias' in d) formAlias(); if ('compartirYo' in d) compartir(); if (d.ver) ver(d.ver); });
+  $('#v-otra').addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (!d) return; if (d.liga) { mes = d.liga === '1'; return pintarLiga($('#liga')); } if ('alias' in d) { x.unirse = d.alias === 'liga'; formAlias(); } if ('compartirYo' in d) compartir(); if (d.ver) ver(d.ver); });
   $('#v-otra').addEventListener('submit', e => { if (e.target.id !== 'f-amigo') return; e.preventDefault(); ver(e.target.a.value); });
   function desdeEnlace() { if (!location.hash.startsWith('#u=') || !x.hay()) return false; let a = ''; try { a = decodeURIComponent(location.hash.slice(3)); } catch { /* no vale */ } history.replaceState(null, '', location.pathname); if (!x.cuenta) return false; ver(a); return true; }
   addEventListener('hashchange', desdeEnlace);

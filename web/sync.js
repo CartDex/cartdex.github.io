@@ -9,6 +9,7 @@ export function aplanar(d) {
   for (const c of d?.carteras || []) { m.set('c|' + c.id, c.nombre); for (const x of c.cartas) m.set(`k|${c.id}|${x.id}|${x.estado || ''}`, JSON.stringify([x.n, x.pagado, x.alta, x.nombre])); }
   for (const l of ['album', 'favs', 'deseos', 'amigos', 'metas']) for (const x of d?.[l] || []) m.set(`${l}|${x}`, 1);
   for (const [f, v] of Object.entries(d?.hist || {})) m.set('h|' + f, v);
+  for (const [f, v] of Object.entries(d?.retos || {})) m.set('r|' + f, v);
   for (const [id, a] of Object.entries(d?.alertas || {})) m.set('z|' + id, JSON.stringify([a.d, a.p]));
   for (const v of d?.ventas || []) m.set('v|' + v.v, JSON.stringify(v));
   for (const z of d?.mazos || []) m.set('m|' + z.m, JSON.stringify(z));
@@ -31,13 +32,14 @@ export function mezclar(base, local, remoto) {
     if (L !== R && B === undefined && L !== undefined && R !== undefined && k[0] === 'k' && JSON.parse(R)[0] > JSON.parse(L)[0]) v = R;
     if (v !== undefined) m.set(k, v);
   }
-  const d = { carteras: [], album: [], favs: [], deseos: [], amigos: [], metas: [], hist: {}, alertas: {}, ventas: [], mazos: [], partidas: [], sellado: [], graduadas: [], archivos: [], perfil: {} }, por = new Map();
+  const d = { carteras: [], album: [], favs: [], deseos: [], amigos: [], metas: [], retos: {}, hist: {}, alertas: {}, ventas: [], mazos: [], partidas: [], sellado: [], graduadas: [], archivos: [], perfil: {} }, por = new Map();
   const cartera = id => { if (!por.has(id)) { const c = { id, nombre: m.get('c|' + id) ?? l.get('c|' + id) ?? r.get('c|' + id), cartas: [] }; por.set(id, c); d.carteras.push(c); } return por.get(id); };
   for (const [k, v] of m) {
     const i = k.indexOf('|'), t = k.slice(0, i), x = k.slice(i + 1);
     if (t === 'c') cartera(x);
     else if (t === 'k') { const [en, id, estado] = x.split('|'), [n, pagado, alta, nombre] = JSON.parse(v); cartera(en).cartas.push({ id: Number(id), n, pagado, alta, nombre, estado }); }
     else if (t === 'h') d.hist[x] = v;
+    else if (t === 'r') d.retos[x] = Math.max(v, r.get(k) || 0, l.get(k) || 0);
     else if (t === 'z') { const [s, p] = JSON.parse(v); d.alertas[x] = { d: s, p }; }
     else if (t === 'v') d.ventas.push(JSON.parse(v));
     else if (t === 'm') d.mazos.push(JSON.parse(v));

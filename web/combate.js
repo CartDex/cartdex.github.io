@@ -34,7 +34,7 @@ export function iniciarCombate(a) {
   // Cada partida acabada va sola al diario, si hay cuenta. o: contra quién ('p' una persona, 'f' 'n' 'd' la IA y su nivel)
   function apunta(gana) {
     const g = G, v = g?.v; if (!g || g.guia || g.apuntada || gana == null || !v.turno) return; g.apuntada = true; const r = v.j[1 - g.yo].lider.n;
-    g.enDiario = a.apuntar({ m: g.mio.m, l: g.mio.l, nombre: g.mio.nombre, r, p: g.primero == null ? 0 : g.primero === g.yo ? 1 : 2, g: gana === g.yo ? 1 : 0, o: g.tipo === 'ia' ? g.nivel[0] : 'p' });
+    g.enDiario = a.apuntar({ m: g.mio.m, l: g.mio.l, nombre: g.mio.nombre, r, p: g.primero == null ? 0 : g.primero === g.yo ? 1 : 2, g: gana === g.yo ? 1 : 0, o: g.tipo === 'ia' ? g.nivel[0] : 'p', ...(g.pid && g.rivalAlias && a.alias() && { u: g.pid, a: g.rivalAlias }) });
   }
   function terminar() { if (jugando() && G.v.turno > 2 && !G.guardada) apunta(1 - G.yo); document.documentElement.classList.remove('anima'); document.querySelectorAll('.cz-dados').forEach(e => e.remove()); if (G) { G.muerta = true; if (S) S.enviar({ adios: 1 }); } G = null; if (S) { const s = S; S = null; setTimeout(() => s.cerrar(s.mia), 900); if (s.mia) localStorage.removeItem(K_SALA); } }
 
@@ -83,23 +83,24 @@ export function iniciarCombate(a) {
     P = new Partida({ D, EF, mazos: [{ ...mio, nombre: apodo() }, { ...m, nombre: `IA ${NIVELES[g.nivel][0].toLowerCase()} · ${m.nombre}` }], jug: [graba(humano(g)), graba(ia(ver, 1, (_, gastado) => dormir(Math.max(0, 520 - gastado)), g.nivel))], alCambiar, semilla }); g.v = P.vista(0); hoja0.textContent = ''; mesa(); viste(g, 0, a.mesa.leer()); P.jugar();
   }
   const fallo = e => { error = e?.code === 'permission-denied' ? 'No se puede entrar en esa sala' : e?.message && !e.code ? e.message : 'No hay conexión con el servidor de partidas. Prueba más tarde'; terminar(); pagina = 'privada'; pintar(); };
+  const unAlias = t => typeof t === 'string' && /^[a-z0-9._-]{3,20}$/.test(t) ? t : '';
   async function crear() {
     const mio0 = mazo; error = ''; codigo = nuevoCodigo(); pagina = 'espera'; pintar(); let g = null, P = null, fotos = null, pend = null, id = 0, hechos = 0, listo = false, np = 0, otro = null;
-    const manda = () => { if (S && g?.v) S.enviar({ v: P.vista(1), id: pend?.id || 0, pet: pend?.pet || null, x: g.artes, y: ligera(a.mesa.leer()), np, ch: g.ch, rev: g.rev ? np : 0 }); };
+    const manda = () => { if (S && g?.v) S.enviar({ v: P.vista(1), id: pend?.id || 0, pet: pend?.pet || null, x: g.artes, y: ligera(a.mesa.leer()), np, al: a.alias(), ch: g.ch, rev: g.rev ? np : 0 }); };
     try {
       const vieja = localStorage.getItem(K_SALA); if (vieja) { localStorage.removeItem(K_SALA); a.cuenta().vivo().then(({ F, db }) => F.deleteDoc(F.doc(db, 'salas', vieja))).catch(() => {}); }
       const s = await abrirSala(a.cuenta(), codigo, true, m => {
         if (m.diseno) { fotos = m.diseno; if (g) viste(g, 1, fotos); return; }
         if (m.ch && g) oyeCharla(g, m.ch); if (m.rev && m.rev === np && g && G === g) { g.revR = true; g.rev ? otraVez() : mesa(); }
         if (m.adios) { if (g && G === g && g.v.fin) { g.ido = true; mesa(); } else if (jugando() && G === g) { P.fin = { gana: 0, porque: 'salido' }; g.muerta = true; g.v = { ...P.vista(0), fin: P.fin }; g.pet = null; mesa(); } return; }
-        if (m.mazo && !listo) { const n = { l: m.mazo.l, c: m.mazo.c }; if (!vale(n)) return s.enviar({ mal: 1 }); listo = true; empieza({ ...n, x: artes(m.mazo.x), nombre: String(m.nombre || 'Rival').slice(0, 20), y: m.y }); }
+        if (m.mazo && !listo) { const n = { l: m.mazo.l, c: m.mazo.c }; if (!vale(n)) return s.enviar({ mal: 1 }); listo = true; empieza({ ...n, x: artes(m.mazo.x), nombre: String(m.nombre || 'Rival').slice(0, 20), y: m.y, al: unAlias(m.al) }); }
         if (pend && m.id === pend.id && 'r' in m) { const f = pend.res; pend = null; f(m.r); } else if (m.id !== undefined && m.id > hechos) hechos = m.id;
       }, e => { if (e === 'cerrada' && jugando()) avisar('Se ha cerrado la sala'); if (e === 'cerrada' && g && G === g && g.v.fin) { g.ido = true; mesa(); } if (e === 'directo' && g) manda(); });
       if (pagina !== 'espera') return s.cerrar(true); s.mia = true; S = s; { const m = a.mesa.leer(); if (conFotos(m)) s.extra(m); } localStorage.setItem(K_SALA, codigo);
     } catch (e) { fallo(e); }
     const otraVez = () => { g.muerta = true; pend = null; empieza(otro); };
     function empieza(suyo) {
-      otro = suyo; np++; const mazo = mio0; g = G = { tipo: 'online', yo: 0, np, manda, otraVez, mio: mazo, artes: [artes(mazo.x), suyo.x] }; const remoto = pet => new Promise(r => { pend = { id: ++id, pet, res: r }; manda(); });
+      otro = suyo; np++; const mazo = mio0; g = G = { tipo: 'online', yo: 0, np, pid: codigo.toLowerCase() + np, rivalAlias: suyo.al, manda, otraVez, mio: mazo, artes: [artes(mazo.x), suyo.x] }; const remoto = pet => new Promise(r => { pend = { id: ++id, pet, res: r }; manda(); });
       const alCambiar = async p => { if (g.muerta) return new Promise(() => {}); g.v = p.vista(0); mesa(); manda(); };
       P = new Partida({ D, EF, mazos: [{ ...mazo, nombre: apodo() === 'Tú' ? 'Anfitrión' : apodo() }, suyo], jug: [humano(g), remoto], alCambiar }); g.v = P.vista(0); hoja0.textContent = ''; mesa(); viste(g, 0, a.mesa.leer()); viste(g, 1, fotos || suyo.y); P.jugar();
     }
@@ -111,10 +112,10 @@ export function iniciarCombate(a) {
         if (m.diseno) { fotos = m.diseno; if (g) viste(g, 0, fotos); return; }
         if (m.mal) return fallo(new Error('El anfitrión no puede usar tu mazo. Elige otro')); if (m.ch && g) oyeCharla(g, m.ch); if (m.adios) { if (g && G === g && g.v.fin) { g.ido = true; mesa(); } else if (g && G === g) { g.v = { ...g.v, fin: { gana: 1, porque: 'salido' } }; g.pet = null; mesa(); } else if (!g) fallo(new Error('El anfitrión ha salido')); return; }
         if (m.v && g && G === g && m.np && m.np !== g.np) { g.muerta = true; g = G = null; }
-        if (!m.v || G && G !== g || !S && g) return; const nueva = !g; if (!g) { g = G = { tipo: 'online', yo: 1, mio: mazo, np: m.np, manda: () => S?.enviar({ ...g.ult, ch: g.ch, rev: g.rev ? g.np : 0 }) }; hoja0.textContent = ''; } if (m.rev && m.rev === g.np) g.revR = true; g.artes ||= [artes(m.x?.[0]), artes(m.x?.[1])]; g.v = m.v; if (nueva) { viste(g, 1, a.mesa.leer()); viste(g, 0, fotos || m.y); }
+        if (!m.v || G && G !== g || !S && g) return; const nueva = !g; if (!g) { g = G = { tipo: 'online', yo: 1, mio: mazo, np: m.np, pid: codigo.toLowerCase() + m.np, rivalAlias: unAlias(m.al), manda: () => S?.enviar({ ...g.ult, ch: g.ch, rev: g.rev ? g.np : 0 }) }; hoja0.textContent = ''; } if (m.rev && m.rev === g.np) g.revR = true; g.artes ||= [artes(m.x?.[0]), artes(m.x?.[1])]; g.v = m.v; if (nueva) { viste(g, 1, a.mesa.leer()); viste(g, 0, fotos || m.y); }
         if (m.id && m.id !== ultima && m.pet) { ultima = m.id; const n = m.id; g.pet = m.pet; g.sel = []; g.don = 0; g.ata = null; g.abierta = null; g.res = r => { g.ult = { id: n, r }; g.manda(); }; } else if (!m.id) { g.pet = null; g.res = null; } mesa();
       }, e => { if (e === 'cerrada' && g && G === g && g.v.fin) { g.ido = true; mesa(); } else if (e === 'cerrada' && (!g || !g.v.fin)) { if (g && G === g) { g.v = { ...g.v, fin: { gana: 1, porque: 'salido' } }; g.pet = null; mesa(); } else if (!g) fallo(new Error('El anfitrión ha cerrado la sala')); } });
-      if (pagina !== 'uniendo') return s.cerrar(false); S = s; const miMesa = a.mesa.leer(); if (conFotos(miMesa)) s.extra(miMesa); s.enviar({ y: ligera(miMesa), mazo: { l: mazo.l, c: mazo.c, x: artes(mazo.x) }, nombre: apodo() === 'Tú' ? 'Rival' : apodo() });
+      if (pagina !== 'uniendo') return s.cerrar(false); S = s; const miMesa = a.mesa.leer(); if (conFotos(miMesa)) s.extra(miMesa); s.enviar({ y: ligera(miMesa), mazo: { l: mazo.l, c: mazo.c, x: artes(mazo.x) }, nombre: apodo() === 'Tú' ? 'Rival' : apodo(), al: a.alias() });
     } catch (e) { fallo(e); }
   }
 

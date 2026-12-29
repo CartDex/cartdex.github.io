@@ -15,6 +15,9 @@ import { conectar, vuelta as vueltaGist, mezclar, iguales } from './sync.js';
 import config from './firebase-config.js';
 import { iniciarMetas, leerMetas } from './metas.js';
 import { iniciarFallo } from './fallo.js';
+import { iniciarVarias } from './varias.js';
+import { iniciarReto, leerRetos } from './reto.js';
+import { iniciarPostal } from './postal.js';
 import { crearCuenta, REGLAS } from './cuenta.js';
 
 const $ = s => document.querySelector(s), ficha = $('#ficha');
@@ -84,8 +87,8 @@ function leerDatos(d) {
   const COD = /^([A-Z]{2,3}\d\d|P)-\d{3}$/, mazos = [...new Map((Array.isArray(d?.mazos) ? d.mazos : []).filter(z => /^[a-z0-9]{6,24}$/.test(z?.m) && COD.test(z.l) && Array.isArray(z.c))
     .map(z => [z.m, { m: z.m, l: z.l, nombre: String(z.nombre || z.l).slice(0, 40), c: z.c.filter(x => COD.test(x?.[0]) && x[1] >= 1).slice(0, 50).map(x => [x[0], Math.min(50, Math.floor(x[1]))]), f: Number(z.f) || 0, ...(z.x && typeof z.x === 'object' && { x: Object.fromEntries(Object.entries(z.x).filter(([n, i]) => COD.test(n) && Number.isInteger(i)).slice(0, 51)) }) }])).values()];
   const partidas = [...new Map((Array.isArray(d?.partidas) ? d.partidas : []).filter(p => /^[a-z0-9]{6,24}$/.test(p?.v) && COD.test(p.l) && COD.test(p.r))
-    .map(p => [p.v, { v: p.v, m: String(p.m || '').slice(0, 24), l: p.l, nombre: String(p.nombre || '').slice(0, 40), r: p.r, p: p.p === 1 || p.p === 2 ? p.p : 0, g: p.g ? 1 : 0, f: Number(p.f) || 0, nota: String(p.nota || '').slice(0, 200), ...(['p', 'f', 'n', 'd'].includes(p.o) && { o: p.o }) }])).values()];
-  return { carteras: l.length ? l : [nuevaCartera()], album: lista(d?.album, Number.isInteger), favs: lista(d?.favs, x => typeof x === 'string'), deseos: lista(d?.deseos, Number.isInteger), amigos: lista(d?.amigos, x => typeof x === 'string' && ALIAS.test(x)).slice(0, 100), metas: leerMetas(d?.metas), hist, alertas, ventas, mazos, partidas, sellado: leerSellado(d?.sellado), graduadas: leerGraduadas(d?.graduadas), archivos: leerArchivos(d?.archivos), perfil: leerPerfil(d?.perfil) };
+    .map(p => [p.v, { v: p.v, m: String(p.m || '').slice(0, 24), l: p.l, nombre: String(p.nombre || '').slice(0, 40), r: p.r, p: p.p === 1 || p.p === 2 ? p.p : 0, g: p.g ? 1 : 0, f: Number(p.f) || 0, nota: String(p.nota || '').slice(0, 200), ...(['p', 'f', 'n', 'd'].includes(p.o) && { o: p.o }), ...(/^[a-z0-9]{6,12}$/.test(p.u) && ALIAS.test(p.a) && { u: p.u, a: p.a }) }])).values()];
+  return { carteras: l.length ? l : [nuevaCartera()], album: lista(d?.album, Number.isInteger), favs: lista(d?.favs, x => typeof x === 'string'), deseos: lista(d?.deseos, Number.isInteger), amigos: lista(d?.amigos, x => typeof x === 'string' && ALIAS.test(x)).slice(0, 100), metas: leerMetas(d?.metas), retos: leerRetos(d?.retos), hist, alertas, ventas, mazos, partidas, sellado: leerSellado(d?.sellado), graduadas: leerGraduadas(d?.graduadas), archivos: leerArchivos(d?.archivos), perfil: leerPerfil(d?.perfil) };
 }
 // Lo guardado antes de que hubiera cuentas pasa a la primera cuenta que entre en este dispositivo
 const deAqui = () => { if (!libre()) return leerDatos(null); try { return leerDatos(JSON.parse(localStorage.getItem(CLAVE) ?? localStorage.getItem(SUELTOS) ?? localStorage.getItem(VIEJA))); } catch { return leerDatos(null); } };
@@ -313,8 +316,8 @@ async function compartirCartera() {
   if (!suma.size) return avisar('Este portafolio está vacío');
   let url; try { url = `${location.origin}${location.pathname}#cartera=${await empaquetar(k ? k.nombre : 'Mi portafolio', [...suma.values()])}`; } catch { return avisar('Este navegador no permite crear el enlace'); }
   ficha.innerHTML = `<div class="cab"><h2>Compartir ${k ? `«${esc(k.nombre)}»` : 'tu portafolio'}</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><p>Quien abra el enlace verá tus cartas, cuántas tienes, su estado y lo que valen ese día. No puede cambiar nada ni ve lo que pagaste.</p>
-    <p class="suave">Es una foto de hoy: si añades cartas, crea otro enlace.${url.length > 4000 ? ' Tienes muchas cartas y el enlace es largo: algunas apps pueden cortarlo.' : ''}</p><div class="acc"><button class="pri" data-ir>${navigator.share ? 'Compartir enlace' : 'Copiar enlace'}</button></div>`;
-  ficha.onclick = async e => { if (!e.target.closest('[data-ir]')) return comunes(e); try { if (navigator.share) await navigator.share({ title: 'Mi portafolio en CartDex', url }); else { await navigator.clipboard.writeText(url); avisar('Enlace copiado'); } ficha.close(); } catch (x) { if (x.name !== 'AbortError') prompt('Copia el enlace:', url); } };
+    <p class="suave">Es una foto de hoy: si añades cartas, crea otro enlace.${url.length > 4000 ? ' Tienes muchas cartas y el enlace es largo: algunas apps pueden cortarlo.' : ''}</p><div class="acc"><button class="pri" data-ir>${navigator.share ? 'Compartir enlace' : 'Copiar enlace'}</button><button data-postal>${ico('imagen')}Imagen para redes</button></div>`;
+  ficha.onclick = async e => { if (e.target.closest('[data-postal]')) return postalValor(k); if (!e.target.closest('[data-ir]')) return comunes(e); try { if (navigator.share) await navigator.share({ title: 'Mi portafolio en CartDex', url }); else { await navigator.clipboard.writeText(url); avisar('Enlace copiado'); } ficha.close(); } catch (x) { if (x.name !== 'AbortError') prompt('Copia el enlace:', url); } };
   mostrar();
 }
 async function verCartera() {
@@ -404,6 +407,15 @@ function coincide(a, texto) {
 const categorias = (l, act) => `<div class="tipos">${l.map(([v, t, h, tengo]) => `<button data-tipo="${v}" aria-pressed="${act === v}">${t} <small>${van(h, tengo, '/')}</small></button>`).join('')}</div>`;
 let faltanCM = [[], false];
 // Pantalla de detalle: grupos = [[título, huecos], ...]
+// Imágenes para redes: lo que vale la colección o lo que se lleva de un set, con las cartas más valiosas que se tienen
+function postalValor(k) {
+  const l = k ? k.cartas : mis.carteras.flatMap(c => c.cartas), n = l.reduce((s, y) => s + y.n, 0), top = [...new Set(l.map(y => y.id))].map(i => porId.get(i)).filter(c => c?.img).sort((a, b) => (b.precio || 0) - (a.precio || 0));
+  postal.abrir({ antes: k ? k.nombre : 'Mi colección vale', grande: eur(valorDe(l) + (k ? 0 : colector.total())), debajo: `${n} ${n === 1 ? 'carta' : 'cartas'} de One Piece`, cartas: top, aviso: 'Quien vea la imagen sabrá cuánto vale tu colección. Piénsalo antes de publicarla en abierto.' });
+}
+function postalSet(nombre) {
+  const a = albumes(idiomaPref).find(y => y.nombre === nombre); if (!a) return; const t = poseidas(), n = progreso(a.base, t), [cod, nom] = partir(a.titulo), top = a.l.filter(c => t.has(c.id) && c.img).sort((p, q) => (q.precio || 0) - (p.precio || 0));
+  postal.abrir({ antes: n === a.base.length ? 'He completado' : 'Voy a por', grande: cod || nom, debajo: cod ? `${nom} · ${n} de ${a.base.length}` : `${n} de ${a.base.length} cartas`, parte: n / a.base.length, cartas: top });
+}
 function detalle(titulo, grupos, tengo, especial, cabecera = '', extra = '', arte = null, meta = '') {
   // Acabados que hay en lo que se está viendo; se puede ver solo uno
   const hay = [['N', 'Normal'], ['F', 'Foil'], ['G', 'Gold'], ['', 'Sin confirmar']].map(([a, t]) => [a || '?', t, grupos.flatMap(g => g[1]).filter(l => l[0].ac === a)]).filter(x => x[2].length);
@@ -418,14 +430,14 @@ function detalle(titulo, grupos, tengo, especial, cabecera = '', extra = '', art
   return `<div class="portada${arte === null ? ' lisa' : ''}">${arte === null ? '' : `${arte}<div class="sup"><button class="redondo" data-volver aria-label="Volver">${ico('volver')}</button>${pulsa('idioma', [['EN', 'Inglés'], ['JP', 'Japonés']], idiomaPref)}${extra || '<span class="redondo"></span>'}</div>`}${rotulo(titulo, 'h2')}
     <p class="cuenta"><span><b>${n}</b> / ${h.length}</span><span>${n < h.length ? `Te faltan ${h.length - n} · unos ${eur(coste)}` : h.length ? '¡Completa!' : ''}</span></p>${barra(n, h.length)}</div>${cabecera}
     ${!libre() ? '' : pulsa('filtro', [['todas', 'Ambas'], ['faltan', 'Me faltan'], ['tengo', 'Tengo']], filtro)}
-    ${libre() && n < h.length ? `<div class="acc varias"><button data-cm>${ico('compartir')}Lo que me falta, para Cardmarket</button>${meta ? `<button data-meta="${esc(meta)}">${ico('ok')}${metas.es(meta) ? 'Ver mi objetivo' : 'Ponerla como objetivo'}</button>` : ''}</div>` : ''}${plegarTodo(ver.filter(g => g[0]).map(g => 'g:' + g[0]))}${ver.map(([t, todas, l]) => `${t ? titular('h3', 'g:' + t, t, `${van(todas, tengo, ' / ')}`) : ''}${t && plegadas.has('g:' + t) ? '' : `<div class="rejilla">${l.map(x => cromo(x, tengo, especial)).join('')}</div>`}`).join('')
+    ${libre() && meta && n ? `<div class="acc"><button data-postal-set="${esc(meta)}">${ico('imagen')}Imagen para compartir</button></div>` : ''}${libre() && n < h.length ? `<div class="acc varias"><button data-cm>${ico('compartir')}Lo que me falta, para Cardmarket</button>${meta ? `<button data-meta="${esc(meta)}">${ico('ok')}${metas.es(meta) ? 'Ver mi objetivo' : 'Ponerla como objetivo'}</button>` : ''}</div>` : ''}${plegarTodo(ver.filter(g => g[0]).map(g => 'g:' + g[0]))}${ver.map(([t, todas, l]) => `${t ? titular('h3', 'g:' + t, t, `${van(todas, tengo, ' / ')}`) : ''}${t && plegadas.has('g:' + t) ? '' : `<div class="rejilla">${l.map(x => cromo(x, tengo, especial)).join('')}</div>`}`).join('')
       || `<p class="suave">${!h.length ? 'No hay cartas que coincidan.' : filtro === 'faltan' ? 'No te falta ninguna.' : 'Todavía no tienes ninguna.'}</p>`}`;
 }
 function pintarColeccion() {
   const tengo = poseidas(), lista = albumes(idiomaPref);
   const caja = $('#buscar-set'), dentro = modo !== 'dones' && (modo === 'especiales' ? !!TIPOS[abierta] : lista.some(x => x.nombre === abierta));
   $('#col-modo').innerHTML = [['sets', 'Colecciones'], ['especiales', 'Especiales'], ['dones', 'DON!!']].map(([v, t]) => `<button data-modo="${v}" aria-pressed="${modo === v}">${t}</button>`).join('');
-  $('#col-cab').hidden = $('#col-modo').hidden = dentro; $('#b-cal').hidden = dentro; $('#caja-set').hidden = modo === 'especiales' || modo === 'sets' && lista.some(x => x.nombre === abierta);
+  $('#col-cab').hidden = $('#col-modo').hidden = dentro; $('#b-cal').hidden = dentro; $('#reto-tira').innerHTML = !dentro && modo === 'sets' && porId.size ? reto.tira() : ''; $('#caja-set').hidden = modo === 'especiales' || modo === 'sets' && lista.some(x => x.nombre === abierta);
   caja.placeholder = modo === 'dones' ? 'Buscar DON!!: Zoro, OP17, foil…' : 'Buscar colección: OP18, Zoro, mazos…';
   const porTipo = Object.keys(TIPOS).map(t => [t, lista.filter(a => a.k < 4).map(a => [a.nombre, a.esp.filter(([c]) => tipoDe(c) === t)]).filter(g => g[1].length)]).filter(x => x[1].length);
   $('#col-idioma').innerHTML = [['EN', 'Inglés'], ['JP', 'Japonés']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join('');
@@ -620,7 +632,7 @@ const preparaOjo = () => ojo ??= (async () => {
     const pide = m => new Promise((a, b) => { esp.set(++id, [a, b]); w.postMessage({ id, ...m }); });
     await pide({ huellas: d }); return (im, g, op) => pide({ im, g, op });
   } catch { // navegadores antiguos sin workers de este tipo
-    const m = await import('./lector.js'), cat = m.catalogo(d); return async (im, g, op) => m.buscar(im, cat, g, op);
+    const m = await import('./lector.js'), cat = m.catalogo(d); return async (im, g, op) => op?.varias ? m.buscarVarias(im, cat, g) : m.buscar(im, cat, g, op);
   }
 })().catch(e => { ojo = null; throw e; });
 const mini = document.createElement('canvas'), mctx = mini.getContext('2d', { willReadFrequently: true });
@@ -672,7 +684,7 @@ $('#rapido').checked = localStorage.getItem('op-rapido') === '1';
 $('#rapido').onchange = () => { localStorage.setItem('op-rapido', rapido() ? '1' : '0'); ultimaLeida = ''; $('#estado').textContent = rapido() ? 'Ve pasando cartas: se apuntan abajo y las guardas todas al final.' : 'Enseña la carta entera a la cámara. Da igual dónde esté o si está algo torcida.'; };
 
 /* ---------- Cámara ---------- */
-const video = $('#video'); let flujo = null, vuelta = 0;
+const video = $('#video'); let flujo = null, vuelta = 0, leyendo = false;
 // Lo que se ve en pantalla, entero, en píxeles reales del vídeo (object-fit: cover)
 const trozo = document.createElement('canvas'), recorte = (lz, k) => { trozo.width = Math.round(lz.width * k); trozo.height = Math.round(lz.height * k); trozo.getContext('2d', { willReadFrequently: true }).drawImage(lz, -lz.width * (1 - k) / 2, -lz.height * (1 - k) / 2); return trozo; };
 const toma = document.createElement('canvas'), fctx = toma.getContext('2d', { willReadFrequently: true });
@@ -706,7 +718,7 @@ $('#camara').onchange = e => {
 };
 // Linterna y zoom, si la cámara los tiene, y guardar lo que ve cuando no reconoce una carta
 function ayudas(t) {
-  const c = t.getCapabilities?.() || {}, luz = $('#b-luz'), z = $('#zoom'); $('#ayudas').hidden = $('#b-fallo').hidden = false; luz.hidden = !c.torch; luz.setAttribute('aria-pressed', 'false');
+  const c = t.getCapabilities?.() || {}, luz = $('#b-luz'), z = $('#zoom'); $('#b-hoja').hidden = $('#ayudas').hidden = $('#b-fallo').hidden = false; luz.hidden = !c.torch; luz.setAttribute('aria-pressed', 'false');
   luz.onclick = () => { const si = luz.getAttribute('aria-pressed') !== 'true'; t.applyConstraints({ advanced: [{ torch: si }] }).then(() => luz.setAttribute('aria-pressed', String(si))).catch(() => avisar('Esta cámara no deja encender la linterna')); };
   const hay = c.zoom?.max > c.zoom?.min; z.parentElement.hidden = !hay; if (hay) { z.min = c.zoom.min; z.max = Math.min(c.zoom.max, c.zoom.min * 5); z.step = c.zoom.step || .1; z.value = t.getSettings().zoom || c.zoom.min; z.oninput = () => t.applyConstraints({ advanced: [{ zoom: Number(z.value) }] }).catch(() => {}); }
 }
@@ -732,7 +744,7 @@ async function encender() {
   // Cada fotograma mira toda la imagen con una inclinación; si ya se ha visto una carta, basta con seguirla
   const GIROS = [0, 12, -12, 0, 25, -25, 0, 180]; let n = 0, pruebas = [], pista = null, ultimo = null, veces = 0, vacias = 0, dudosas = 0, antes = '';
   while (yo === vuelta && flujo) {
-    if (ficha.open || !video.videoWidth || !$('#v-escanear') || $('#v-escanear').hidden) { ultimo = pista = null; pruebas = []; marcar(null); await espera(250); continue; }
+    if (ficha.open || leyendo || !video.videoWidth || !$('#v-escanear') || $('#v-escanear').hidden) { ultimo = pista = null; pruebas = []; marcar(null); await espera(250); continue; }
     try {
       const lz = fotograma(); if (lz.width < 60) { await espera(250); continue; }
       const im = reducida(lz, 180); let r = pista ? await ve(im, 0, { pista, giros: [0] }) : null; if (!posible(r)) r = await ve(im, GIROS[n++ % GIROS.length] * RADIO, { min: .45, giros: [0, -.12, .12] });
@@ -763,16 +775,35 @@ async function encender() {
 }
 // Carta recta en el centro que ocupa k de la imagen, para las pocas que no tienen ilustración en el catálogo
 function centrada(lz, k) { const h = Math.min(lz.height, lz.width * 88 / 63) * k, w = h * 63 / 88, a = (1 - w / lz.width) / 2, b = (1 - h / lz.height) / 2; return [a, b, 1 - a, b, 1 - a, 1 - b, a, 1 - b]; }
-function apagar() { vuelta++; $('#ayudas').hidden = $('#b-fallo').hidden = true; $('#v-escanear').classList.remove('viendo'); flujo?.getTracks().forEach(t => t.stop()); flujo = null; video.srcObject = null; $('#inicio').hidden = false; marcar(null); }
+function apagar() { vuelta++; $('#b-hoja').hidden = $('#ayudas').hidden = $('#b-fallo').hidden = true; $('#v-escanear').classList.remove('viendo'); flujo?.getTracks().forEach(t => t.stop()); flujo = null; video.srcObject = null; $('#inicio').hidden = false; marcar(null); }
 
-$('#foto').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+/* ---------- Página de archivador o varias cartas ---------- */
+const hojas = iniciarVarias({ $, esc, ico, img, eur, carta: id => porId.get(id), preferida, existe: n => porNum.has(n), ficha, comunes, avisar, reducida, leerCodigo, ve: async (...a) => (await preparaOjo())(...a), deArchivo: f => deFoto(f, true) });
+// Lo encontrado pasa a la lista de abajo, donde se cambia la versión y se guarda todo junto
+function meterHoja(l) {
+  for (const n of l) { const id = preferida(n), i = lote.findIndex(x => x.id === id), x = i < 0 ? { id, n: 0 } : lote.splice(i, 1)[0]; x.n++; lote.unshift(x); }
+  ultimaLeida = ''; pintarLote(); $('#estado').textContent = 'Añadidas a la lista. Haz otra foto o guárdalas todas.'; avisar(`${l.length} ${l.length === 1 ? 'carta añadida' : 'cartas añadidas'} a la lista`); $('#lote').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+async function lienzoDe(f) { const b = await createImageBitmap(f), e = Math.min(1, 2800 / Math.max(b.width, b.height)), lz = document.createElement('canvas'); lz.width = Math.round(b.width * e); lz.height = Math.round(b.height * e); lz.getContext('2d', { willReadFrequently: true }).drawImage(b, 0, 0, lz.width, lz.height); return lz; }
+async function mirarHoja(lz) { return hojas.mirar(lz, t => { $('#estado').textContent = t; }); }
+const NO_HOJA = 'No encuentro varias cartas. Haz la foto de frente, con la página entera, buena luz y sin flash.';
+$('#foto-hoja').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) deFoto(f, true); };
+$('#b-hoja').onclick = async e => {
+  if (!flujo || !video.videoWidth || leyendo) return; const b = e.currentTarget, lz0 = fotograma(), lz = document.createElement('canvas'); lz.width = lz0.width; lz.height = lz0.height; lz.getContext('2d', { willReadFrequently: true }).drawImage(lz0, 0, 0);
+  leyendo = true; b.disabled = true; $('#estado').textContent = 'Buscando todas las cartas…'; navigator.vibrate?.(40);
+  try { const l = await mirarHoja(lz); if (l.length > 1) { marcar(null); hojas.abrir(lz, l, meterHoja); } else $('#estado').textContent = NO_HOJA; } catch (err) { $('#estado').textContent = 'Fallo del lector: ' + err.message; } finally { leyendo = false; b.disabled = false; }
+};
+$('#foto').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) deFoto(f); };
+async function deFoto(f, hoja) {
   $('#estado').textContent = 'Leyendo la foto…';
   try {
-    const b = await createImageBitmap(f), e = Math.min(1, 2400 / Math.max(b.width, b.height)), lz = document.createElement('canvas'); lz.width = Math.round(b.width * e); lz.height = Math.round(b.height * e); lz.getContext('2d', { willReadFrequently: true }).drawImage(b, 0, 0, lz.width, lz.height);
-    const ve = await preparaOjo(), im = reducida(lz, 180), im2 = reducida(lz, 260); let mejor = null; preguntar([]);
+    const lz = await lienzoDe(f); preguntar([]);
+    if (hoja) { $('#estado').textContent = 'Buscando todas las cartas…'; const l = await mirarHoja(lz); if (l.length > 1) { $('#estado').textContent = 'Foto leída'; return hojas.abrir(lz, l, meterHoja); } if (!l.length) { $('#estado').textContent = NO_HOJA; return; } }
+    const ve = await preparaOjo(), im = reducida(lz, 180), im2 = reducida(lz, 260); let mejor = null, vistas = !!hoja;
     // Primero, cartas de buen tamaño; después, giradas del todo o pequeñas, donde se exige más parecido
     for (const [g, chica] of [[0], [12], [-12], [25], [-25], [90], [-90], [180], [0, 1], [15, 1], [-15, 1]]) {
+      // Antes de buscar cartas pequeñas, por si en la foto hay varias
+      if (chica && !vistas) { vistas = true; const l = await mirarHoja(lz); if (l.length > 1) { $('#estado').textContent = 'Foto leída'; return hojas.abrir(lz, l, meterHoja); } }
       const r = await ve(chica ? im2 : im, g * RADIO, { min: chica ? .26 : .45, giros: [0, -.12, .12], semillas: chica ? 24 : 16 }); if (!posible(r)) continue;
       if (segura(r) && (!chica || r.l[0][1] >= .83)) return leida(r.l[0][0], true); const c = await leerCodigo(lz, r.q); if (c && r.l.some(x => x[0] === c)) return leida(c, true);
       if (!mejor || r.l[0][1] > mejor.l[0][1]) mejor = r;
@@ -782,7 +813,7 @@ $('#foto').onchange = async e => {
     if (l.length) { preguntar(l); $('#estado').textContent = 'No estoy seguro. ¿Es una de estas?'; }
     else $('#estado').textContent = 'No encuentro la carta en la foto. Prueba con más luz y sin reflejos, o escribe el código abajo.';
   } catch (err) { $('#estado').textContent = 'No se pudo leer la foto: ' + err.message; }
-};
+}
 $('#b-camara').onclick = encender;
 $('#manual').onsubmit = e => {
   e.preventDefault(); const t = $('#codigo').value.toUpperCase().replace(/[^A-Z0-9]/g, ''), c = t.replace(/(\d{3})$/, '-$1');
@@ -833,7 +864,7 @@ const combate = iniciarCombate({ fallo: () => avisarFallo(), $, esc, ico, avisar
   artes: n => { const v = c => c.idioma === idiomaPref ? 0 : c.idioma ? 2 : 1, ya = new Set(), rara = ['', 'foil', 'otras', 'alt', 'lider', 'sp', 'tr', 'wanted', 'oro', 'manga', 'super'], l = (porNum.get(n) || []).filter(c => c.img && c.id > 0).sort((x, y) => v(x) - v(y)).filter(c => !ya.has(c.img) && ya.add(c.img)); return l.map(c => ({ id: c.id, tipo: c.tipo, nombre: c.tipo && c.version ? c.version : !c.idioma ? 'Promo' : /^V\.\d|^$/.test(c.version) ? 'Normal' : c.version, set: codigoSet(c.set) || 'Promo' })).sort((x, y) => (x.nombre === 'Promo') - (y.nombre === 'Promo') || rara.indexOf(x.tipo) - rara.indexOf(y.tipo)); },
   guardarMazo: z => { let g = z.m && mis.mazos.find(m => m.m === z.m); if (!g) { let n = z.nombre.slice(0, 40), i = 2; while (mis.mazos.some(m => m.nombre === n)) n = `${z.nombre.slice(0, 36)} ${i++}`; g = { m: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), nombre: n }; mis.mazos.push(g); } else g.nombre = z.nombre.slice(0, 40); Object.assign(g, { l: z.l, c: z.c, x: z.x || {}, f: Date.now() }); guardar('Mazo guardado'); return g.m; },
   // Partida del combate al diario. Devuelve si se ha podido apuntar
-  apuntar: p => { if (!libre()) return false; const m = mis.mazos.find(z => z.m === p.m); mis.partidas.push({ v: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), m: m ? m.m : 'l' + p.l.toLowerCase().replace(/\W/g, ''), l: p.l, nombre: String(p.nombre || '').slice(0, 40), r: p.r, p: p.p, g: p.g, f: Date.now(), nota: '', o: p.o }); guardar(); return true; },
+  apuntar: p => { if (!libre()) return false; const m = mis.mazos.find(z => z.m === p.m); mis.partidas.push({ v: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), m: m ? m.m : 'l' + p.l.toLowerCase().replace(/\W/g, ''), l: p.l, nombre: String(p.nombre || '').slice(0, 40), r: p.r, p: p.p, g: p.g, f: Date.now(), nota: '', o: p.o, ...(p.u && p.a && { u: p.u, a: p.a }) }); guardar(); return true; }, alias: () => libre() && mis.perfil.liga ? mis.perfil.alias : '',
   borrarMazo: id => { mis.mazos = mis.mazos.filter(m => m.m !== id); guardar('Mazo borrado'); }, apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '', pedirCuenta: (crear, luego) => pedirCuenta(luego, crear) });
 $('#b-combate').onclick = () => { if (flujo) apagar(); combate.abrir(); };
 /* ---------- Guía para empezar ---------- */
@@ -851,12 +882,16 @@ const social = cuenta ? iniciarSocial({ $, esc, ico, eur, avisar, guardar, fila,
   mias: () => { const m = new Map(mis.album.map(i => [i, 1])), n = new Map(); for (const y of mis.carteras.flatMap(k => k.cartas)) n.set(y.id, (n.get(y.id) || 0) + y.n); for (const [i, k] of n) m.set(i, k); return m; } }) : null;
 const novedades = iniciarNovedades({ $, esc, ico, eur, signo, signoPct, fila, carta: id => porId.get(id), mis: () => mis, idioma: () => idiomaPref === 'JP' ? 'JP' : 'EN', quien: libre, muro: () => muro('portafolio'), pagina: () => paginaOtra, nombre: n => porId.get(preferida(n))?.nombre || n });
 const metas = iniciarMetas({ $, esc, ico, eur, fila, barra, avisar, guardar, mis: () => mis, albumes: () => albumes(idiomaPref), poseidas, quien: libre, muro: () => muro('portafolio'), pedirCuenta: () => pedirCuenta(), pagina: () => paginaOtra, abrir: () => abrirOtra('objetivos'), paraCardmarket: colector.paraCardmarket });
-const OTRAS = { amigos: ['Amigos', c => { c.id = 'amigos'; social.pintar(); }], semana: ['Tu semana', c => novedades.resumen(c)], objetivos: ['Objetivos', () => metas.pintar()], calendario: ['Calendario', c => novedades.calendario(c)], archivador: ['Archivador', () => colector.pintarArchivador()], centrado: ['Medir centrado', c => pantallaCentrado(c, { esc, ico, avisar, detectar: detectarCarta })] };
+const reto = iniciarReto({ $, esc, ico, eur, fotoEn, etiqueta, avisar, sinTildes, guardar: () => guardar(), mis: () => mis, quien: libre, conCuenta: !!cuenta, cartas: () => cartas, carta: id => porId.get(id), abrirCarta: id => abrirCarta(id), datos: () => mazos.datos() });
+const postal = iniciarPostal({ esc, ico, foto, ficha, mostrar, comunes, avisar });
+const OTRAS = { reto: ['Reto diario', c => reto.pagina(c)], amigos: ['Amigos', c => { c.id = 'amigos'; social.pintar(); }], semana: ['Tu semana', c => novedades.resumen(c)], objetivos: ['Objetivos', () => metas.pintar()], calendario: ['Calendario', c => novedades.calendario(c)], archivador: ['Archivador', () => colector.pintarArchivador()], centrado: ['Medir centrado', c => pantallaCentrado(c, { esc, ico, avisar, detectar: detectarCarta })] };
 // Esquinas de la carta en una foto (de 0 a 1), si se reconoce
 async function detectarCarta(lz) { const ve = await preparaOjo(), im = reducida(lz, 180); for (const g of [0, 90, -90, 180]) { const r = await ve(im, g * RADIO, { min: .45, giros: [0, -.12, .12] }); if (posible(r)) return r.q; } return null; }
 function abrirOtra(k) { const v = document.querySelector('main>section:not([hidden])')?.id.slice(2); if (v !== 'otra') volverA = v || 'portafolio'; paginaOtra = k; irA('otra'); $('#otra-t').textContent = OTRAS[k][0]; $('#otra').innerHTML = '<div><p class="suave">Cargando…</p></div>'; OTRAS[k][1]($('#otra').firstElementChild); }
 if (!social) for (const b of document.querySelectorAll('[data-otra=amigos]')) b.hidden = true;
-document.addEventListener('click', e => { const b = e.target.closest?.('[data-otra]'); if (b) { metas.inicio(); return abrirOtra(b.dataset.otra); } if (e.target.closest?.('#v-otra [data-volver]')) return irA(volverA); const c = e.target.closest?.('#v-otra .carta[data-id]'); if (c) abrirCarta(Number(c.dataset.id)); });
+// Carta sin imagen todavía: hueco liso en vez del icono de imagen rota
+document.addEventListener('error', e => { const i = e.target; if (i.tagName === 'IMG' && /tcgplayer-cdn/.test(i.src) && !i.getAttribute('onerror')) i.classList.add('rota'); }, true);
+document.addEventListener('click', e => { const s = e.target.closest?.('[data-postal-set]'); if (s) return postalSet(s.dataset.postalSet); const b = e.target.closest?.('[data-otra]'); if (b) { metas.inicio(); return abrirOtra(b.dataset.otra); } if (e.target.closest?.('#v-otra [data-volver]')) return irA(volverA); const c = e.target.closest?.('#v-otra .carta[data-id]'); if (c) abrirCarta(Number(c.dataset.id)); });
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'avisos') { vista = 'avisos'; pintarPortafolio(); irA('portafolio'); } });
 const idiomaMazos = () => { $('#maz-idioma').innerHTML = [['EN', 'Inglés'], ['JP', 'Japonés']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join(''); };
 $('#maz-idioma').onclick = e => { const i = e.target.dataset.idioma; if (i) { ponerIdioma(i); pintarColeccion(); } };
@@ -880,12 +915,19 @@ $('#b-avisar').onclick = () => { ajustes.close(); avisarFallo(); };
 const marcarLengua = () => document.querySelectorAll('[data-lengua]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lengua === document.documentElement.lang));
 marcarLengua(); document.addEventListener('click', e => { const l = e.target.closest?.('[data-lengua]')?.dataset.lengua; if (!l || l === document.documentElement.lang) return; localStorage.setItem('op-lengua', l); location.reload(); });
 $('#ayuda').onclick = () => { ajustes.close(); bienvenida(); };
-function bienvenida() {
-  ficha.innerHTML = `<div class="cab"><h2>Bienvenido a Cart<span class="oro">Dex</span></h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>
-    <ul class="pasos"><li>${ico('escanear')}<span><b class="tx">Escanea tus cartas</b>La cámara reconoce la carta. Con el modo rápido pasas muchas y las guardas al final.</span></li><li>${ico('coleccion')}<span><b class="tx">Completa colecciones</b>Las que te faltan salen en gris, con su precio.</span></li><li>${ico('grafica')}<span><b class="tx">Sigue su valor</b>Precios de Cardmarket cada día, ventas, repetidas y avisos.</span></li></ul>
-    <p class="suave">${cuenta ? 'Es gratis. Puedes mirar colecciones, precios y mazos de torneo sin cuenta; para guardar tus cartas, crea una cuenta con usuario y contraseña o entra con Google.' : 'Gratis y sin registro. Tus cartas se guardan en este dispositivo: en Ajustes puedes hacer una copia o sincronizarlas con otro.'}</p><div class="acc varias"><button class="pri" data-nuevo>Soy nuevo: guíame</button><button data-cerrar>Ya sé jugar</button></div><div class="idioma lengua"><button data-lengua="es" lang="es">Español</button><button data-lengua="en" lang="en">English</button></div>`; marcarLengua();
-  ficha.onclick = e => { if (e.target.closest('[data-nuevo]')) { ficha.close(); empezar.sencillo(true); return empezar.abrir(); } comunes(e); }; mostrar(); localStorage.setItem('op-visto', '1');
+// Portada: lo primero que ve quien entra por primera vez. El texto está en la página; aquí se ponen las cartas y los precios de hoy
+function bienvenida() { document.documentElement.classList.add('portada'); scrollTo(0, 0); portadaDemo(); }
+function portadaDemo() {
+  if (!cartas.length) return; const top = cartas.filter(c => c.idioma === 'EN' && c.id > 0 && c.img && c.seguro && !c.tipo && c.num && c.precio), nueva = [...new Set(top.map(c => codigoSet(c.set)).filter(s => /^OP/.test(s)))].sort().at(-1), l = top.filter(c => codigoSet(c.set) === nueva && c.num.startsWith(nueva)).sort((a, b) => b.precio - a.precio), c = l[0]; if (!c) return;
+  $('#por-carta').innerHTML = `<div class="por-foco"><img src="${esc(fotoEn(c, 1000))}" alt=""><i></i></div><p><span><b>${esc(c.nombre)}</b><small>${c.num} · ${esc(etiqueta(c))}</small></span><strong>${eur(c.precio)}</strong></p>`;
+  // Solo cartas cuya imagen ya existe: las recién salidas a veces no la tienen
+  const conFoto = (t, n) => Promise.all(t.map(y => new Promise(r => { const i = new Image(); i.onload = () => r(y); i.onerror = () => r(null); i.src = fotoEn(y, 200); }))).then(v => v.filter(Boolean).slice(0, n));
+  conFoto(top.filter(y => /^OP(0[5-9]|1\d)/.test(y.num) && y !== c).sort((a, b) => b.precio - a.precio).slice(0, 14), 9).then(v => { $('#por-nueve').innerHTML = v.map(y => `<span><img src="${esc(fotoEn(y, 200))}" alt=""></span>`).join(''); });
+  const mueve = top.filter(y => y.precio >= 3 && pct(y) != null && Math.abs(pct(y)) < 60), sube = [...mueve].sort((a, b) => pct(b) - pct(a)), baja = [...sube].reverse();
+  Promise.all([conFoto(sube.slice(0, 6), 2), conFoto(baja.slice(0, 6), 1)]).then(v => { $('#por-curva').innerHTML = v.flat().map(y => `<p><img src="${esc(fotoEn(y, 200))}" alt=""><span><b>${esc(y.nombre)}</b><small>${y.num}</small></span><span><b>${eur(y.precio)}</b><small>${signoPct(pct(y))}</small></span></p>`).join(''); });
+  mazos.datos().then(d => { const m = d?.meta?.mazos.slice(0, 3).map(y => porId.get(preferida(y.l))).filter(y => y?.img); if (m?.length) $('#por-mazo').innerHTML = m.map(y => `<img src="${esc(fotoEn(y, 200))}" alt="" loading="lazy">`).join(''); }).catch(() => {});
 }
+$('#portada').onclick = e => { const v = e.target.closest('[data-por]')?.dataset.por; if (!v) return; localStorage.setItem('op-visto', '1'); document.documentElement.classList.remove('portada'); if (v === 'nuevo') { empezar.sencillo(true); return empezar.abrir(); } irA(v); };
 $('#orden').onchange = pintarPortafolio;
 // Con el buscador vacío: las más valiosas en tu idioma
 const valiosas = () => { const t = poseidas(); return `<h2 class="sub">Las más valiosas</h2><div class="rejilla top">${cartas.filter(c => c.idioma === idiomaPref && c.img && c.seguro).sort((a, b) => b.precio - a.precio).slice(0, 24).map(c => cromo([c], t, true).replace('class="falta"', '')).join('')}</div>`; };
@@ -1109,17 +1151,19 @@ else if (location.hash.startsWith('#perfil=')) perfil.desdeEnlace();
 else if (location.hash.startsWith('#sala=')) { const x = location.hash.slice(6); history.replaceState(null, '', location.pathname); combate.abrir(x); }
 else if (location.hash === '#combate') { history.replaceState(null, '', location.pathname); combate.abrir(); }
 else if (['#escanear', '#portafolio', '#sellado'].includes(location.hash)) { const v = location.hash.slice(1); history.replaceState(null, '', location.pathname); irA(v); }
+else if (location.hash === '#reto') { history.replaceState(null, '', location.pathname); irA('coleccion'); abrirOtra('reto'); }
+else if (/^#carta=[A-Z0-9-]+$/.test(location.hash) && porId.size) { const n = location.hash.slice(7); history.replaceState(null, '', location.pathname); localStorage.setItem('op-visto', '1'); irA('coleccion'); porNum.has(n) ? abrirNumero(n) : avisar('No encuentro esa carta'); }
 else if (location.hash === '#empezar') { history.replaceState(null, '', location.pathname); empezar.abrir(); }
 else if (location.hash === '#avisos') { history.replaceState(null, '', location.pathname); vista = 'avisos'; pintarPortafolio(); irA('portafolio'); }
 else if (!social?.desdeEnlace() && !verLista()) {
   const n = Object.entries(mis.alertas).filter(cumplida).length;
-  if (!poseidas().size && !localStorage.getItem('op-visto') && !ficha.open) bienvenida();
+  if (!poseidas().size && !localStorage.getItem('op-visto') && !ficha.open) portadaDemo();
   else if (n) avisar(n === 1 ? 'Se ha cumplido un aviso de precio' : `Se han cumplido ${n} avisos de precio`, 'Ver', () => { vista = 'avisos'; pintarPortafolio(); irA('portafolio'); });
   else if (libre() && poseidas().size && novedades.toca()) { novedades.visto(); avisar('Tu resumen de la semana está listo', 'Ver', () => abrirOtra('semana')); }
 }
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'lector.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'lector.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); huellas().then(h => { huella = h; }, () => {});
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();
