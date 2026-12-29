@@ -15,6 +15,7 @@ import { conectar, vuelta as vueltaGist, mezclar, iguales } from './sync.js';
 import config from './firebase-config.js';
 import { iniciarMetas, leerMetas } from './metas.js';
 import { iniciarFallo } from './fallo.js';
+import { iniciarNuevo } from './nuevo.js';
 import { iniciarVarias } from './varias.js';
 import { iniciarSobres, leerSim } from './sobres.js';
 import { iniciarReto, leerRetos } from './reto.js';
@@ -927,7 +928,7 @@ for (const c of document.querySelectorAll('#ajustes [data-sencillo]')) { c.check
 const perfil = iniciarPerfil({ $, esc, ico, img, foto, eur, etiqueta, avisar, guardar, ficha, mostrar, comunes, irA, abrirCarta, albumes, progreso, poseidas, sinTildes, codigoSet, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, versiones: n => porNum.get(n), idioma: () => idiomaPref, quien: () => cuenta?.quien, vincular: () => vincular(), apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '' });
 /* ---------- Amigos, resumen semanal y calendario ---------- */
 let paginaOtra = '', volverA = 'portafolio';
-const social = cuenta ? iniciarSocial({ $, esc, ico, eur, avisar, guardar, fila, ficha, mostrar, comunes, cuenta, perfil, mis: () => mis, carta: id => porId.get(id), quien: () => cuenta.quien, sobre: () => sobres.publico(), alQuitar: a => mercado.dejar(a).catch(e => avisar(`@${a} ya no está en tus amigos, pero el mercado no se ha podido actualizar: ${e.message}`)), hay: () => porId.size > 0, muro: () => muro('portafolio'),
+const social = cuenta ? iniciarSocial({ pedir: (f, crear) => pedirCuenta(f, crear), alDia: () => sincronizar(), abrir: () => abrirOtra('amigos'), $, esc, ico, eur, avisar, guardar, fila, ficha, mostrar, comunes, cuenta, perfil, mis: () => mis, carta: id => porId.get(id), quien: () => cuenta.quien, sobre: () => sobres.publico(), alQuitar: a => mercado.dejar(a).catch(e => avisar(`@${a} ya no está en tus amigos, pero el mercado no se ha podido actualizar: ${e.message}`)), hay: () => porId.size > 0, muro: () => muro('portafolio'),
   mias: () => { const m = new Map(mis.album.map(i => [i, 1])), n = new Map(); for (const y of mis.carteras.flatMap(k => k.cartas)) n.set(y.id, (n.get(y.id) || 0) + y.n); for (const [i, k] of n) m.set(i, k); return m; } }) : null;
 const push = iniciarPush({ config: config?.avisos, cuenta, en: document.documentElement.lang === 'en' });
 const mercado = cuenta ? iniciarMercado({ $, push, esc, ico, eur, avisar, fila, ficha, mostrar, comunes, cuenta, leerEuros, estados: ESTADOS, contacto: config.contacto, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, quien: () => cuenta.quien, muro: () => muro('portafolio'), pagina: () => paginaOtra, abrir: () => abrirOtra('mercado'), usoFiltro, pideDatos,
@@ -961,15 +962,17 @@ function ponerTema() {
 }
 $('#tema').onclick = e => { const t = e.target.dataset.tema; if (t) { localStorage.setItem('op-tema', t); ponerTema(); } };
 noche.addEventListener('change', ponerTema); ponerTema();
-$('#b-ajustes').onclick = () => { ajustes.showModal(); $('#b-contar').checked = uso.activo(); const q = cuenta?.quien?.uid; if (q) cuenta.esAdmin().then(si => { $('#b-admin').hidden = !si || cuenta.quien?.uid !== q; }, () => {}); };
+$('#b-ajustes').onclick = () => { ajustes.showModal(); $('#b-contar').checked = uso.activo(); const q = cuenta?.quien?.uid; if (q) cuenta.esAdmin().then(si => { $('#b-admin').hidden = !si || cuenta.quien?.uid !== q; if (si) admin.pendientes().then(n => { $('#admin-n').textContent = n ? n === 1 ? '1 mensaje en el buzón' : `${n} mensajes en el buzón` : ''; }, () => {}); }, () => {}); };
 $('#b-contar').onchange = e => uso.poner(e.target.checked);
 $('#b-admin').onclick = () => { ajustes.close(); abrirOtra('admin'); };
 ajustes.onclick = e => { if (e.target === ajustes || e.target.closest('[data-cerrar]')) ajustes.close(); };
 const SECCION = { escanear: 'Escanear', coleccion: 'Colección', portafolio: 'Portafolio', sellado: 'Sellado', mazos: 'Mazos', buscar: 'Buscar', perfil: 'Perfil', empezar: 'Empezar' };
 let version = '?'; if (self.caches) caches.keys().then(k => { version = k.filter(x => /^op-\d+$/.test(x)).sort((a, b) => a.slice(3) - b.slice(3)).at(-1) || '?'; }).catch(() => {});
-const avisarFallo = iniciarFallo({ $, esc, avisar, contacto: config?.contacto, version: () => version, ficha, mostrar, comunes, donde: () => { if (!$('#combate').hidden) return 'Combate'; const v = document.querySelector('main>section:not([hidden])')?.id.slice(2); return v === 'otra' ? $('#otra-t').textContent : SECCION[v] || v; } });
+const avisarFallo = iniciarFallo({ $, esc, avisar, config, contacto: config?.contacto, version: () => version, ficha, mostrar, comunes, donde: () => { if (!$('#combate').hidden) return 'Combate'; const v = document.querySelector('main>section:not([hidden])')?.id.slice(2); return v === 'otra' ? $('#otra-t').textContent : SECCION[v] || v; } });
 iniciarInstalar({ $, ico, avisar });
-$('#b-avisar').onclick = () => { ajustes.close(); avisarFallo(); };
+$('#b-avisar').onclick = () => { ajustes.close(); avisarFallo('i'); };
+const nuevo = iniciarNuevo({ esc, ico, ficha, mostrar, comunes, hay: k => k === 'avisos' && !!config?.avisos?.url, ir: k => k === 'amigos' ? social?.invitar() : k === 'buzon' ? avisarFallo('i') : k === 'combate' ? combate.abrir() : k === 'instalar' ? document.querySelector('#ajustes [data-instalar]').click() : k === 'mercado' ? abrirOtra(k) : irA(k) });
+$('#b-nuevo').onclick = () => { ajustes.close(); nuevo.abrir(); };
 // Idioma de la app: se guarda en el dispositivo y se vuelve a cargar
 const marcarLengua = () => document.querySelectorAll('[data-lengua]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lengua === document.documentElement.lang));
 marcarLengua(); document.addEventListener('click', e => { const l = e.target.closest?.('[data-lengua]')?.dataset.lengua; if (!l || l === document.documentElement.lang) return; localStorage.setItem('op-lengua', l); location.reload(); });
@@ -1223,14 +1226,15 @@ else if (location.hash === '#mensajes') { history.replaceState(null, '', locatio
 else if (location.hash === '#avisos') { history.replaceState(null, '', location.pathname); vista = 'avisos'; pintarPortafolio(); irA('portafolio'); }
 else if (!social?.desdeEnlace() && !verLista()) {
   const n = Object.entries(mis.alertas).filter(cumplida).length;
-  if (!poseidas().size && !localStorage.getItem('op-visto') && !ficha.open) portadaDemo();
+  if (!poseidas().size && !localStorage.getItem('op-visto') && !ficha.open) { portadaDemo(); nuevo.visto(); }
   else if (n) avisar(n === 1 ? 'Se ha cumplido un aviso de precio' : `Se han cumplido ${n} avisos de precio`, 'Ver', () => { vista = 'avisos'; pintarPortafolio(); irA('portafolio'); });
+  else if (nuevo.toca() && !ficha.open) avisar('Hay novedades en CartDex', 'Ver', nuevo.abrir);
   else if (libre() && poseidas().size && novedades.toca()) { novedades.visto(); avisar('Tu resumen de la semana está listo', 'Ver', () => abrirOtra('semana')); }
 }
-setTimeout(() => { mercado?.mirar(); push.repasa(); }, 4000);
+setTimeout(() => { mercado?.mirar(); push.repasa(); }, 4000); setTimeout(() => social?.mirarInvitaciones(true), 9000);
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'lector.js', 'ojo.js', 'nucleo.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'push.js', 'torneo.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'lector.js', 'ojo.js', 'nucleo.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'nuevo.js', 'qr.js', 'fallo.js', 'push.js', 'torneo.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); huellas().then(h => { huella = h; }, () => {});
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();

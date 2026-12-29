@@ -1,0 +1,20 @@
+// Novedades de CartDex. Para anunciar algo: ponerlo arriba con una fecha nueva en v. El aviso sale una vez a quien ya conocía la app
+const K = 'op-nuevo';
+export const LISTA = [
+  { v: '2026-12-30', t: 'Invita a tus amigos', d: 'Pásales un enlace o que escaneen tu QR, y os añadís con un toque.', ir: 'amigos', b: 'Invitar' },
+  { v: '2026-12-30', t: 'Buzón de ideas y fallos', d: 'Cuéntanos qué falla o qué añadirías, sin salir de la app.', ir: 'buzon', b: 'Escribir' },
+  { v: '2026-12-30', t: 'Avisos del chat', d: 'Entérate en el móvil cuando un amigo te escribe en el mercado.', ir: 'mercado', b: 'Ver', si: 'avisos' },
+  { v: '2026-12-29', t: 'Escáner con fotos', d: 'Una foto lee todas las cartas que se ven, también una página entera de la carpeta.', ir: 'escanear', b: 'Probar' },
+  { v: '2026-12-29', t: 'Combate renovado', d: 'Golpes, efectos y Trigger más claros, DON!! sobre las cartas y botón para conceder la partida.', ir: 'combate', b: 'Jugar' },
+  { v: '2026-12-29', t: 'CartDex en tu móvil', d: 'Instálala y ábrela desde su icono, como cualquier app.', ir: 'instalar', b: 'Instalar' }
+];
+export function iniciarNuevo({ esc, ico, ficha, mostrar, comunes, hay, ir }) {
+  const l = LISTA.filter(x => !x.si || hay(x.si)), visto = () => localStorage.setItem(K, l[0].v);
+  function abrir() {
+    const antes = localStorage.getItem(K) || ''; visto();
+    ficha.innerHTML = `<div class="cab"><div><h2>Novedades</h2><small>Lo último que hemos añadido</small></div><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>
+      <ul class="nuevo">${l.map((x, i) => `<li><span><b>${esc(x.t)}${x.v > antes ? ' <i>Nuevo</i>' : ''}</b><small>${esc(x.d)}</small></span><button data-ir="${i}">${esc(x.b)}</button></li>`).join('')}</ul>`;
+    ficha.onclick = e => { const b = e.target.closest('[data-ir]'); if (!b) return comunes(e); ficha.close(); ir(l[b.dataset.ir].ir); }; mostrar();
+  }
+  return { abrir, visto, toca: () => (localStorage.getItem(K) || '') < l[0].v };
+}

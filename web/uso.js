@@ -22,6 +22,7 @@ export function crearUso(config, conCuenta) {
   };
 }
 
+const CLASE = { f: 'Fallo', i: 'Idea', o: 'Opinión' };
 export function iniciarAdmin({ esc, ico, cuenta }) {
   const num = n => Number(n || 0).toLocaleString('es-ES'), fecha = (d, o) => new Date(d * DIA).toLocaleDateString('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'short', ...o });
   const fichas = l => `<div class="adm-f">${l.map(([t, n, s]) => `<div><span>${t}</span><b>${num(n)}</b>${s ? `<small>${s}</small>` : ''}</div>`).join('')}</div>`;
@@ -35,6 +36,13 @@ export function iniciarAdmin({ esc, ico, cuenta }) {
     t.insertAdjacentHTML('beforeend', r.docs.map(s => { const d = s.data(); return `<tr><th>${d.u ? esc(d.u) : '<span class="suave">Sin usuario</span>'}${d.g ? `<small>Perfil público: @${esc(d.g)}</small>` : ''}</th><td>${fecha(d.c, { year: 'numeric' })}</td><td>${d.t?.toDate ? d.t.toDate().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</td></tr>`; }).join(''));
     mas.hidden = r.docs.length < 50; mas.onclick = () => { mas.hidden = true; lista(c, n, r.docs.at(-1)).catch(() => { mas.hidden = false; }); };
   }
+  // Buzón: lo que escribe la gente desde «Escríbenos». Texto de cualquiera: siempre escapado
+  async function buzon(c, n) {
+    const { F, db } = n, z = c.querySelector('#adm-z'), r = await F.getDocs(F.query(F.collection(db, 'buzon'), F.orderBy('t', 'desc'), F.limit(50))); if (!z?.isConnected) return; const refs = r.docs.map(d => d.ref);
+    z.innerHTML = r.docs.map((s, i) => { const d = s.data(), correo = /^[^\s@<>"]+@[^\s@<>"]+$/.test(d.c) ? d.c : ''; return `<article class="panel carta-b"><p><b class="tipo-${d.k === 'f' ? 'f' : 'o'}">${CLASE[d.k] || ''}</b> <span class="suave">${d.t?.toDate ? d.t.toDate().toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</span></p><p class="dice">${esc(d.x)}</p><details><summary>Datos del dispositivo</summary><pre>${esc(d.d)}</pre></details><div class="acc varias">${correo ? `<a class="btn" href="mailto:${esc(encodeURIComponent(correo))}?subject=CartDex">Responder a ${esc(correo)}</a>` : ''}<button data-borra-b="${i}">Borrar</button></div></article>`; }).join('') || '<p class="suave">No hay mensajes.</p>';
+    z.onclick = async e => { const b = e.target.closest('[data-borra-b]'); if (!b || !confirm('¿Borrar este mensaje? No se puede recuperar.')) return; b.disabled = true; try { await F.deleteDoc(refs[b.dataset.borraB]); b.closest('article').remove(); if (!z.querySelector('article')) z.innerHTML = '<p class="suave">No hay mensajes.</p>'; } catch { b.disabled = false; } };
+  }
+  const pendientes = async () => { const { F, db } = await cuenta.nube(); return (await F.getCount(F.collection(db, 'buzon'))).data().count; };
   async function pagina(c) {
     let n; const F0 = hoy(), dias = Array.from({ length: 30 }, (_, i) => F0 - 29 + i);
     try {
@@ -44,7 +52,7 @@ export function iniciarAdmin({ esc, ico, cuenta }) {
       if (!c.isConnected) return;
       const V = new Map(vis.docs.map(s => [Number(s.id), s.data()])), suma = (k, d = 30) => dias.slice(-d).reduce((s, x) => s + (V.get(x)?.[k] || 0), 0), v = suma('v'), pct = k => v ? `${Math.round(suma(k) / v * 100)} % de las visitas` : '', usos = Object.entries(APARTADOS).map(([k, t]) => [t, suma(k)]).sort((a, b) => b[1] - a[1]), U = Math.max(1, usos[0][1]);
       const gv = dias.map(d => [d, V.get(d)?.v || 0]), ga = dias.map((d, i) => [d, altas[i]]);
-      c.innerHTML = `<div class="adm"><h2 class="sub">Cuentas</h2>${fichas([['Cuentas', total], ['Activas en 24 horas', d1], ['Activas en 7 días', d7], ['Activas en 30 días', d30], ['Con perfil público', pub], ['Con el mercado activado', mer], ['Anuncios en el mercado', anu]])}
+      c.innerHTML = `<div class="adm"><h2 class="sub">Buzón</h2><div id="adm-z"><p class="suave">Cargando…</p></div><h2 class="sub">Cuentas</h2>${fichas([['Cuentas', total], ['Activas en 24 horas', d1], ['Activas en 7 días', d7], ['Activas en 30 días', d30], ['Con perfil público', pub], ['Con el mercado activado', mer], ['Anuncios en el mercado', anu]])}
         <p class="suave">Solo salen las cuentas que han abierto CartDex desde que existe este panel. La lista completa está en la consola de Firebase.</p>${barras('Cuentas nuevas por día', ga, 'cuentas')}
         <details open><summary>Lista de cuentas</summary><table class="adm-t"><thead><tr><th>Usuario</th><th>Creada</th><th>Último uso</th></tr></thead><tbody id="adm-c"></tbody></table><button data-adm="mas" hidden>Ver más</button><p class="suave">«Sin usuario» es quien entra solo con Google o aún no ha abierto la última versión.</p></details>
         <h2 class="sub">Visitas</h2>${fichas([['Hoy', suma('v', 1)], ['7 días', suma('v', 7)], ['30 días', v], ['Dispositivos nuevos', suma('n'), 'en 30 días'], ['Con cuenta', suma('c'), pct('c')], ['Desde el móvil', suma('m'), pct('m')], ['App instalada', suma('i'), pct('i')], ['En inglés', suma('e'), pct('e')]])}
@@ -54,8 +62,8 @@ export function iniciarAdmin({ esc, ico, cuenta }) {
         <div class="acc"><button data-adm="otra">${ico('sinc')}Actualizar</button></div></div>`;
       const dice = e => { const b = e.target.closest?.('[data-dice]'), g = e.target.closest?.('.adm-g'); if (b) g.querySelector('output').textContent = b.dataset.dice; }; c.onpointerover = dice; c.addEventListener('focusin', dice);
       c.onclick = e => { dice(e); if (e.target.closest('[data-adm=otra]')) { c.innerHTML = '<p class="suave">Cargando…</p>'; pagina(c); } };
-      await lista(c, n);
+      await Promise.all([lista(c, n), buzon(c, n)]);
     } catch (e) { if (c.isConnected) c.innerHTML = `<div class="panel"><p>No se ha podido abrir el panel: ${esc((n ? n.traducir(e) : e).message)}</p></div>`; }
   }
-  return { pagina };
+  return { pagina, pendientes };
 }

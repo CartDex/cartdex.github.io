@@ -73,6 +73,20 @@ service cloud.firestore {
     // Panel de administrador. Quién lo es se pone a mano en la consola: admin/{uid}
     function admin() { return request.auth != null && exists(/databases/$(db)/documents/admin/$(request.auth.uid)); }
     function hoy() { return int(request.time.toMillis() / 86400000); }
+    // Buzón: cualquiera puede escribir, también sin cuenta; solo lo lee y lo borra quien administra
+    match /buzon/{id} {
+      function R() { return request.resource.data; }
+      allow get, list, delete: if admin();
+      allow create: if id.matches('^[A-Za-z0-9]{20}$') && R().keys().hasOnly(['k', 'x', 'd', 'c', 't']) && R().k in ['f', 'i', 'o'] && R().x is string && R().x.size() > 0 && R().x.size() <= 1000
+        && R().d is string && R().d.size() <= 1500 && R().c is string && R().c.size() <= 80 && R().t == request.time;
+    }
+    // Invitaciones: b ha abierto el enlace de a y le dice su nombre público, que tiene que ser suyo
+    match /invitaciones/{id} {
+      function R() { return request.resource.data; }
+      allow get, list, delete: if request.auth != null && (resource.data.a == request.auth.uid || resource.data.b == request.auth.uid);
+      allow create, update: if request.auth != null && R().keys().hasOnly(['a', 'b', 'n', 't']) && R().b == request.auth.uid && R().a is string && R().a != R().b && id == R().a + '_' + R().b
+        && R().n is string && R().n.matches('^[a-z0-9._-]{3,20}$') && get(/databases/$(db)/documents/publicos/$(R().n)).data.uid == request.auth.uid && R().t == request.time;
+    }
     match /admin/{uid} { allow get: if request.auth != null && request.auth.uid == uid; }
     match /altas/{uid} {
       function R() { return request.resource.data; }

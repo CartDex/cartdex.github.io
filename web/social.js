@@ -1,4 +1,5 @@
 // Amigos: perfiles públicos y comparación de repetidas y faltantes. Solo compara, no gestiona cambios.
+import { dibujaQr } from './qr.js';
 import { publica, leer as leerLiga, tabla, mesDe } from './liga.js';
 export const ALIAS = /^[a-z0-9._-]{3,20}$/;
 export const limpiarAlias = t => String(t || '').trim().toLowerCase().replace(/^@/, '');
@@ -26,8 +27,9 @@ export function iniciarSocial(x) {
     if (!ya && localStorage.getItem(k) === h) return; const falta = ultimo + 3e4 - Date.now(); if (!ya && falta > 0) { clearTimeout(reloj); reloj = setTimeout(publicar, falta); return; }
     ultimo = Date.now(); try { await x.cuenta.publicar(a, d); localStorage.setItem(k, h); pub = ''; } catch (e) { pub = e.message; if (ya) throw e; }
   }
-  function formAlias() {
-    const p = P(), ya = p.alias; ficha.innerHTML = `${cab(ya ? 'Mi perfil público' : 'Activar mi perfil público')}<p>Cualquiera que sepa tu nombre público podrá ver tu perfil, siempre al día: nombre, vitrina, medallas, logros y números. <b>Nunca se ve lo que pagaste, tus ventas ni tu correo.</b></p>
+  let trasAlias = null;
+  function formAlias(tras = null, porque = '') {
+    trasAlias = tras; const p = P(), ya = p.alias; ficha.innerHTML = `${cab(ya ? 'Mi perfil público' : 'Activar mi perfil público')}${porque && `<p><b>${porque}</b></p>`}<p>Cualquiera que sepa tu nombre público podrá ver tu perfil, siempre al día: nombre, vitrina, medallas, logros y números. <b>Nunca se ve lo que pagaste, tus ventas ni tu correo.</b></p>
       <form><div class="campos una"><label>Nombre público<input name="alias" required maxlength="20" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="Por ejemplo: zoro92" value="${esc(ya || x.quien()?.usuario || '')}"></label></div>
       <label class="rapido"><span>Dejar que comparen cartas<small>Se verá qué cartas tienes y cuántas repetidas</small></span><input type="checkbox" role="switch" name="cmp"${p.noCmp ? '' : ' checked'}></label><label class="rapido"><span>Jugar la liga entre amigos<small>Se verán tus partidas privadas: contra quién, qué día y quién ganó</small></span><input type="checkbox" role="switch" name="liga"${p.liga || !ya || x.unirse ? ' checked' : ''}></label><p class="suave">${p.valor ? 'También se ve cuánto vale tu colección, porque lo tienes activado en tu perfil. ' : ''}Las imágenes que has subido no salen: en su lugar se ven tus cartas.</p>
       <p class="baja" role="alert" hidden></p><div class="acc varias"><button class="pri">${ya ? 'Guardar' : 'Activar'}</button>${ya ? '<button type="button" class="baja" data-apagar>Dejar de ser público</button>' : ''}</div></form>`;
@@ -37,19 +39,41 @@ export function iniciarSocial(x) {
       y.preventDefault(); if (!x.quien()) return; e.hidden = true; b.disabled = true; const a = limpiarAlias(f.alias.value); if (!ALIAS.test(a)) return mal('Entre 3 y 20 caracteres: letras sin acentos, números, puntos o guiones');
       const antes = P().alias, no = P().noCmp, li = P().liga; P().alias = a; P().noCmp = f.cmp.checked ? 0 : 1; P().liga = f.liga.checked ? 1 : 0;
       try { await publicar(true); if (antes && antes !== a) await x.cuenta.despublicar(antes).catch(() => {}); } catch (z) { P().alias = antes; P().noCmp = no; P().liga = li; return mal(z.message); }
-      ficha.close(); guardar(); pintar(); avisar(antes ? 'Guardado' : 'Tu perfil ya es público');
+      ficha.close(); guardar(); pintar(); const t = trasAlias; trasAlias = null; if (t) return t(); avisar(antes ? 'Guardado' : 'Tu perfil ya es público');
     };
     mostrar();
   }
   async function compartir() { const url = URLde(P().alias); try { if (navigator.share) await navigator.share({ title: 'Mi perfil en CartDex', url }); else { await navigator.clipboard.writeText(url); avisar('Enlace copiado'); } } catch (e) { if (e.name !== 'AbortError') prompt('Copia el enlace:', url); } }
 
+  /* ---------- Invitar a un amigo ---------- */
+  // Quien invita comparte su enlace. Quien lo abre le añade, y a quien invitó le sale para añadirle con un toque: nadie entra solo
+  const invitarA = a => `${location.origin}${location.pathname}#amigo=${a}`; let llegan = [];
+  function invitar() {
+    if (!x.quien()) return x.pedir(invitar, true); const a = P().alias; if (!a) return formAlias(invitar, 'Para invitar, primero elige tu nombre público.'); const url = invitarA(a);
+    ficha.innerHTML = `${cab('Invitar a un amigo')}<p>Que escanee este código con la cámara de su móvil, o pásale el enlace.</p><div class="qr-caja">${dibujaQr(url)}<b>@${esc(a)}</b></div><div class="acc varias"><button class="pri" data-manda>${navigator.share ? 'Compartir enlace' : 'Copiar enlace'}</button></div><p class="suave">Cuando te añada, te saldrá aquí para añadirle tú también. Quien tenga el enlace puede ver tu perfil público: pásalo solo a quien conozcas.</p>`;
+    ficha.onclick = async e => { if (!e.target.closest('[data-manda]')) return comunes(e); try { if (navigator.share) await navigator.share({ title: 'CartDex', text: `Añádeme en CartDex, soy @${a}`, url }); else { await navigator.clipboard.writeText(url); avisar('Enlace copiado'); } } catch (z) { if (z.name !== 'AbortError') prompt('Copia el enlace:', url); } }; mostrar();
+  }
+  async function contesta(a) {
+    if (!P().alias) { await x.alDia().catch(() => {}); if (!P().alias) return formAlias(() => contesta(a), `Para que @${esc(a)} pueda añadirte a ti, elige tu nombre público.`); }
+    try { const { F, db, uid } = await x.cuenta.nube(), otro = await x.cuenta.uidDe(a); if (!otro || otro === uid) return; await publicar(true); await F.setDoc(F.doc(db, 'invitaciones', `${otro}_${uid}`), { a: otro, b: uid, n: P().alias, t: F.serverTimestamp() }); avisar(`@${a} ya puede añadirte`); }
+    catch { avisar(`Has añadido a @${a}, pero no se le ha podido avisar. Abre otra vez su enlace`); }
+  }
+  const tira = async i => { llegan = llegan.filter(y => y !== i); try { const { F } = await x.cuenta.nube(); await F.deleteDoc(i.ref); } catch { /* saldrá otra vez */ } };
+  async function mirarInvitaciones(avisa) {
+    const q = x.quien()?.uid; if (!q || !P().alias) { llegan = []; return; }
+    try { const { F, db, uid } = await x.cuenta.nube(), r = await F.getDocs(F.query(F.collection(db, 'invitaciones'), F.where('a', '==', uid), F.limit(20))); if (x.quien()?.uid !== q) return; llegan = r.docs.map(d => ({ n: String(d.data().n), ref: d.ref })).filter(i => ALIAS.test(i.n)); for (const i of llegan.filter(y => x.mis().amigos.includes(y.n))) tira(i); } catch { return; }
+    pintarInvitaciones(); if (avisa && llegan.length) avisar(llegan.length === 1 ? `@${llegan[0].n} ha aceptado tu invitación` : `${llegan.length} personas han aceptado tu invitación`, 'Ver', () => x.abrir());
+  }
+  function pintarInvitaciones() { const c = $('#invitaciones'); if (c) c.innerHTML = llegan.length ? `<h2 class="sub">Han aceptado tu invitación <small>${llegan.length}</small></h2>${llegan.map((i, k) => `<div class="panel llega"><button class="llano" data-ver="${esc(i.n)}">@${esc(i.n)}</button><button class="pri" data-acepta="${k}">Añadir</button><button data-ignora="${k}">Ignorar</button></div>`).join('')}` : ''; }
+
   /* ---------- Página de amigos ---------- */
   function pintar() {
     const c = $('#amigos'); if (!c) return; if (!x.quien()) { c.innerHTML = x.muro(); return; } const a = P().alias, l = x.mis().amigos;
     c.innerHTML = `<div class="panel publico">${a ? `<p><b>Tu nombre público es @${esc(a)}</b><small class="suave">${P().noCmp ? 'No dejas comparar tus cartas' : 'Tus amigos pueden comparar cartas contigo'}${pub ? `. No se ha podido actualizar: ${esc(pub)}` : ''}</small></p><div class="acc varias"><button data-compartir-yo class="pri">Compartir</button><button data-alias>Cambiar</button></div>` : `<p><b>Tu perfil es privado</b><small class="suave">Actívalo para que tus amigos te encuentren y comparen cartas contigo.</small></p><div class="acc"><button class="pri" data-alias>Activar perfil público</button></div>`}</div>
+      <button class="opc invita" data-invitar>${ico('mas')}<span>Invitar a un amigo<small>Con un enlace o un código QR</small></span></button><div id="invitaciones"></div>
       <form id="f-amigo"><input name="a" placeholder="Nombre público de tu amigo" autocapitalize="none" spellcheck="false" autocomplete="off" maxlength="21" aria-label="Nombre público de tu amigo" required><button class="pri">Buscar</button></form>
       <div id="liga"></div><h2 class="sub">Mis amigos <small>${l.length}</small></h2><div class="amigos">${l.map(i => `<button class="amigo" data-ver="${esc(i)}"><span class="suave">@${esc(i)}</span></button>`).join('') || '<p class="suave">Todavía no sigues a nadie. Pídele a un amigo su nombre público y búscalo aquí. No se le avisa de que lo añades.</p>'}</div>`;
-    pintarLiga(c.querySelector('#liga'));
+    pintarInvitaciones(); pintarLiga(c.querySelector('#liga'));
     for (const b of c.querySelectorAll('.amigo')) traer(b.dataset.ver).then(d => { if (d) b.innerHTML = perfil.mini(d.v, '@' + b.dataset.ver, d.cartas ? (k => `${k.tiene.length} repetidas que te faltan · ${k.tengo.length} tuyas que le faltan`)(comparar(x.mias(), d.cartas)) : 'No comparte sus cartas'); else b.innerHTML = `<span><b>@${esc(b.dataset.ver)}</b><small>Ya no es público</small></span>`; }, e => { b.innerHTML = `<span><b>@${esc(b.dataset.ver)}</b><small>${esc(e.message)}</small></span>`; });
   }
   /* ---------- Liga ---------- */
@@ -62,13 +86,13 @@ export function iniciarSocial(x) {
       ${gente.size < 2 ? '<p class="suave">Todavía no hay nadie más. Añade abajo a tus amigos y pídeles que se unan a la liga desde esta misma página.</p>' : `<ol class="liga">${t.filas.map((f, i) => `<li class="${f.k === yo ? 'yo' : ''}"><i>${hay ? i + 1 : '–'}</i><span><b>${esc(f.k === yo ? 'Tú' : nom.get(f.k) || f.k)}</b><small>@${esc(f.k)} · ${f.g} ${f.g === 1 ? 'ganada' : 'ganadas'}, ${f.p} ${f.p === 1 ? 'perdida' : 'perdidas'}</small></span><strong>${f.pts}<small> pts</small></strong></li>`).join('')}</ol>${hay ? '' : '<p class="suave">Aún no hay partidas. Jugad una privada en Combate y saldrá aquí.</p>'}`}
       ${t.espera ? `<p class="suave">${t.espera === 1 ? '1 partida espera' : `${t.espera} partidas esperan`} a que tu rival abra CartDex para confirmarla.</p>` : ''}${fuera > 0 && gente.size > 1 ? `<p class="suave">${fuera === 1 ? '1 amigo no juega' : `${fuera} amigos no juegan`} la liga.</p>` : ''}<p class="suave">Solo cuentan las partidas privadas entre personas de esta lista, con la liga activada y confirmadas por los dos.</p>`;
   }
-  async function ver(a) {
+  async function ver(a, invita = false) {
     a = limpiarAlias(a); if (!ALIAS.test(a)) return avisar('Ese nombre no es válido'); ficha.innerHTML = `${cab('@' + a)}<p class="suave">Buscando…</p>`; ficha.onclick = comunes; mostrar(); let d;
     try { d = await traer(a, true); } catch (e) { ficha.innerHTML = `${cab('@' + a)}<p class="aviso">No se ha podido abrir: ${esc(e.message)}.</p>`; return; }
     if (!d) { ficha.innerHTML = `${cab('@' + a)}<p>No hay ningún perfil público con ese nombre.</p><p class="suave">Comprueba que está bien escrito y que esa persona ha activado su perfil público en Portafolio → Amigos.</p>${x.mis().amigos.includes(a) ? '<div class="acc"><button data-quitar>Quitar de mis amigos</button></div>' : ''}`; ficha.onclick = e => e.target.closest('[data-quitar]') ? quitar(a) : comunes(e); return; }
-    const yo = P().alias === a, es = x.mis().amigos.includes(a);
-    ficha.innerHTML = `${cab('@' + esc(a), d.f ? `Al día del ${new Date(d.f + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}` : '')}<div class="acc varias">${yo ? '<p class="suave">Así te ven los demás.</p>' : `${d.cartas ? `<button class="pri" data-comparar${x.quien() ? '' : ' data-acceso'}>Comparar cartas</button>` : ''}<button data-${es ? 'quitar' : 'seguir'}${x.quien() ? '' : ' data-acceso'}>${es ? 'Quitar de amigos' : 'Añadir a amigos'}</button>`}</div><div class="ajeno">${perfil.ajeno(d.v)}</div>`;
-    ficha.onclick = e => { if (e.target.closest('[data-seguir]')) { if (x.mis().amigos.length >= 100) return avisar('Puedes tener hasta 100 amigos'); x.mis().amigos.push(a); ficha.close(); guardar(); pintar(); return avisar(`@${a} está en tus amigos`); } if (e.target.closest('[data-quitar]')) return quitar(a); if (e.target.closest('[data-comparar]')) return verComparacion(a, d); comunes(e); };
+    const yo = P().alias === a, sin = !x.quien(), es = x.mis().amigos.includes(a);
+    ficha.innerHTML = `${cab('@' + esc(a), d.f ? `Al día del ${new Date(d.f + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}` : '')}${invita && !yo ? `<p class="invitado"><b>@${esc(a)} te invita a CartDex</b> ${es ? 'Ya está en tus amigos.' : sin ? 'Crea tu cuenta gratis para añadiros. No hace falta correo.' : 'Añádele para comparar cartas y jugar juntos.'}</p>` : ''}<div class="acc varias">${yo ? '<p class="suave">Así te ven los demás.</p>' : invita && sin ? '<button class="pri" data-entra="1">Crear cuenta</button><button data-entra>Ya tengo cuenta</button>' : `${invita && !es ? '<button class="pri" data-seguir>Añadir a amigos</button>' : ''}${d.cartas ? `<button${invita && !es ? '' : ' class="pri"'} data-comparar${x.quien() ? '' : ' data-acceso'}>Comparar cartas</button>` : ''}${invita && !es ? '' : `<button data-${es ? 'quitar' : 'seguir'}${x.quien() ? '' : ' data-acceso'}>${es ? 'Quitar de amigos' : 'Añadir a amigos'}</button>`}`}</div><div class="ajeno">${perfil.ajeno(d.v)}</div>`;
+    ficha.onclick = e => { const n = e.target.closest('[data-entra]'); if (n) { ficha.close(); return x.pedir(() => ver(a, true), n.dataset.entra === '1'); } if (e.target.closest('[data-seguir]')) { if (x.mis().amigos.length >= 100) return avisar('Puedes tener hasta 100 amigos'); x.mis().amigos.push(a); ficha.close(); guardar(); pintar(); for (const i of llegan.filter(y => y.n === a)) tira(i).then(pintarInvitaciones); return invita ? contesta(a) : avisar(`@${a} está en tus amigos`); } if (e.target.closest('[data-quitar]')) return quitar(a); if (e.target.closest('[data-comparar]')) return verComparacion(a, d); comunes(e); };
   }
   function quitar(a) { x.mis().amigos = x.mis().amigos.filter(i => i !== a); ficha.close(); guardar(`@${a} ya no está en tus amigos`); pintar(); x.alQuitar?.(a); }
   function verComparacion(a, d) {
@@ -84,9 +108,10 @@ export function iniciarSocial(x) {
     };
     ficha.onclick = e => { const b = e.target.closest('button'); if (b?.dataset.lado) { lado = b.dataset.lado; tope = 40; return dibujar(); } if (b && 'mas' in b.dataset) { tope += 100; return dibujar(); } if (b && 'volver' in b.dataset) return ver(a); comunes(e); }; dibujar(); mostrar();
   }
-  $('#v-otra').addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (!d) return; if (d.liga) { mes = d.liga === '1'; return pintarLiga($('#liga')); } if ('alias' in d) { x.unirse = d.alias === 'liga'; formAlias(); } if ('compartirYo' in d) compartir(); if (d.ver) ver(d.ver); });
+  $('#v-otra').addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (!d) return; if (d.liga) { mes = d.liga === '1'; return pintarLiga($('#liga')); } if ('alias' in d) { x.unirse = d.alias === 'liga'; formAlias(); } if ('compartirYo' in d) compartir(); if (d.ver) ver(d.ver); if ('invitar' in d) invitar();
+    const i = llegan[d.acepta ?? d.ignora]; if (i) { if (d.acepta) { if (x.mis().amigos.length >= 100) return avisar('Puedes tener hasta 100 amigos'); if (!x.mis().amigos.includes(i.n)) x.mis().amigos.push(i.n); guardar(`@${i.n} está en tus amigos`); } tira(i); pintar(); } });
   $('#v-otra').addEventListener('submit', e => { if (e.target.id !== 'f-amigo') return; e.preventDefault(); ver(e.target.a.value); });
-  function desdeEnlace() { if (!location.hash.startsWith('#u=') || !x.hay()) return false; let a = ''; try { a = decodeURIComponent(location.hash.slice(3)); } catch { /* no vale */ } history.replaceState(null, '', location.pathname); if (!x.cuenta) return false; ver(a); return true; }
+  function desdeEnlace() { const inv = location.hash.startsWith('#amigo='); if (!inv && !location.hash.startsWith('#u=') || !x.hay()) return false; let a = ''; try { a = decodeURIComponent(location.hash.slice(inv ? 7 : 3)); } catch { /* no vale */ } history.replaceState(null, '', location.pathname); if (!x.cuenta) return false; ver(a, inv); return true; }
   addEventListener('hashchange', desdeEnlace);
-  return { pintar, publicar, desdeEnlace, ver, quitar, traer };
+  return { invitar, mirarInvitaciones, pintar, publicar, desdeEnlace, ver, quitar, traer };
 }

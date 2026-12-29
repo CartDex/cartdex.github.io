@@ -102,6 +102,7 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
   };
   const adm = new Map(); // solo quien tenga un documento admin/{uid}, que se crea a mano en la consola
   c.esAdmin = async () => { const uid = c.quien?.uid; if (!uid) return false; if (!adm.has(uid)) { const { F, db } = await c.preparar(); adm.set(uid, (await F.getDoc(F.doc(db, 'admin', uid))).exists()); } return adm.get(uid); };
+  c.borrarInvitaciones = async () => { const { F, db, uid } = await c.nube(); for (const k of ['a', 'b']) for (const d of (await F.getDocs(F.query(F.collection(db, 'invitaciones'), F.where(k, '==', uid)))).docs) await F.deleteDoc(d.ref); };
   c.borrarMercado = async () => {
     const { F, db, uid } = await c.nube(); try {
       await F.deleteDoc(F.doc(db, 'avisos', uid)); await F.deleteDoc(F.doc(db, 'mercado', uid)); for (const d of (await F.getDocs(F.collection(db, 'sigue', uid, 'a'))).docs) await F.deleteDoc(d.ref);
@@ -113,7 +114,7 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
     const { F, db, uid } = await c.nube(); try { for (const d of (await F.getDocs(F.query(F.collection(db, 'torneos'), F.where('p', 'array-contains', uid)))).docs) { const t = d.data(); if (t.a === uid) await F.deleteDoc(d.ref); else await F.updateDoc(d.ref, { ...(t.o.length ? { ['n.' + uid]: '-' } : { p: F.arrayRemove(uid), ['n.' + uid]: F.deleteField() }), t: F.serverTimestamp() }); } } catch (e) { throw traducir(e); }
   };
   c.despublicar = async a => { const { F, db } = await c.preparar(); try { await F.deleteDoc(F.doc(db, 'publicos', a)); } catch (e) { throw traducir(e); } };
-  c.borrar = async (actual, alias) => { const { U, F, auth, db } = await c.preparar(); try { const u = auth.currentUser; await confirmar(U, u, actual); await c.borrarMercado(); await c.borrarTorneos(); if (alias) await F.deleteDoc(F.doc(db, 'publicos', alias)); await F.deleteDoc(F.doc(db, 'usuarios', u.uid)); await F.deleteDoc(F.doc(db, 'altas', u.uid)); await U.deleteUser(u); poner(null); } catch (e) { throw traducir(e); } };
+  c.borrar = async (actual, alias) => { const { U, F, auth, db } = await c.preparar(); try { const u = auth.currentUser; await confirmar(U, u, actual); await c.borrarMercado(); await c.borrarTorneos(); await c.borrarInvitaciones(); if (alias) await F.deleteDoc(F.doc(db, 'publicos', alias)); await F.deleteDoc(F.doc(db, 'usuarios', u.uid)); await F.deleteDoc(F.doc(db, 'altas', u.uid)); await U.deleteUser(u); poner(null); } catch (e) { throw traducir(e); } };
   // Una vuelta de sincronización: mezcla lo de aquí con la nube sin perder cambios de ningún lado
   c.vuelta = async (st, { leer, poner: aplicar, limpiar, guardarEstado }) => {
     const { F, db } = await c.preparar(), sigue = () => c.quien?.uid === st.uid; if (!sigue()) return false;
