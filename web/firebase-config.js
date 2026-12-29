@@ -8,6 +8,6 @@ export default {
   messagingSenderId: '246809907073',
   appId: '1:246809907073:web:9ed1a5cf417fc0e850e280',
   contacto: 'aw.carlosgimeno@gmail.com',
-  avisos: { url: '', clave: '' }, // avisos del chat en el móvil: lo rellena avisos/instalar.mjs. Vacío = no salen
+  avisos: { url: 'https://cartdex-avisos.cartdex.workers.dev', clave: 'BMzrPDU-BECdcZgtSg3jff2TO2cwXSqN4JoxeAsj_JSorawCA1KtPTCupPSHwIlObDmUEnbQ7wyPRmTL1eBlypw' }, // avisos del chat en el móvil: lo rellena avisos/instalar.mjs. Vacío = no salen
   apoyo: '', // enlace de donaciones (Ko-fi, PayPal.me…). Vacío = el apartado no sale
 };
