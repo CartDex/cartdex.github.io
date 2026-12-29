@@ -1170,6 +1170,7 @@ if (location.hash.startsWith('#mazo=') && porId.size) mazos.desdeEnlace();
 else if (location.hash.startsWith('#cartera=')) verCartera();
 else if (location.hash.startsWith('#archivador=') && porId.size) colector.verArchivador();
 else if (location.hash.startsWith('#perfil=')) perfil.desdeEnlace();
+else if (location.hash.startsWith('#torneo=')) { const x = location.hash.slice(8); history.replaceState(null, '', location.pathname); combate.abrir('', x); }
 else if (location.hash.startsWith('#sala=')) { const x = location.hash.slice(6); history.replaceState(null, '', location.pathname); combate.abrir(x); }
 else if (location.hash === '#combate') { history.replaceState(null, '', location.pathname); combate.abrir(); }
 else if (['#escanear', '#portafolio', '#sellado'].includes(location.hash)) { const v = location.hash.slice(1); history.replaceState(null, '', location.pathname); irA(v); }
@@ -1186,7 +1187,7 @@ else if (!social?.desdeEnlace() && !verLista()) {
 setTimeout(() => mercado?.mirar(), 4000);
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'lector.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'lector.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'torneo.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); huellas().then(h => { huella = h; }, () => {});
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();

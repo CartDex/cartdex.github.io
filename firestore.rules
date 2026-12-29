@@ -62,5 +62,26 @@ service cloud.firestore {
         && vale(request.resource.data) && (request.resource.data[mio(resource.data)] == '' || amigos(yo(), otro(resource.data)));
       allow delete: if request.auth != null && yo() in resource.data.p && resource.data.get(suyo(resource.data), '') == '';
     }
+    // Torneos: se entra con el código antes de empezar. Cada jugador escribe solo su nombre y sus resultados; quien organiza sortea y decide
+    match /torneos/{codigo} {
+      function yo() { return request.auth.uid; }
+      function R() { return request.resource.data; }
+      function toca(l) { return R().diff(resource.data).affectedKeys().hasOnly(l); }
+      function solo(k) { return R()[k].diff(resource.data[k]).affectedKeys().hasOnly([yo()]); }
+      function nombre() { return R().n[yo()] is string && R().n[yo()].size() > 0 && R().n[yo()].size() <= 20; }
+      function sin() { return resource.data.o.size() == 0; }
+      allow get: if request.auth != null;
+      allow list: if request.auth != null && yo() in resource.data.p;
+      allow create: if request.auth != null && codigo.matches('^[A-Z0-9]{6}$') && R().keys().hasOnly(['a', 'p', 'n', 'nom', 'tam', 'o', 'res', 'd', 't']) && R().a == yo() && R().p == [yo()]
+        && R().n.keys().hasOnly([yo()]) && nombre() && R().nom is string && R().nom.size() > 0 && R().nom.size() <= 30 && R().tam in [4, 8] && R().o == [] && R().res == {} && R().d == {} && R().t == request.time;
+      allow update: if request.auth != null && R().t == request.time && (
+        (toca(['p', 'n', 't']) && sin() && !(yo() in resource.data.p) && R().p == resource.data.p.concat([yo()]) && R().p.size() <= resource.data.tam && solo('n') && nombre())
+        || (toca(['p', 'n', 't']) && sin() && yo() in resource.data.p && yo() != resource.data.a && R().p == resource.data.p.removeAll([yo()]) && solo('n') && !(yo() in R().n))
+        || (toca(['n', 't']) && yo() in resource.data.p && solo('n') && R().n[yo()] == '-')
+        || (toca(['o', 't']) && sin() && yo() == resource.data.a && resource.data.p.size() >= 3 && R().o is list && R().o.size() in [4, 8] && R().o.removeAll(['']).size() == resource.data.p.size() && R().o.removeAll(['']).toSet() == resource.data.p.toSet())
+        || (toca(['res', 't']) && !sin() && yo() in resource.data.p && solo('res') && R().res[yo()] is map && R().res[yo()].keys().hasOnly(['r0m0', 'r0m1', 'r0m2', 'r0m3', 'r1m0', 'r1m1', 'r2m0']) && R().res[yo()].values().hasOnly([0, 1]))
+        || (toca(['d', 't']) && !sin() && yo() == resource.data.a && R().d is map && R().d.keys().hasOnly(['r0m0', 'r0m1', 'r0m2', 'r0m3', 'r1m0', 'r1m1', 'r2m0']) && R().d.values().hasOnly(resource.data.p)));
+      allow delete: if request.auth != null && yo() == resource.data.a;
+    }
   }
 }

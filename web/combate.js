@@ -7,10 +7,11 @@ import { iniciarTaller } from './taller.js';
 import { iniciarMesa, estilo, leerMesa, ligera, conFotos } from './mesa.js';
 import { MAZO_GUIA, RIVAL_GUIA, semillaGuia, consejo, METAS } from './guiada.js';
 import { abrirSala, nuevoCodigo, limpiarCodigo } from './sala.js';
+import { iniciarTorneos } from './torneo.js';
 
 export function iniciarCombate(a) {
   const { $, esc, ico, avisar } = a, caja = $('#combate'), K_MAZO = 'op-combate', K_SALA = 'op-sala', K_NIVEL = 'op-nivel', K_PART = 'op-partida', NIVELES = { facil: ['Fácil', 'Se deja jugadas y defiende poco'], normal: ['Normal', 'Juega bien, sin pensar mucho'], dificil: ['Difícil', 'Prueba varias jugadas antes de decidir. No mira tu mano'] }, nivel = () => { const n = localStorage.getItem(K_NIVEL); return NIVELES[n] ? n : 'normal'; }, dormir = ms => new Promise(r => setTimeout(r, ms));
-  let D = null, EF = null, dentro = false, G = null, mazo = null, rival = -1, pagina = 'inicio', error = '', codigo = '', S = null;
+  let D = null, EF = null, dentro = false, G = null, mazo = null, rival = -1, pagina = 'inicio', error = '', codigo = '', S = null, tor = null; // tor: la partida del torneo que se está jugando
   const imagen = (n, t = 200, id = 0) => { const c = a.carta(n, id); return c?.img ? `<img src="${esc(a.foto(c, t))}" alt="" draggable="false">` : `<i class="cz-sin">${esc(EF?.[n]?.[0] || n || '')}</i>`; }, nom = n => EF[n]?.[0] || n;
   const metas = () => D.meta.mazos.filter(m => m.listas?.length && EF[m.l]).map(m => ({ nombre: nom(m.l), l: m.l, c: m.listas[0].c, de: `Torneo · ${m.g}` })), total = c => c.reduce((s, x) => s + x[1], 0), vale = m => m && D.cartas[m.l]?.[1] === 'L' && EF[m.l] && Array.isArray(m.c) && total(m.c) === 50 && m.c.every(([n, k]) => D.cartas[n] && EF[n] && Number.isInteger(k) && k > 0) && !errores(D, m.l, m.c, false).length;
   const mios = () => a.libre() ? a.mis().mazos.filter(m => EF[m.l]).map(m => ({ nombre: m.nombre || nom(m.l), l: m.l, c: m.c, m: m.m, x: m.x, mio: 1 })) : [];
@@ -19,12 +20,20 @@ export function iniciarCombate(a) {
   async function cargar() { if (D && EF) return; const [d, e] = await Promise.all([a.datos(), fetch('datos/efectos.json').then(r => { if (!r.ok) throw new Error('efectos'); return r.json(); })]); if (!d) throw new Error('mazos'); D = d; EF = e; try { const g = JSON.parse(localStorage.getItem(K_MAZO)); if (vale(g)) mazo = g; } catch { /* nada guardado */ } mazo ||= metas().find(vale); reversos(); }
 
   /* ---------- Entrar y salir, como quien cambia de escritorio ---------- */
-  async function abrir(sala) {
+  const TO = iniciarTorneos({ esc, ico, avisar, cuenta: () => a.cuenta(), nombre: () => a.apodo() || '', nuevo: nuevoCodigo, limpiar: limpiarCodigo, jugar: t => alTorneo(t), pinta: quieto => {
+    if (pagina !== 'torneo' || G) return; const i = caja.querySelector('.cz-apunta [name=n]'), v = i?.value, f = i && document.activeElement === i; pintar(quieto); const j = caja.querySelector('.cz-apunta [name=n]'); if (i && j) { j.value = v; if (f) j.focus(); } } });
+  // Los dos pulsan «Jugar»: el primero abre la mesa y el segundo entra en ella
+  async function alTorneo(t) {
+    tor = t; codigo = t.sala; error = ''; pagina = 'uniendo'; pintar();
+    try { const { F, db, uid } = await a.cuenta().vivo(), r = F.doc(db, 'salas', codigo), s = await F.getDoc(r), d = s.data(); if (tor !== t || pagina !== 'uniendo') return; if (d && d.a !== uid && !d.b) return unirse(); if (d) await F.deleteDoc(r); if (tor === t && pagina === 'uniendo') crear(codigo); } catch (e) { fallo(e); }
+  }
+  const volver = () => { const t = tor; tor = null; pagina = t ? 'torneo' : 'privada'; if (t) { const e = error; TO.vuelve(); if (e) avisar(e); error = ''; } };
+  async function abrir(sala, torneo) {
     if (!dentro) { dentro = true; history.pushState({ combate: 1 }, '', location.pathname + '#combate'); caja.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('en-combate'))); }
     pagina = 'inicio'; caja.innerHTML = `${barraArriba()}<p class="cz-carga">Preparando la mesa…</p>`; try { await cargar(); } catch { caja.innerHTML = `${barraArriba()}<p class="cz-carga">No se han podido cargar los mazos. Comprueba la conexión y vuelve a entrar.</p>`; return; }
-    if (sala) { codigo = limpiarCodigo(sala); pagina = 'privada'; } pintar();
+    if (sala) { codigo = limpiarCodigo(sala); pagina = 'privada'; } if (torneo) { pagina = 'torneo'; return TO.abre(limpiarCodigo(torneo)); } pintar();
   }
-  function cerrar() { dentro = false; document.documentElement.classList.remove('en-combate'); setTimeout(() => { if (!dentro) { caja.hidden = true; caja.innerHTML = ''; } }, 420); }
+  function cerrar() { dentro = false; tor = null; TO.deja(); document.documentElement.classList.remove('en-combate'); setTimeout(() => { if (!dentro) { caja.hidden = true; caja.innerHTML = ''; } }, 420); }
   const jugando = () => G && !G.v?.fin;
   // Contra la IA la partida se guarda sola y se puede seguir luego; en las privadas, irse es perder
   const pierde = () => jugando() && G.tipo === 'online', dejada = () => { if (jugando() && G.guardada) avisar('Partida guardada: puedes seguirla cuando quieras'); };
@@ -36,16 +45,16 @@ export function iniciarCombate(a) {
   addEventListener('pageshow', e => { if (e.persisted && G?.cerrada) { terminar(); pagina = 'inicio'; pintar(); } });
   // Cada partida acabada va sola al diario, si hay cuenta. o: contra quién ('p' una persona, 'f' 'n' 'd' la IA y su nivel)
   function apunta(gana) {
-    const g = G, v = g?.v; if (!g || g.guia || g.apuntada || gana == null || !v.turno && g.tipo !== 'online') return; g.apuntada = true; const r = v.j[1 - g.yo].lider.n;
+    const g = G, v = g?.v; if (!g || g.guia || g.apuntada || gana == null || !v.turno && g.tipo !== 'online') return; g.apuntada = true; if (tor && g.tipo === 'online' && g.np === 1) TO.resultado(tor, gana === g.yo); const r = v.j[1 - g.yo].lider.n;
     g.enDiario = a.apuntar({ m: g.mio.m, l: g.mio.l, nombre: g.mio.nombre, r, p: g.primero == null ? 0 : g.primero === g.yo ? 1 : 2, g: gana === g.yo ? 1 : 0, o: g.tipo === 'ia' ? g.nivel[0] : 'p', ...(g.pid && g.rivalAlias && a.alias() && { u: g.pid, a: g.rivalAlias }) });
   }
   // Dejar a otra persona a medias cuenta como derrota desde el principio; contra la IA, a partir del turno 3
-  function terminar() { if (jugando() && (G.tipo === 'online' || G.v.turno > 2) && !G.guardada) apunta(1 - G.yo); document.documentElement.classList.remove('anima'); document.querySelectorAll('.cz-dados').forEach(e => e.remove()); if (G) { G.muerta = true; if (S) S.enviar({ adios: 1 }); } G = null; if (S) { const s = S; S = null; setTimeout(() => s.cerrar(s.mia), 900); if (s.mia) localStorage.removeItem(K_SALA); } }
+  function terminar() { if (jugando() && (G.tipo === 'online' || G.v.turno > 2) && !G.guardada) apunta(1 - G.yo); document.documentElement.classList.remove('anima'); caja.classList.remove('pc', 'esp'); document.querySelectorAll('.cz-dados').forEach(e => e.remove()); if (G) { G.muerta = true; if (S) S.enviar({ adios: 1 }); } G = null; if (S) { const s = S; S = null; setTimeout(() => s.cerrar(s.mia), 900); if (s.mia) localStorage.removeItem(K_SALA); } }
 
   /* ---------- Portada ---------- */
   const barraArriba = () => `<header class="cz-arriba"><button data-z="salir">${ico('volver')}<span>CartDex</span></button><b class="cz-marca">COMBATE</b><button data-z="sonido" class="cz-son" aria-label="${conSonido() ? 'Quitar el sonido' : 'Poner el sonido'}">${ico(conSonido() ? 'sonido' : 'mudo')}</button></header>`;
   const tira = () => `<div class="cz-mazo"><span class="cz-lider">${imagen(mazo.l, 200, mazo.x?.[mazo.l])}</span><span><small>Mazo equipado</small><b>${esc(mazo.nombre)}</b><small>${esc(nom(mazo.l))} · ${mazo.mio ? 'tuyo' : 'de torneo'}</small>${vieja ? '<small class="cz-ojo">Lo has cambiado y ahora no se puede jugar. Se usa la versión anterior.</small>' : ''}</span><button data-z="mazos">Cambiar</button></div>`;
-  const pestanas = () => ['inicio', 'mazos', 'meta', 'taller', 'privada', 'diseno'].includes(pagina) ? `<div class="cz-pest" role="group" aria-label="Secciones de Combate">${[['inicio', 'combate', 'Jugar'], ['mazos', 'mazos', 'Mazos'], ['meta', 'grafica', 'Meta'], ['diseno', 'editar', 'Mi mesa']].map(([k, i, t]) => `<button data-z="${k}" aria-pressed="${pagina === k || k === 'mazos' && pagina === 'taller' || k === 'inicio' && pagina === 'privada'}">${ico(i)}<span>${t}</span></button>`).join('')}</div>` : '';
+  const pestanas = () => ['inicio', 'mazos', 'meta', 'taller', 'privada', 'torneo', 'diseno'].includes(pagina) ? `<div class="cz-pest" role="group" aria-label="Secciones de Combate">${[['inicio', 'combate', 'Jugar'], ['mazos', 'mazos', 'Mazos'], ['meta', 'grafica', 'Meta'], ['diseno', 'editar', 'Mi mesa']].map(([k, i, t]) => `<button data-z="${k}" aria-pressed="${pagina === k || k === 'mazos' && pagina === 'taller' || k === 'inicio' && ['privada', 'torneo'].includes(pagina)}">${ico(i)}<span>${t}</span></button>`).join('')}</div>` : '';
   // El mazo equipado es el guardado: si se cambia en Mazos, aquí se usa ya cambiado
   let vieja = false;
   function alDia() { vieja = false; if (!mazo?.m || !a.libre()) return; const g = mios().find(z => z.m === mazo.m); if (!g) mazo = metas().find(vale) || mazo; else if (vale(g)) mazo = g; else { vieja = true; return; } localStorage.setItem(K_MAZO, JSON.stringify(mazo)); }
@@ -53,16 +62,19 @@ export function iniciarCombate(a) {
     if (!dentro || G || !D) return; alDia(); let h = ''; const y = caja.scrollTop; T.limpia();
     if (pagina === 'inicio') h = `<h1>Elige tu modalidad</h1>${aMedias()}${tira()}<div class="cz-modos">
       <article class="cz-modo ia"><span class="cz-sello">En solitario</span>${ico('mazos')}<h2>Contra la IA</h2><p>Practica a tu ritmo contra un mazo de torneo. No hace falta cuenta.</p><label>Rival<select id="cz-rival"><option value="-1">Sorpresa</option>${metas().map((m, i) => `<option value="${i}"${i === rival ? ' selected' : ''}>${esc(m.nombre)} (${m.l})</option>`).join('')}</select></label><div class="cz-nivel" role="group" aria-label="Dificultad">${Object.entries(NIVELES).map(([k, [t]]) => `<button data-z="nivel" data-k="${k}" aria-pressed="${k === nivel()}">${t}</button>`).join('')}</div><small>${NIVELES[nivel()][1]}</small><button class="pri" data-z="ia">Jugar</button></article>
-      <article class="cz-modo priv"><span class="cz-sello">Online</span>${ico('amigos')}<h2>Partida privada</h2><p>Crea una sala y pasa el código a un amigo, o entra con el suyo.</p><button class="pri" data-z="privada">Entrar</button></article></div>
+      <article class="cz-modo priv"><span class="cz-sello">Online</span>${ico('amigos')}<h2>Partida privada</h2><p>Crea una sala y pasa el código a un amigo, o entra con el suyo.</p><button class="pri" data-z="privada">Entrar</button></article>
+      ${a.cuenta() ? `<article class="cz-modo torneo"><span class="cz-sello">Online</span>${ico('medalla')}<h2>Torneo entre amigos</h2><p>De 3 a 8 personas con eliminatorias. El cuadro avanza solo.</p><button class="pri" data-z="torneo">Ver torneos</button></article>` : ''}</div>
       <div class="cz-primera">${ico('ayuda')}<span><b>¿Es tu primera partida?</b><small>Juega una guiada: te explica cada paso en la mesa. Es opcional y puedes salir cuando quieras.</small></span><button data-z="guiada">Partida guiada</button></div>
       <p class="cz-nota">Se juega con las reglas oficiales: la mesa solo deja hacer jugadas legales y aplica sola los costes, los ataques, los counters, los Trigger y los efectos.</p>`;
     else if (pagina === 'mazos') h = `${T.mazos()}<div class="cz-lista">${metas().map((m, i) => vale(m) ? `<button data-z="usar" data-i="${i}"><span class="cz-lider">${imagen(m.l)}</span><span><b>${esc(m.nombre)}</b><small>${m.l}</small></span></button>` : '').join('')}</div>`;
     else if (pagina === 'meta') h = T.meta(); else if (pagina === 'diseno') h = M.html(); else if (pagina === 'taller') h = T.taller();
     else if (pagina === 'privada') h = `<button class="cz-atras" data-z="inicio">${ico('volver')} Modalidades</button><h1>Partida privada</h1>${!a.cuenta() ? '<p class="cz-nota">Las partidas online no están disponibles aquí.</p>' : !a.cuenta().quien ? `<p class="cz-nota">Para jugar con un amigo hace falta una cuenta. Es gratis y no pide correo.</p><div class="cz-fila"><button class="pri" data-z="crear-cuenta">Crear cuenta</button><button data-z="cuenta">Iniciar sesión</button></div>` : `${tira()}<div class="cz-modos"><article class="cz-modo priv"><h2>Crear una sala</h2><p>Te damos un código de 6 letras para tu amigo.</p><button class="pri" data-z="crear">Crear sala</button></article><article class="cz-modo ia"><h2>Unirme con un código</h2><form id="cz-codigo"><input name="c" value="${esc(codigo)}" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234" aria-label="Código de la sala"><button class="pri">Entrar</button></form></article></div>`}${error ? `<p class="cz-error" role="alert">${esc(error)}</p>` : ''}`;
+    else if (pagina === 'torneo') h = `${a.cuenta()?.quien ? tira() : ''}${TO.html()}`;
+    else if (pagina === 'espera' && tor) h = `<h1>Esperando a ${esc(tor.rival)}</h1><p class="cz-nota">La mesa ya está abierta. Avísale para que pulse «Jugar» en el torneo: la partida empieza sola en cuanto entre.</p><div class="cz-fila"><button data-z="cancelar">Cancelar</button></div><p class="cz-esperando"><i></i>No cierres esta pantalla</p>`;
     else if (pagina === 'espera') h = `<h1>Sala creada</h1><p class="cz-nota">Pásale este código o el enlace a tu amigo. La partida empieza en cuanto entre.</p><p class="cz-cod" aria-label="Código">${esc(codigo)}</p><div class="cz-fila"><button class="pri" data-z="compartir">${ico('compartir')} Compartir enlace</button><button data-z="cancelar">Cancelar</button></div><p class="cz-esperando"><i></i>Esperando a tu rival. No cierres esta pantalla</p>`;
     else if (pagina === 'uniendo') h = `<h1>Entrando en ${esc(codigo)}</h1><p class="cz-esperando"><i></i>Conectando con la mesa…</p><button data-z="cancelar">Cancelar</button>`;
     caja.innerHTML = `${barraArriba()}${pestanas()}<div class="cz-portada${pagina === 'taller' ? ' ancha' : ''}">${h}</div>`; caja.scrollTop = quieto === true ? y : 0; if (pagina === 'diseno') M.muestra(); else M.cierra();
-    $('#cz-rival')?.addEventListener('change', e => { rival = Number(e.target.value); }); $('#cz-codigo')?.addEventListener('submit', e => { e.preventDefault(); codigo = limpiarCodigo(e.target.c.value); codigo.length === 6 ? unirse() : (error = 'El código tiene 6 letras o números', pintar()); });
+    $('#cz-rival')?.addEventListener('change', e => { rival = Number(e.target.value); }); $('#cz-codigo')?.addEventListener('submit', e => { e.preventDefault(); codigo = limpiarCodigo(e.target.c.value); tor = null; codigo.length === 6 ? unirse() : (error = 'El código tiene 6 letras o números', pintar()); });
   }
 
   /* ---------- Diseño de cada jugador ---------- */
@@ -89,13 +101,13 @@ export function iniciarCombate(a) {
     const alCambiar = async p => { if (g.muerta) return nunca; if (cola.length) { if (p.fin) return rota(); return; } g.v = p.vista(0); mesa(); if (g.pausa) { const t = g.pausa; g.pausa = 0; await dormir(t); } else if (p.activo === 1 || p.batalla) await dormir(p.batalla ? 330 : 160); };
     P = new Partida({ D, EF, mazos: [{ ...mio, nombre: apodo() }, { ...m, nombre: `IA ${NIVELES[g.nivel][0].toLowerCase()} · ${m.nombre}` }], jug: [graba(humano(g)), graba(ia(ver, 1, (_, gastado) => dormir(Math.max(0, 520 - gastado)), g.nivel))], alCambiar, semilla }); g.v = P.vista(0); hoja0.textContent = ''; mesa(); viste(g, 0, a.mesa.leer()); P.jugar();
   }
-  const fallo = e => { error = e?.code === 'permission-denied' ? 'No se puede entrar en esa sala' : e?.message && !e.code ? e.message : 'No hay conexión con el servidor de partidas. Prueba más tarde'; terminar(); pagina = 'privada'; pintar(); };
+  const fallo = e => { error = e?.code === 'permission-denied' ? 'No se puede entrar en esa sala' : e?.message && !e.code ? e.message : 'No hay conexión con el servidor de partidas. Prueba más tarde'; terminar(); volver(); pintar(); };
   const unAlias = t => typeof t === 'string' && /^[a-z0-9._-]{3,20}$/.test(t) ? t : '';
-  async function crear() {
-    const mio0 = mazo; error = ''; codigo = nuevoCodigo(); pagina = 'espera'; pintar(); let g = null, P = null, fotos = null, pend = null, id = 0, hechos = 0, listo = false, np = 0, otro = null;
+  async function crear(fijo) {
+    const mio0 = mazo; error = ''; codigo = fijo || nuevoCodigo(); pagina = 'espera'; pintar(); let g = null, P = null, fotos = null, pend = null, id = 0, hechos = 0, listo = false, np = 0, otro = null;
     const manda = () => { if (S && g?.v) S.enviar({ v: P.vista(1), id: pend?.id || 0, pet: pend?.pet || null, x: g.artes, y: ligera(a.mesa.leer()), np, al: a.alias(), ch: g.ch, rev: g.rev ? np : 0 }); };
     try {
-      const vieja = localStorage.getItem(K_SALA); if (vieja) { localStorage.removeItem(K_SALA); a.cuenta().vivo().then(({ F, db }) => F.deleteDoc(F.doc(db, 'salas', vieja))).catch(() => {}); }
+      const vieja = localStorage.getItem(K_SALA); if (vieja && vieja !== codigo) { localStorage.removeItem(K_SALA); a.cuenta().vivo().then(({ F, db }) => F.deleteDoc(F.doc(db, 'salas', vieja))).catch(() => {}); }
       const s = await abrirSala(a.cuenta(), codigo, true, m => {
         if (m.diseno) { fotos = m.diseno; if (g) viste(g, 1, fotos); return; }
         if (m.ch && g) oyeCharla(g, m.ch); if (m.rev && m.rev === np && g && G === g) { g.revR = true; g.rev ? otraVez() : mesa(); }
@@ -104,7 +116,7 @@ export function iniciarCombate(a) {
         if (pend && m.id === pend.id && 'r' in m) { const f = pend.res; pend = null; f(m.r); } else if (m.id !== undefined && m.id > hechos) hechos = m.id;
       }, e => { if (e === 'cerrada' && jugando()) avisar('Se ha cerrado la sala'); if (e === 'cerrada' && g && G === g && g.v.fin) { g.ido = true; mesa(); } if (e === 'directo' && g) manda(); });
       if (pagina !== 'espera') return s.cerrar(true); s.mia = true; S = s; { const m = a.mesa.leer(); if (conFotos(m)) s.extra(m); } localStorage.setItem(K_SALA, codigo);
-    } catch (e) { fallo(e); }
+    } catch (e) { if (fijo && e?.code === 'permission-denied' && pagina === 'espera') return unirse(); fallo(e); } // el rival la ha abierto a la vez
     const otraVez = () => { g.muerta = true; pend = null; empieza(otro); };
     function empieza(suyo) {
       otro = suyo; np++; const mazo = mio0; g = G = { tipo: 'online', yo: 0, np, pid: codigo.toLowerCase() + np, rivalAlias: suyo.al, manda, otraVez, mio: mazo, artes: [artes(mazo.x), suyo.x] }; const remoto = pet => new Promise(r => { pend = { id: ++id, pet, res: r }; manda(); });
@@ -205,7 +217,7 @@ export function iniciarCombate(a) {
   function mesa() {
     if (!G?.v || !dentro) return; const v = G.v, p = G.pet, yo = v.j[G.yo], b = v.batalla, mano = Array.isArray(yo.mano) ? yo.mano : [], corre = caja.querySelector('.cz-mano')?.scrollLeft || 0, bat = b && [todas(v).find(c => c.u === b.de), todas(v).find(c => c.u === b.a)];
     if (v.turno === 1) G.primero = v.activo; if (v.fin) { apunta(v.fin.gana); if (G.guardada) { G.guardada = false; localStorage.removeItem(K_PART); } } const pc = ANCHA.matches, vid = p?.p === 'vida', trig = (p?.p === 'trigger' || vid) && !p.oculta && p.cartas?.[0], lista = trig && pc ? '' : trig ? `<div class="cz-trig"><h2>${vid ? 'Vida perdida' : '¡Trigger!'}</h2><div class="cz-grande">${figura(trig, 400)}</div><h3>${esc(nom(trig.n))}</h3>${vid ? `<p>${esc(p.texto)}.</p>` : `<p>Has perdido una vida y esta carta se puede usar <b>gratis</b> ahora mismo:</p><p class="cz-efe">${esc(efTrig(p, trig))}</p>`}</div>` : p?.cartas && !p.oculta ? `<div class="cz-rejilla">${p.cartas.map(c => { const ok = p.k !== 'elegir' || p.ops.includes(c.u), i = (G.sel || []).indexOf(c.u); return `<button data-u="${c.u}" data-lista class="${ok ? '' : 'no'}${i >= 0 ? ' sel' : ''}" aria-label="${esc(nom(c.n))}">${figura(c)}${i >= 0 && p.orden ? `<b>${i + 1}</b>` : ''}</button>`; }).join('')}</div>` : '';
-    const fin = v.fin && `<div class="cz-fin ${v.fin.gana === G.yo ? 'gana' : v.fin.gana == null ? '' : 'pierde'}"><div><h1>${v.fin.gana == null ? 'Partida anulada' : v.fin.gana === G.yo ? '¡Victoria!' : 'Derrota'}</h1><p>${esc(v.fin.porque === 'rendido' && v.fin.gana === G.yo ? 'Tu rival se ha rendido' : PORQUE[v.fin.porque] || '')}${v.turno ? ` · turno ${v.turno}` : ''}</p>${G.apuntada ? `<p class="cz-nota">${G.enDiario ? 'Apuntada en tu diario (Mazos → Diario)' : 'Con una cuenta, tus partidas se apuntan solas en tu diario'}</p>` : ''}${G.guia ? '<button class="pri" data-z="acabar">Elegir otra partida</button>' : G.tipo === 'ia' ? '<button class="pri" data-z="revancha">Otra partida</button>' : v.fin.porque === 'salido' ? '' : G.ido ? '<p class="cz-nota">Tu rival se ha ido</p>' : G.rev ? '<p class="cz-nota" role="status">Esperando a que tu rival acepte la revancha…</p>' : `${G.revR ? '<p>Tu rival quiere la revancha</p>' : ''}<button class="pri" data-z="revancha">${G.revR ? 'Aceptar la revancha' : 'Revancha'}</button>`}<button data-z="acabar">Volver a Combate</button></div></div>`;
+    const fin = v.fin && `<div class="cz-fin ${v.fin.gana === G.yo ? 'gana' : v.fin.gana == null ? '' : 'pierde'}"><div><h1>${v.fin.gana == null ? 'Partida anulada' : v.fin.gana === G.yo ? '¡Victoria!' : 'Derrota'}</h1><p>${esc(v.fin.porque === 'rendido' && v.fin.gana === G.yo ? 'Tu rival se ha rendido' : PORQUE[v.fin.porque] || '')}${v.turno ? ` · turno ${v.turno}` : ''}</p>${G.apuntada ? `<p class="cz-nota">${G.enDiario ? 'Apuntada en tu diario (Mazos → Diario)' : 'Con una cuenta, tus partidas se apuntan solas en tu diario'}</p>` : ''}${G.guia ? '<button class="pri" data-z="acabar">Elegir otra partida</button>' : G.tipo === 'ia' ? '<button class="pri" data-z="revancha">Otra partida</button>' : v.fin.porque === 'salido' || tor ? '' : G.ido ? '<p class="cz-nota">Tu rival se ha ido</p>' : G.rev ? '<p class="cz-nota" role="status">Esperando a que tu rival acepte la revancha…</p>' : `${G.revR ? '<p>Tu rival quiere la revancha</p>' : ''}<button class="pri" data-z="revancha">${G.revR ? 'Aceptar la revancha' : 'Revancha'}</button>`}<button data-z="acabar">${tor ? 'Volver al torneo' : 'Volver a Combate'}</button></div></div>`;
     const antes = fotoMesa(); caja.classList.toggle('pc', pc); caja.classList.toggle('esp', !!G.esp); document.documentElement.classList.toggle('anima', !quieto.matches);
     caja.innerHTML = pc ? ancha(v, p, mano, bat, trig) + capas() : `<header class="cz-arriba"><button data-z="menu" aria-label="Menú de la partida">${ico('ajustes')}</button><b class="cz-turno">${v.turno ? `Turno ${v.turno} · ${v.activo === G.yo ? 'te toca' : 'rival'}` : 'Preparación'}</b>${G.tipo === 'online' ? `<button data-z="charla" aria-label="Mensajes rápidos">${ico('mensaje')}</button>` : ''}<button data-z="historial" aria-label="Qué ha pasado">${ico('grafica')}<span>Historial</span></button></header>
       <div class="cz-mesa">${lado(1 - G.yo)}<div class="cz-medio">${bat?.[0] && bat[1] ? `<i class="cz-paso">${PASOS[b.paso] || esc(b.paso)}</i><b>${esc(nom(bat[0].n))}</b> <em>${MIL(b.at)}</em> ⚔ <em>${MIL(b.df)}</em> <b>${esc(nom(bat[1].n))}</b>` : `<span>${esc(v.log.at(-1)?.[2] || '')}</span>`}</div>${lado(G.yo)}</div>
@@ -316,9 +328,10 @@ export function iniciarCombate(a) {
 
   /* ---------- Toques ---------- */
   caja.addEventListener('pointerdown', despierta);
+  caja.addEventListener('submit', e => { if (!e.target.dataset.tf) return; e.preventDefault(); TO.formulario(e.target); });
   caja.onclick = async e => {
     if (Date.now() - soltada < 350) return;
-    if (!G) { const t = e.target.closest('[data-t]'); if (t) return T.pulsar(t.dataset); if (e.target.classList.contains('ct-hoja')) return T.cierra(); }
+    if (!G) { const t = e.target.closest('[data-t]'); if (t) return T.pulsar(t.dataset); const o = e.target.closest('[data-to]'); if (o) return TO.accion(o.dataset); if (e.target.classList.contains('ct-hoja')) return T.cierra(); }
     const z = e.target.closest('[data-z]'), c = e.target.closest('[data-u]'), k = z?.dataset.z;
     if (!z && !c && G?.abierta && caja.querySelector('.cz-menu')) { G.abierta = null; return mesa(); }
     if (!z && !c) { const lv = e.target.closest('.cz-vida.diana'); if (lv && G?.ata) return responder({ t: 'atacar', u: G.ata, a: G.v.j[lv.dataset.lv].lider.u }); if (e.target.matches('[data-cierra]') && G) { G.abierta = null; mesa(); } return; }
@@ -333,10 +346,10 @@ export function iniciarCombate(a) {
     const d = z.dataset, ab = G?.abierta;
     switch (k) {
       case 'salir': return salir(); case 'meta': T.alMeta(); // sigue
-      case 'inicio': case 'mazos': case 'diseno': case 'privada': error = ''; pagina = k; return pintar(); case 'cuenta': return a.pedirCuenta(false, pintar); case 'crear-cuenta': return a.pedirCuenta(true, pintar); case 'ia': return contraIA(); case 'guiada': return contraIA({ guia: true }); case 'seguir': { const s = pendiente(); return s ? contraIA({ sigue: s }) : pintar(); } case 'dejar': if (confirm('¿Abandonar la partida? Si ya había empezado, contará como derrota.')) { abandonar(); pintar(); } return; case 'crear': return crear(); case 'cancelar': terminar(); pagina = 'privada'; return pintar();
+      case 'inicio': case 'mazos': case 'diseno': case 'privada': error = ''; pagina = k; return pintar(); case 'cuenta': return a.pedirCuenta(false, pintar); case 'crear-cuenta': return a.pedirCuenta(true, pintar); case 'ia': return contraIA(); case 'guiada': return contraIA({ guia: true }); case 'seguir': { const s = pendiente(); return s ? contraIA({ sigue: s }) : pintar(); } case 'dejar': if (confirm('¿Abandonar la partida? Si ya había empezado, contará como derrota.')) { abandonar(); pintar(); } return; case 'crear': tor = null; return crear(); case 'cancelar': terminar(); volver(); return pintar(); case 'torneo': tor = null; pagina = 'torneo'; TO.entrada(); return pintar();
       case 'usar': return usar(metas()[d.i]);
       case 'compartir': { const u = `${location.origin}${location.pathname}#sala=${codigo}`; if (navigator.share) return navigator.share({ title: 'Partida en CartDex', text: `Juega conmigo en CartDex. Código: ${codigo}`, url: u }).catch(() => {}); try { await navigator.clipboard.writeText(u); avisar('Enlace copiado'); } catch { prompt('Copia el enlace', u); } return; }
-      case 'revancha': if (G.tipo === 'online') { G.rev = true; if (G.revR && G.otraVez) return G.otraVez(); G.manda(); return mesa(); } terminar(); return contraIA(); case 'acabar': terminar(); pagina = 'inicio'; return pintar();
+      case 'revancha': if (G.tipo === 'online') { G.rev = true; if (G.revR && G.otraVez) return G.otraVez(); G.manda(); return mesa(); } terminar(); return contraIA(); case 'acabar': terminar(); if (tor) volver(); else pagina = 'inicio'; return pintar();
       case 'fallo': G.abierta = null; mesa(); return a.fallo(); case 'guia-menos': G.guia.menos = !G.guia.menos; return mesa(); case 'dice': return dice(Number(d.i)); case 'callar': localStorage.setItem(K_CALLA, callado() ? '0' : '1'); G.abierta = null; return mesa(); case 'menu': case 'historial': case 'charla': G.abierta = k; return mesa(); case 'ver-mesa': if (G.pet) G.pet.oculta = !G.pet.oculta; return mesa(); case 'cierra': G.abierta = null; return mesa(); case 'basura': G.abierta = { basura: Number(d.l) }; return mesa();
       case 'sonido': cambiaSonido(); if (G) { G.abierta = null; return mesa(); } return pintar(true); case 'nivel': localStorage.setItem(K_NIVEL, d.k); return pintar(true);
       case 'animar': localStorage.setItem(K_ANIM, quieto.matches ? '1' : '0'); G.abierta = null; return mesa();
@@ -351,5 +364,5 @@ export function iniciarCombate(a) {
   });
   addEventListener('resize', () => { if (dentro && G?.v?.batalla) { caja.querySelector('.cz-flecha')?.remove(); flecha(); } });
   addEventListener('keydown', e => { if (e.key === 'Escape' && dentro && !G) T.cierra(); if (e.key === 'Escape' && dentro && G && (G.abierta || G.ata || G.don)) { G.abierta = G.ata = null; G.don = 0; mesa(); } });
-  return { abrir, jugarCon: async id => { await abrir(); const m = D && mios().find(z => z.m === id); if (m) usar(m); }, cambiaCuenta: () => { if (dentro && !G) pintar(); }, dentro: () => dentro };
+  return { abrir, jugarCon: async id => { await abrir(); const m = D && mios().find(z => z.m === id); if (m) usar(m); }, cambiaCuenta: () => { if (dentro && !G) { if (pagina === 'torneo') TO.vuelve(); pintar(); } }, dentro: () => dentro };
 }
