@@ -8,4 +8,5 @@ export default {
   messagingSenderId: '246809907073',
   appId: '1:246809907073:web:9ed1a5cf417fc0e850e280',
   contacto: 'aw.carlosgimeno@gmail.com',
+  apoyo: '', // enlace de donaciones (Ko-fi, PayPal.me…). Vacío = el apartado no sale
 };

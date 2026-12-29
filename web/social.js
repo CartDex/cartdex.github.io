@@ -70,7 +70,7 @@ export function iniciarSocial(x) {
     ficha.innerHTML = `${cab('@' + esc(a), d.f ? `Al día del ${new Date(d.f + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}` : '')}<div class="acc varias">${yo ? '<p class="suave">Así te ven los demás.</p>' : `${d.cartas ? `<button class="pri" data-comparar${x.quien() ? '' : ' data-acceso'}>Comparar cartas</button>` : ''}<button data-${es ? 'quitar' : 'seguir'}${x.quien() ? '' : ' data-acceso'}>${es ? 'Quitar de amigos' : 'Añadir a amigos'}</button>`}</div><div class="ajeno">${perfil.ajeno(d.v)}</div>`;
     ficha.onclick = e => { if (e.target.closest('[data-seguir]')) { if (x.mis().amigos.length >= 100) return avisar('Puedes tener hasta 100 amigos'); x.mis().amigos.push(a); ficha.close(); guardar(); pintar(); return avisar(`@${a} está en tus amigos`); } if (e.target.closest('[data-quitar]')) return quitar(a); if (e.target.closest('[data-comparar]')) return verComparacion(a, d); comunes(e); };
   }
-  function quitar(a) { x.mis().amigos = x.mis().amigos.filter(i => i !== a); ficha.close(); guardar(`@${a} ya no está en tus amigos`); pintar(); }
+  function quitar(a) { x.mis().amigos = x.mis().amigos.filter(i => i !== a); ficha.close(); guardar(`@${a} ya no está en tus amigos`); pintar(); x.alQuitar?.(a); }
   function verComparacion(a, d) {
     const k = comparar(x.mias(), d.cartas), quiero = new Set(x.mis().deseos); let lado = 'tiene', set = '', tope = 40; const nombre = esc(d.v.nombre);
     const cartas = l => l.filter(([i]) => carta(i)).map(([i, n]) => ({ c: carta(i), n })).sort((p, q) => quiero.has(q.c.id) - quiero.has(p.c.id) || (q.c.precio || 0) - (p.c.precio || 0)), L = { tiene: cartas(k.tiene), tengo: cartas(k.tengo) };
@@ -88,5 +88,5 @@ export function iniciarSocial(x) {
   $('#v-otra').addEventListener('submit', e => { if (e.target.id !== 'f-amigo') return; e.preventDefault(); ver(e.target.a.value); });
   function desdeEnlace() { if (!location.hash.startsWith('#u=') || !x.hay()) return false; let a = ''; try { a = decodeURIComponent(location.hash.slice(3)); } catch { /* no vale */ } history.replaceState(null, '', location.pathname); if (!x.cuenta) return false; ver(a); return true; }
   addEventListener('hashchange', desdeEnlace);
-  return { pintar, publicar, desdeEnlace, ver };
+  return { pintar, publicar, desdeEnlace, ver, quitar };
 }

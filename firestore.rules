@@ -31,5 +31,36 @@ service cloud.firestore {
           || (resource.data.a == yo() && toca(['sa', 'ma', 't'])) || (resource.data.b == yo() && toca(['sb', 'mb', 't'])));
       allow delete: if request.auth != null && dentro();
     }
+    // Mercado entre amigos. Dos personas son amigas si cada una sigue a la otra: solo entonces se ven los anuncios y se pueden escribir
+    function sigue(a, b) { return exists(/databases/$(db)/documents/sigue/$(a)/a/$(b)); }
+    function amigos(a, b) { return sigue(a, b) && sigue(b, a); }
+    match /sigue/{uid}/a/{otro} {
+      allow get: if request.auth != null && request.auth.uid in [uid, otro];
+      allow list, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid && otro != uid && request.resource.data.keys().hasOnly(['n', 't'])
+        && request.resource.data.n is string && request.resource.data.n.matches('^[a-z0-9._-]{3,20}$') && request.resource.data.t == request.time;
+    }
+    match /mercado/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || amigos(request.auth.uid, uid));
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid && request.resource.data.keys().hasOnly(['z', 't'])
+        && request.resource.data.z is string && request.resource.data.z.size() < 80000 && request.resource.data.t == request.time;
+    }
+    // Un chat por pareja (uid menor_uid mayor). Cada persona solo puede escribir o borrar lo suyo: ma es de p[0] y mb de p[1]
+    match /chats/{id} {
+      function yo() { return request.auth.uid; }
+      function mio(d) { return d.p[0] == yo() ? 'ma' : 'mb'; }
+      function suyo(d) { return d.p[0] == yo() ? 'mb' : 'ma'; }
+      function otro(d) { return d.p[0] == yo() ? d.p[1] : d.p[0]; }
+      function vale(d) { return d[mio(d)] is string && d[mio(d)].size() < 40000 && d.t == request.time; }
+      allow get: if request.auth != null && yo() in id.split('_');
+      allow list: if request.auth != null && yo() in resource.data.p;
+      allow create: if request.auth != null && request.resource.data.p is list && request.resource.data.p.size() == 2 && request.resource.data.p[0] < request.resource.data.p[1]
+        && id == request.resource.data.p[0] + '_' + request.resource.data.p[1] && yo() in request.resource.data.p
+        && request.resource.data.keys().hasOnly(['p', 't', mio(request.resource.data)]) && vale(request.resource.data) && amigos(yo(), otro(request.resource.data));
+      allow update: if request.auth != null && yo() in resource.data.p && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['t', mio(resource.data)])
+        && vale(request.resource.data) && (request.resource.data[mio(resource.data)] == '' || amigos(yo(), otro(resource.data)));
+      allow delete: if request.auth != null && yo() in resource.data.p && resource.data.get(suyo(resource.data), '') == '';
+    }
   }
 }

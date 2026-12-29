@@ -19,6 +19,7 @@ import { iniciarVarias } from './varias.js';
 import { iniciarReto, leerRetos } from './reto.js';
 import { iniciarPostal } from './postal.js';
 import { crearFiltro } from './filtros.js';
+import { iniciarMercado } from './mercado.js';
 import { crearCuenta, REGLAS } from './cuenta.js';
 
 const $ = s => document.querySelector(s), ficha = $('#ficha');
@@ -100,7 +101,7 @@ const cartera = id => mis.carteras.find(c => c.id === id) || mis.carteras[0];
 const enCartera = id => mis.carteras.reduce((s, c) => s + c.cartas.reduce((t, x) => t + (x.id === id ? x.n : 0), 0), 0);
 const poseidas = () => new Set([...mis.album, ...mis.carteras.flatMap(c => c.cartas.map(x => x.id)), ...mis.graduadas.map(x => x.id)]);
 function escribir() { if (!libre()) return; previo = JSON.stringify(mis); try { localStorage.setItem(CLAVE, previo); } catch { alert('El navegador no deja guardar datos. ¿Estás en modo incógnito?'); } }
-const pintar = () => { dejarAvisos(); colector.refresca(); if (!$('#v-otra').hidden && paginaOtra === 'amigos') social?.pintar(); if (!$('#v-otra').hidden && paginaOtra === 'archivador') colector.pintarArchivador(); if (!$('#v-otra').hidden) metas.pintar(); pintarPortafolio(); pintarColeccion(); mazos.pintar(); perfil.pintar(); };
+const pintar = () => { dejarAvisos(); colector.refresca(); mercado?.dibujar(); if (!$('#v-otra').hidden && paginaOtra === 'amigos') social?.pintar(); if (!$('#v-otra').hidden && paginaOtra === 'archivador') colector.pintarArchivador(); if (!$('#v-otra').hidden) metas.pintar(); pintarPortafolio(); pintarColeccion(); mazos.pintar(); perfil.pintar(); };
 // Añade un lote a un portafolio; si ya había uno igual, se suman
 function meter(k, y) {
   const x = k.cartas.find(m => m.id === y.id && m.estado === y.estado); if (!x) return k.cartas.push(y);
@@ -559,7 +560,7 @@ function abrirCarta(id, idCartera, estado) {
     <label class="ancho">Estado<select name="estado">${Object.entries(ESTADOS).map(([e, t]) => `<option value="${e}"${(x?.estado || '') === e ? ' selected' : ''}>${e ? `${t} (${e})` : t}</option>`).join('')}</select></label>
     <label>Cantidad<input name="n" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="${x?.n || 1}"></label>
     <label>Pagado por carta (€)<input name="pagado" inputmode="decimal" placeholder="Opcional" value="${x?.pagado != null ? String(x.pagado).replace('.', ',') : ''}"></label></div>
-    <div class="acc varias"><button class="pri">${x ? 'Guardar cambios' : 'Añadir al portafolio'}</button>${x ? '<button type="button" data-vender>Vender</button><button type="button" data-quitar>Quitar</button>' : ''}</div></form>${total ? '' : `<div class="acc"><button data-album class="llano">${album ? 'Quitar de la colección' : 'Registrar solo en la colección'}</button></div>`}${total || album ? `<div class="acc"><button data-a-vitrina class="llano">${ico('imagen')}${perfil.enVitrina(id) ? 'Quitar de mi vitrina' : 'Poner en mi vitrina'}</button></div>` : ''}<div class="acc">${grad.map(y => `<button data-graduada="${y.g}" class="llano">${colector.sello(y)} Ver</button>`).join('')}<button data-graduada="" class="llano">${ico('medalla')}Tengo una gradeada</button></div></div>
+    <div class="acc varias"><button class="pri">${x ? 'Guardar cambios' : 'Añadir al portafolio'}</button>${x ? '<button type="button" data-vender>Vender</button><button type="button" data-quitar>Quitar</button>' : ''}</div></form>${total ? '' : `<div class="acc"><button data-album class="llano">${album ? 'Quitar de la colección' : 'Registrar solo en la colección'}</button></div>`}${total || album ? `<div class="acc"><button data-a-vitrina class="llano">${ico('imagen')}${perfil.enVitrina(id) ? 'Quitar de mi vitrina' : 'Poner en mi vitrina'}</button></div>` : ''}<div class="acc">${grad.map(y => `<button data-graduada="${y.g}" class="llano">${colector.sello(y)} Ver</button>`).join('')}<button data-graduada="" class="llano">${ico('medalla')}Tengo una gradeada</button></div>${mercado ? `<div class="acc"><button data-anunciar class="llano">${ico('venta')}Anunciar en el mercado</button></div>` : ''}</div>
     <details class="solo-mio"${alerta ? ' open' : ''}><summary>${ico('campana')}Avisarme del precio</summary><form id="f-alerta"><div class="campos"><label>Cuando<select name="d"><option value="b">baje de</option><option value="s"${alerta?.d === 's' ? ' selected' : ''}>suba de</option></select></label><label>Precio (€)<input name="p" inputmode="decimal" required value="${alerta ? String(alerta.p).replace('.', ',') : ''}"></label></div><div class="acc"><button>${alerta ? 'Cambiar aviso' : 'Crear aviso'}</button>${alerta ? '<button type="button" data-sin-alerta>Quitar aviso</button>' : ''}</div></form></details>
     <div class="acc"><a class="btn" target="_blank" rel="noopener" href="https://www.cardmarket.com/es/OnePiece/Products?idProduct=${Math.abs(c.id)}">Ver en Cardmarket</a>${porNum.get(c.num)?.length > 1 ? '<button data-otras>Otras versiones</button>' : ''}</div></div></div>`;
   const f = ficha.querySelector('.panel form');
@@ -572,6 +573,7 @@ function abrirCarta(id, idCartera, estado) {
     if (e.target.closest('[data-a-vitrina]')) { perfil.alternar(id); return abrirCarta(id, k.id, x ? x.estado : undefined); }
     const gr = e.target.closest('[data-graduada]'); if (gr) return colector.formGraduada(id, gr.dataset.graduada || undefined);
     if (e.target.closest('[data-vender]')) return formVenta(k, x, c);
+    if (e.target.closest('[data-anunciar]')) { ficha.close(); return mercado.anunciar(id); }
     if (e.target.closest('[data-sin-alerta]')) { delete mis.alertas[id]; ficha.close(); return guardar(`Aviso de ${c.nombre} quitado`); }
     if (e.target.closest('[data-otras]')) return abrirNumero(c.num);
     if (e.target.closest('[data-album]')) {
@@ -893,17 +895,22 @@ for (const c of document.querySelectorAll('#ajustes [data-sencillo]')) { c.check
 const perfil = iniciarPerfil({ $, esc, ico, img, foto, eur, etiqueta, avisar, guardar, ficha, mostrar, comunes, irA, abrirCarta, albumes, progreso, poseidas, sinTildes, codigoSet, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, versiones: n => porNum.get(n), idioma: () => idiomaPref, quien: () => cuenta?.quien, vincular: () => vincular(), apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '' });
 /* ---------- Amigos, resumen semanal y calendario ---------- */
 let paginaOtra = '', volverA = 'portafolio';
-const social = cuenta ? iniciarSocial({ $, esc, ico, eur, avisar, guardar, fila, ficha, mostrar, comunes, cuenta, perfil, mis: () => mis, carta: id => porId.get(id), quien: () => cuenta.quien, hay: () => porId.size > 0, muro: () => muro('portafolio'),
+const social = cuenta ? iniciarSocial({ $, esc, ico, eur, avisar, guardar, fila, ficha, mostrar, comunes, cuenta, perfil, mis: () => mis, carta: id => porId.get(id), quien: () => cuenta.quien, alQuitar: a => mercado.dejar(a).catch(e => avisar(`@${a} ya no está en tus amigos, pero el mercado no se ha podido actualizar: ${e.message}`)), hay: () => porId.size > 0, muro: () => muro('portafolio'),
   mias: () => { const m = new Map(mis.album.map(i => [i, 1])), n = new Map(); for (const y of mis.carteras.flatMap(k => k.cartas)) n.set(y.id, (n.get(y.id) || 0) + y.n); for (const [i, k] of n) m.set(i, k); return m; } }) : null;
+const mercado = cuenta ? iniciarMercado({ $, esc, ico, eur, avisar, fila, ficha, mostrar, comunes, cuenta, leerEuros, estados: ESTADOS, contacto: config.contacto, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, quien: () => cuenta.quien, muro: () => muro('portafolio'), pagina: () => paginaOtra, abrir: () => abrirOtra('mercado'), usoFiltro, pideDatos,
+  mias: () => new Set(poseidas()), quitarAmigo: a => social.quitar(a), alDia: async () => { await sincronizar(); return !aviso && !!sinc?.hora && Date.now() - sinc.hora < 6e4; } }) : null;
 const novedades = iniciarNovedades({ $, esc, ico, eur, signo, signoPct, fila, carta: id => porId.get(id), mis: () => mis, idioma: () => idiomaPref === 'JP' ? 'JP' : 'EN', quien: libre, muro: () => muro('portafolio'), pagina: () => paginaOtra, nombre: n => porId.get(preferida(n))?.nombre || n });
 const metas = iniciarMetas({ $, esc, ico, eur, fila, barra, avisar, guardar, mis: () => mis, albumes: () => albumes(idiomaPref), poseidas, quien: libre, muro: () => muro('portafolio'), pedirCuenta: () => pedirCuenta(), pagina: () => paginaOtra, abrir: () => abrirOtra('objetivos'), paraCardmarket: colector.paraCardmarket });
 const reto = iniciarReto({ $, esc, ico, eur, fotoEn, etiqueta, avisar, sinTildes, guardar: () => guardar(), mis: () => mis, quien: libre, conCuenta: !!cuenta, cartas: () => cartas, carta: id => porId.get(id), abrirCarta: id => abrirCarta(id), datos: () => mazos.datos() });
 const postal = iniciarPostal({ esc, ico, foto, ficha, mostrar, comunes, avisar });
-const OTRAS = { reto: ['Reto diario', c => reto.pagina(c)], amigos: ['Amigos', c => { c.id = 'amigos'; social.pintar(); }], semana: ['Tu semana', c => novedades.resumen(c)], objetivos: ['Objetivos', () => metas.pintar()], calendario: ['Calendario', c => novedades.calendario(c)], archivador: ['Archivador', () => colector.pintarArchivador()], centrado: ['Medir centrado', c => pantallaCentrado(c, { esc, ico, avisar, detectar: detectarCarta })] };
+const OTRAS = { mercado: ['Mercado', c => mercado.pagina(c)], reto: ['Reto diario', c => reto.pagina(c)], amigos: ['Amigos', c => { c.id = 'amigos'; social.pintar(); }], semana: ['Tu semana', c => novedades.resumen(c)], objetivos: ['Objetivos', () => metas.pintar()], calendario: ['Calendario', c => novedades.calendario(c)], archivador: ['Archivador', () => colector.pintarArchivador()], centrado: ['Medir centrado', c => pantallaCentrado(c, { esc, ico, avisar, detectar: detectarCarta })] };
 // Esquinas de la carta en una foto (de 0 a 1), si se reconoce
 async function detectarCarta(lz) { const ve = await preparaOjo(), im = reducida(lz, 180); for (const g of [0, 90, -90, 180]) { const r = await ve(im, g * RADIO, { min: .45, giros: [0, -.12, .12] }); if (posible(r)) return r.q; } return null; }
 function abrirOtra(k) { const v = document.querySelector('main>section:not([hidden])')?.id.slice(2); if (v !== 'otra') volverA = v || 'portafolio'; paginaOtra = k; irA('otra'); $('#otra-t').textContent = OTRAS[k][0]; $('#otra').innerHTML = '<div><p class="suave">Cargando…</p></div>'; OTRAS[k][1]($('#otra').firstElementChild); }
-if (!social) for (const b of document.querySelectorAll('[data-otra=amigos]')) b.hidden = true;
+if (!social) for (const b of document.querySelectorAll('[data-otra=amigos],[data-otra=mercado]')) b.hidden = true;
+// Donaciones: solo salen si hay un enlace en firebase-config.js. Se hacen fuera de CartDex
+const apoyo = /^https:\/\//.test(config?.apoyo || '') ? config.apoyo : ''; $('#b-apoyo').hidden = !apoyo;
+$('#b-apoyo').onclick = () => { ajustes.close(); ficha.innerHTML = `<div class="cab"><h2>Apoyar el proyecto</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><p>CartDex lo hace una sola persona en su tiempo libre. Es gratis y sin publicidad.</p><p>Si te gusta, puedes ayudar con la cantidad que quieras. <b>Es voluntario:</b> no desbloquea nada ni da ventajas.</p><div class="acc"><a class="btn pri" target="_blank" rel="noopener" href="${esc(apoyo)}">${ico('corazon')}Hacer una donación</a></div><p class="suave">Se abre ${esc(new URL(apoyo).hostname)}. CartDex no ve ni guarda tus datos de pago.</p>`; ficha.onclick = comunes; mostrar(); };
 // Carta sin imagen todavía: hueco liso en vez del icono de imagen rota
 document.addEventListener('error', e => { const i = e.target; if (i.tagName === 'IMG' && /tcgplayer-cdn/.test(i.src) && !i.getAttribute('onerror')) i.classList.add('rota'); }, true);
 document.addEventListener('click', e => { const s = e.target.closest?.('[data-postal-set]'); if (s) return postalSet(s.dataset.postalSet); const b = e.target.closest?.('[data-otra]'); if (b) { metas.inicio(); return abrirOtra(b.dataset.otra); } if (e.target.closest?.('#v-otra [data-volver]')) return irA(volverA); const c = e.target.closest?.('#v-otra .carta[data-id]'); if (c) abrirCarta(Number(c.dataset.id)); });
@@ -1063,7 +1070,7 @@ function pedirCuenta(despues = null, crear = false) {
 function alCambiarCuenta(q) {
   CLAVE = q ? 'op-datos-' + q.uid : SUELTOS; SINC = 'op-nube-' + (q?.uid || ''); aviso = ''; mis = deAqui(); previo = JSON.stringify(mis); vista = 'todos'; ultima = mis.carteras[0].id; sinc = leerSinc();
   if (q) { anotar(); escribir(); } else if (!$('#v-perfil').hidden) irA('portafolio');
-  ponerCuenta(); mazos.cambiaCuenta(); combate.cambiaCuenta(); pintar(); pintarLote(); pintarSinc();
+  ponerCuenta(); mercado.cambiaCuenta(); mazos.cambiaCuenta(); combate.cambiaCuenta(); pintar(); pintarLote(); pintarSinc();
   if (q) { if (acceso.open) acceso.close(); avisar(`Hola${q.nombre || q.usuario ? ', ' + (q.nombre.split(' ')[0] || q.usuario) : ''}. Tus cartas se guardan en tu cuenta`); const f = luego; luego = null; f?.(); sincronizar().finally(() => { if (!f && cuenta.quien?.uid === q.uid && !cuenta.quien.usuario && !localStorage.getItem('op-usuario-visto') && !document.querySelector('dialog[open]')) formUsuario(true); }); }
 }
 // Usuario y contraseña de esta cuenta, para entrar sin pasar por Google
@@ -1132,7 +1139,7 @@ if (cuenta) {
   };
   $('#borrar-cuenta').onclick = () => {
     if (!confirm('¿Borrar tu cuenta? Se eliminan para siempre tus portafolios, tu colección, tus mazos y tu diario, aquí y en la nube. No se puede deshacer. Si quieres conservarlos, pulsa antes «Guardar copia».')) return;
-    const q = cuenta.quien, borrar = async actual => { await cuenta.borrar(actual, mis.perfil.alias); recordar(null); for (const k of ['op-datos-' + q.uid, 'op-nube-' + q.uid, 'op-pub-' + q.uid]) localStorage.removeItem(k); ajustes.close(); avisar('Cuenta borrada'); };
+    const q = cuenta.quien, borrar = async actual => { await cuenta.borrar(actual, mis.perfil.alias); recordar(null); for (const k of ['op-datos-' + q.uid, 'op-nube-' + q.uid, 'op-pub-' + q.uid, 'op-mer-' + q.uid, 'op-mer-visto-' + q.uid]) localStorage.removeItem(k); ajustes.close(); avisar('Cuenta borrada'); };
     if (q.google !== false) return borrar().catch(e => { if (!e.nada) alert(`No se ha podido borrar: ${e.message}.`); });
     ajustes.close();
     ficha.innerHTML = `<div class="cab"><h2>Borrar mi cuenta</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><p>Escribe tu contraseña para confirmar que eres tú. Después no se puede deshacer.</p><form><div class="campos una"><label>Contraseña<input name="clave" type="password" required maxlength="100" autocomplete="current-password"></label></div><p class="baja" role="alert" hidden></p><div class="acc"><button class="baja">Borrar para siempre</button><button type="button" data-cerrar>Cancelar</button></div></form>`;
@@ -1176,9 +1183,10 @@ else if (!social?.desdeEnlace() && !verLista()) {
   else if (n) avisar(n === 1 ? 'Se ha cumplido un aviso de precio' : `Se han cumplido ${n} avisos de precio`, 'Ver', () => { vista = 'avisos'; pintarPortafolio(); irA('portafolio'); });
   else if (libre() && poseidas().size && novedades.toca()) { novedades.visto(); avisar('Tu resumen de la semana está listo', 'Ver', () => abrirOtra('semana')); }
 }
+setTimeout(() => mercado?.mirar(), 4000);
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'lector.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'lector.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); huellas().then(h => { huella = h; }, () => {});
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();
