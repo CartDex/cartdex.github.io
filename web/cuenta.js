@@ -95,9 +95,9 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
   // Mercado entre amigos (mercado.js)
   c.nube = async () => { const { F, db, auth } = await c.preparar(); if (!auth.currentUser) throw new Error('Vuelve a entrar en tu cuenta'); return { F, db, uid: auth.currentUser.uid, traducir }; };
   c.uidDe = async a => { const { F, db } = await c.preparar(); const s = await F.getDoc(F.doc(db, 'publicos', a)); return s.exists() ? String(s.data().uid) : ''; };
-  // Señal de que la cuenta existe y se usa, para el panel de administrador: fecha de alta, último día y si usa perfil público y mercado. Una vez al día
+  // Señal de que la cuenta existe y se usa, para el panel de administrador: nombre, fecha de alta, último día y si usa perfil público y mercado. Una vez al día
   c.marcar = async f => {
-    const uid = c.quien?.uid, d = Math.floor(Date.now() / 864e5), s = JSON.stringify([uid, d, f.p, f.m, f.a]); if (!uid || almacen.getItem('op-alta') === s) return;
+    const uid = c.quien?.uid, d = Math.floor(Date.now() / 864e5), s = JSON.stringify([uid, d, f.p, f.m, f.a, f.u, f.g]); if (!uid || almacen.getItem('op-alta') === s) return;
     try { const { F, db, auth } = await c.preparar(), u = auth.currentUser; if (u?.uid !== uid) return; almacen.setItem('op-alta', s); await F.setDoc(F.doc(db, 'altas', uid), { ...f, c: Math.min(d, Math.floor(Date.parse(u.metadata.creationTime) / 864e5) || d), t: F.serverTimestamp() }); } catch { /* no es importante */ }
   };
   const adm = new Map(); // solo quien tenga un documento admin/{uid}, que se crea a mano en la consola

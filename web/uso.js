@@ -29,6 +29,12 @@ export function iniciarAdmin({ esc, ico, cuenta }) {
     const M = Math.max(1, ...l.map(x => x[1])); return `<figure class="adm-g"><figcaption><b>${t}</b><output>${num(l.reduce((s, x) => s + x[1], 0))} en 30 días</output></figcaption><div class="adm-max">${num(M)}</div>
       <div class="adm-b">${l.map(([d, n]) => `<button aria-label="${fecha(d)}: ${num(n)} ${que}" data-dice="${fecha(d)}: ${num(n)} ${que}"><i style="height:${n ? Math.max(3, n / M * 100) : 0}%"></i></button>`).join('')}</div><p class="ejes-a"><span>${fecha(l[0][0])}</span><span>${fecha(l.at(-1)[0])}</span></p></figure>`;
   };
+  // Lista de cuentas, de la más nueva a la más antigua. Solo nombres y fechas
+  async function lista(c, n, tras) {
+    const { F, db } = n, r = await F.getDocs(F.query(F.collection(db, 'altas'), F.orderBy('c', 'desc'), ...(tras ? [F.startAfter(tras)] : []), F.limit(50))), t = c.querySelector('#adm-c'), mas = c.querySelector('[data-adm=mas]'); if (!t) return;
+    t.insertAdjacentHTML('beforeend', r.docs.map(s => { const d = s.data(); return `<tr><th>${d.u ? esc(d.u) : '<span class="suave">Sin usuario</span>'}${d.g ? `<small>Perfil público: @${esc(d.g)}</small>` : ''}</th><td>${fecha(d.c, { year: 'numeric' })}</td><td>${d.t?.toDate ? d.t.toDate().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</td></tr>`; }).join(''));
+    mas.hidden = r.docs.length < 50; mas.onclick = () => { mas.hidden = true; lista(c, n, r.docs.at(-1)).catch(() => { mas.hidden = false; }); };
+  }
   async function pagina(c) {
     let n; const F0 = hoy(), dias = Array.from({ length: 30 }, (_, i) => F0 - 29 + i);
     try {
@@ -40,13 +46,15 @@ export function iniciarAdmin({ esc, ico, cuenta }) {
       const gv = dias.map(d => [d, V.get(d)?.v || 0]), ga = dias.map((d, i) => [d, altas[i]]);
       c.innerHTML = `<div class="adm"><h2 class="sub">Cuentas</h2>${fichas([['Cuentas', total], ['Activas en 24 horas', d1], ['Activas en 7 días', d7], ['Activas en 30 días', d30], ['Con perfil público', pub], ['Con el mercado activado', mer], ['Anuncios en el mercado', anu]])}
         <p class="suave">Solo salen las cuentas que han abierto CartDex desde que existe este panel. La lista completa está en la consola de Firebase.</p>${barras('Cuentas nuevas por día', ga, 'cuentas')}
+        <details open><summary>Lista de cuentas</summary><table class="adm-t"><thead><tr><th>Usuario</th><th>Creada</th><th>Último uso</th></tr></thead><tbody id="adm-c"></tbody></table><button data-adm="mas" hidden>Ver más</button><p class="suave">«Sin usuario» es quien entra solo con Google o aún no ha abierto la última versión.</p></details>
         <h2 class="sub">Visitas</h2>${fichas([['Hoy', suma('v', 1)], ['7 días', suma('v', 7)], ['30 días', v], ['Dispositivos nuevos', suma('n'), 'en 30 días'], ['Con cuenta', suma('c'), pct('c')], ['Desde el móvil', suma('m'), pct('m')], ['App instalada', suma('i'), pct('i')], ['En inglés', suma('e'), pct('e')]])}
         <p class="suave">Cada dispositivo cuenta una vez al día. No se sabe quién es, así que una persona con móvil y ordenador cuenta dos veces.</p>${barras('Visitas por día', gv, 'visitas')}
         <h2 class="sub">Qué se usa</h2><div class="panel adm-u">${usos.map(([t, k]) => `<div><span>${t}</span><i><u style="width:${k / U * 100}%"></u></i><b>${num(k)}</b></div>`).join('')}</div><p class="suave">Visitas de los últimos 30 días en las que se abrió cada apartado. Se suma cuando el dispositivo vuelve otro día.</p>
         <details><summary>Ver los números por día</summary><table class="adm-t"><thead><tr><th>Día</th><th>Visitas</th><th>Cuentas nuevas</th></tr></thead><tbody>${dias.map((d, i) => `<tr><th>${fecha(d)}</th><td>${num(gv[i][1])}</td><td>${num(ga[i][1])}</td></tr>`).reverse().join('')}</tbody></table></details>
         <div class="acc"><button data-adm="otra">${ico('sinc')}Actualizar</button></div></div>`;
       const dice = e => { const b = e.target.closest?.('[data-dice]'), g = e.target.closest?.('.adm-g'); if (b) g.querySelector('output').textContent = b.dataset.dice; }; c.onpointerover = dice; c.addEventListener('focusin', dice);
-      c.onclick = e => { dice(e); if (e.target.closest('[data-adm]')) { c.innerHTML = '<p class="suave">Cargando…</p>'; pagina(c); } };
+      c.onclick = e => { dice(e); if (e.target.closest('[data-adm=otra]')) { c.innerHTML = '<p class="suave">Cargando…</p>'; pagina(c); } };
+      await lista(c, n);
     } catch (e) { if (c.isConnected) c.innerHTML = `<div class="panel"><p>No se ha podido abrir el panel: ${esc((n ? n.traducir(e) : e).message)}</p></div>`; }
   }
   return { pagina };

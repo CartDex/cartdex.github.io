@@ -1022,7 +1022,7 @@ async function sincronizar() {
       poner: d => { mis = d; escribir(); pintar(); }, limpiar: leerDatos,
       guardarEstado: s => { if (leerSinc()) localStorage.setItem(SINC, JSON.stringify({ ...s, hora: Date.now() })); }
     });
-    if (bien && leerSinc()) { sinc.hora = Date.now(); localStorage.setItem(SINC, JSON.stringify(sinc)); social?.publicar(); if (cuenta) { const n = localStorage.getItem('op-mer-' + cuenta.quien?.uid); cuenta.marcar({ p: mis.perfil?.alias ? 1 : 0, m: n === null ? 0 : 1, a: Math.min(200, Number(n) || 0) }); localStorage.removeItem(SUELTOS); localStorage.removeItem(VIEJA); } }
+    if (bien && leerSinc()) { sinc.hora = Date.now(); localStorage.setItem(SINC, JSON.stringify(sinc)); social?.publicar(); if (cuenta) { const n = localStorage.getItem('op-mer-' + cuenta.quien?.uid); cuenta.marcar({ u: cuenta.quien?.usuario || '', g: mis.perfil?.alias || '', p: mis.perfil?.alias ? 1 : 0, m: n === null ? 0 : 1, a: Math.min(200, Number(n) || 0) }); localStorage.removeItem(SUELTOS); localStorage.removeItem(VIEJA); } }
     aviso = '';
   };
   try { await (navigator.locks ? navigator.locks.request('op-sync', trabajo) : trabajo()); }

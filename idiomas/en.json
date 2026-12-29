@@ -2829,5 +2829,13 @@
 "Contador de visitas": "Visit counter",
 "Una vez al día, cada dispositivo suma uno a un contador, con o sin cuenta. Solo dice si es una visita nueva, si es desde el móvil, si la app está instalada, si está en inglés, si se ha entrado con cuenta y qué apartados se abrieron la vez anterior. Se guardan totales por día, sin ningún identificador, y no podemos saber quién eres. Para no contar dos veces, tu dispositivo recuerda el último día que sumó. La petición llega a Google, que recibe tu dirección IP. Puedes quitarlo en Ajustes → Contar mis visitas, y no se cuenta si tu navegador pide que no te sigan.": "Once a day, each device adds one to a counter, with or without an account. It only says whether it's a first visit, whether it's on mobile, whether the app is installed, whether it's in English, whether you're logged in, and which sections were opened last time. Only daily totals are stored, with no identifier, and we can't tell who you are. To avoid counting twice, your device remembers the last day it was counted. The request goes to Google, which receives your IP address. You can turn it off in Settings → Count my visits, and you aren't counted if your browser asks not to be tracked.",
 "Contar mis visitas": "Count my visits",
-"Sin decir quién eres, para saber cuánto se usa CartDex": "Without saying who you are, to see how much CartDex is used"
+"Sin decir quién eres, para saber cuánto se usa CartDex": "Without saying who you are, to see how much CartDex is used",
+"Un registro con tu nombre de usuario, tu nombre público si lo tienes, cuándo creaste la cuenta, el último día que la usaste, si tienes perfil público y si usas el mercado y con cuántos anuncios. Lo ve quien administra CartDex, para saber cuánta gente lo usa.": "A record with your username, your public name if you have one, when you created the account, the last day you used it, whether you have a public profile, and whether you use the market and with how many listings. Whoever runs CartDex can see it, to know how many people use it.",
+"Sin usuario": "No username",
+"Perfil público: @§": "Public profile: @§",
+"Lista de cuentas": "List of accounts",
+"Creada": "Created",
+"Último uso": "Last used",
+"«Sin usuario» es quien entra solo con Google o aún no ha abierto la última versión.": "“No username” means someone who only logs in with Google or hasn't opened the latest version yet.",
+"Ver más": "See more"
 }
