@@ -1,7 +1,7 @@
 import json,random,io,urllib.request as U,concurrent.futures as F,time
 from PIL import Image
 random.seed(9);t0=time.time()
-d=json.load(open(r'C:/Users/carlos gimeno/Videos/cloud/escaner-onepiece/web/datos/cartas.json',encoding='utf8'))
+d=json.load(open('../web/datos/cartas.json',encoding='utf8'))
 n=sorted({c[1] for c in d['cartas'] if c[1][:2] in('OP','ST','EB')});l=random.sample(n,min(1500,len(n)))
 def g(u,o,w):
   if time.time()-t0>95:return 0
