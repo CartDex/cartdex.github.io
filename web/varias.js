@@ -7,7 +7,7 @@ export function iniciarVarias(x) {
     const im = x.reducida(lienzo, 450); let l = [];
     for (const g of [0, 90, -90, 180]) { const r = await x.ve(im, g * Math.PI / 180, { varias: true }); if (r.length > l.length) l = r; if (l.filter(o => o.ok).length > 1) break; }
     // Las dudosas se confirman leyendo su código en la foto grande
-    if (l.length > 1) { let n = 0; const du = l.filter(o => !o.ok); for (const o of du) { dice?.(`Leyendo códigos: ${++n} de ${du.length}…`); const c = await x.leerCodigo(lienzo, o.q).catch(() => null); if (c && o.l.slice(0, 12).some(y => y[0] === c)) { o.num = c; o.ok = true; } } }
+    if (l.length > 1) { let n = 0; const du = l.filter(o => !o.ok), tope = performance.now() + 4000; for (const o of du) { if (performance.now() > tope) break; dice?.(`Leyendo códigos: ${++n} de ${du.length}…`); const c = await x.leerCodigo(lienzo, o.q, tope).catch(() => null); if (c && o.l.slice(0, 12).some(y => y[0] === c)) { o.num = c; o.ok = true; } } }
     return l;
   }
   function dibuja() {

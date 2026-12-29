@@ -635,7 +635,7 @@ async function leerCodigo(lz, q, tope) {
   const xs = [0, 2, 4, 6].map(i => q[i] * lz.width), ys = [1, 3, 5, 7].map(i => q[i] * lz.height), x0 = Math.max(0, Math.floor(Math.min(...xs))), y0 = Math.max(0, Math.floor(Math.min(...ys)));
   const w = Math.min(lz.width, Math.ceil(Math.max(...xs))) - x0, h = Math.min(lz.height, Math.ceil(Math.max(...ys))) - y0; if (w < 40 || h < 40) return null;
   const im = lz.getContext('2d', { willReadFrequently: true }).getImageData(x0, y0, w, h), z = q.map((v, i) => i % 2 ? (v * lz.height - y0) / h : (v * lz.width - x0) / w), H = Math.round(600 * ZONA.h * 88 / (ZONA.w * 63));
-  return codigoEn(endereza(im, z, ZONA.x, ZONA.y, ZONA.x + ZONA.w, ZONA.y + ZONA.h, 600, H), 600, H, tope);
+  return Promise.race([codigoEn(endereza(im, z, ZONA.x, ZONA.y, ZONA.x + ZONA.w, ZONA.y + ZONA.h, 600, H), 600, H, tope), espera(6000).then(() => null)]); // si el lector de texto se atasca, se sigue sin él
 }
 
 /* ---------- Reconocer la carta en toda la imagen ---------- */
@@ -649,7 +649,7 @@ const preparaOjo = () => ojo ??= (async () => {
     const pide = m => new Promise((a, b) => { esp.set(++id, [a, b]); w.postMessage({ id, ...m }); });
     await pide({ huellas: d, red }); return (im, g, op) => pide({ im, g, op });
   } catch { // navegadores antiguos sin workers de este tipo
-    const m = await import('./lector.js'), cat = m.catalogo(d, red); return async (im, g, op) => op?.varias ? m.buscarVarias(im, cat, g) : m.buscar(im, cat, g);
+    const m = await import('./lector.js'), cat = m.catalogo(d, red); return async (im, g, op) => op?.cuenta ? m.cuantas(im, cat) : op?.varias ? m.buscarVarias(im, cat, g) : m.buscar(im, cat, g);
   }
 })().catch(e => { ojo = null; throw e; });
 const mini = document.createElement('canvas'), mctx = mini.getContext('2d', { willReadFrequently: true });
@@ -736,7 +736,7 @@ $('#camara').onchange = e => {
 };
 // Linterna y zoom, si la cámara los tiene, y guardar lo que ve cuando no reconoce una carta
 function ayudas(t) {
-  const c = t.getCapabilities?.() || {}, luz = $('#b-luz'), z = $('#zoom'); $('#b-hoja').hidden = $('#ayudas').hidden = $('#b-fallo').hidden = false; luz.hidden = !c.torch; luz.setAttribute('aria-pressed', 'false');
+  const c = t.getCapabilities?.() || {}, luz = $('#b-luz'), z = $('#zoom'); $('#ayudas').hidden = $('#b-fallo').hidden = false; luz.hidden = !c.torch; luz.setAttribute('aria-pressed', 'false');
   luz.onclick = () => { const si = luz.getAttribute('aria-pressed') !== 'true'; t.applyConstraints({ advanced: [{ torch: si }] }).then(() => luz.setAttribute('aria-pressed', String(si))).catch(() => avisar('Esta cámara no deja encender la linterna')); };
   const hay = c.zoom?.max > c.zoom?.min; z.parentElement.hidden = !hay; if (hay) { z.min = c.zoom.min; z.max = Math.min(c.zoom.max, c.zoom.min * 5); z.step = c.zoom.step || .1; z.value = t.getSettings().zoom || c.zoom.min; z.oninput = () => t.applyConstraints({ advanced: [{ zoom: Number(z.value) }] }).catch(() => {}); }
 }
@@ -760,7 +760,7 @@ async function encender() {
   } catch (e) { if (yo !== vuelta) return; apagar(); $('#estado').textContent = e.name === 'NotAllowedError' ? 'Has bloqueado la cámara. Permítela en los ajustes del navegador o usa una foto.' : `No se pudo abrir la cámara (${e.message}). Usa una foto.`; }
 }
 /* Cada disparo es una foto que solo vive en memoria: se lee y se tira. En modo rápido se disparan varias seguidas y se leen por detrás */
-const LISTA = () => rapido() ? 'Haz una foto a cada carta, una detrás de otra. Se leen solas.' : 'Encuadra la carta entera y haz la foto.';
+const LISTA = () => rapido() ? 'Haz fotos seguidas, con una o varias cartas en cada una. Se leen solas.' : 'Encuadra una carta, varias o una página entera y haz la foto.';
 let carrete = [], disparo = 0, tirando = false; const pendientes = () => carrete.filter(x => x.e === 'lee').length;
 const copia = (lz, k = 1) => { const c = document.createElement('canvas'); c.width = Math.round(lz.width * k); c.height = Math.round(lz.height * k); const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(lz, 0, 0, c.width, c.height); return c; };
 function nitidez({ data: d, width: w, height: h }) { let s = 0; for (let y = 1; y < h - 1; y += 2) for (let x = 1; x < w - 1; x++) { const i = (y * w + x) * 4 + 1, v = 4 * d[i] - d[i - 4] - d[i + 4] - d[i - w * 4] - d[i + w * 4]; s += v * v; } return s; }
@@ -772,11 +772,20 @@ async function disparar() {
     navigator.vibrate?.(30); const v = $('#visor'); v.classList.remove('flash'); void v.offsetWidth; v.classList.add('flash');
     if (rapido()) { carrete.push({ id: ++disparo, lz, mini: copia(lz, 96 / Math.max(lz.width, lz.height)).toDataURL('image/jpeg', .7), e: 'lee' }); pintarCarrete(); revelar(); return; }
     leyendo = true; $('#b-disparo').disabled = true; const q = $('#quieta'); q.width = lz.width; q.height = lz.height; q.getContext('2d').drawImage(lz, 0, 0); q.hidden = false; preguntar([]); $('#estado').textContent = 'Leyendo…';
-    try { const r = await identifica(lz); if (yo !== vuelta) return; marcar(r.q, r.n); if (r.n) { await espera(180); leida(r.n); } else sinLeer(r.l); } finally { leyendo = false; $('#b-disparo').disabled = false; setTimeout(() => { if (!leyendo) { q.hidden = true; marcar(null); } }, 700); }
+    try { const r = await todasEn(lz); if (yo !== vuelta) return; if (r.v) { marcar(null); return hojas.abrir(lz, r.v, meterHoja); } marcar(r.q, r.n); if (r.n) { await espera(180); leida(r.n); } else sinLeer(r.l); } finally { leyendo = false; $('#b-disparo').disabled = false; setTimeout(() => { if (!leyendo) { q.hidden = true; marcar(null); } }, 700); }
   } catch (e) { console.error(e); $('#estado').textContent = 'Fallo del lector: ' + e.message; } finally { tirando = false; }
 }
 function sinLeer(l) { preguntar(l); $('#estado').textContent = l.length ? 'No estoy seguro. ¿Es una de estas?' : 'No reconozco la carta. Acércala, evita los reflejos y repite la foto, o escribe el código abajo.'; }
-// Una foto, una respuesta: { n: código } si está claro; si no, { l: [parecidas] }. De lo más rápido a lo más lento
+// Todas las cartas de la foto: { v: [varias] }, o lo que diga identifica si solo hay una
+async function todasEn(lz) {
+  const ve = await preparaOjo(), hay = await ve(reducida(lz, 320), 0, { cuenta: true }); let l = null;
+  if (hay > 1) { l = await mirarHoja(lz); if (l.length > 1) return { v: l }; }
+  const r = await identifica(lz); if (r.n) return r;
+  l ||= await mirarHoja(lz); return l.filter(o => o.ok).length > 1 ? { v: l } : l.length === 1 && l[0].ok ? { n: l[0].num || l[0].l[0][0], q: l[0].q } : r;
+}
+// La carta recortada de la foto, para enseñar cuál es la dudosa
+function recorta(lz, q) { const xs = [0, 2, 4, 6].map(i => q[i] * lz.width), ys = [1, 3, 5, 7].map(i => q[i] * lz.height), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y, c = document.createElement('canvas'); c.width = 78; c.height = 105; c.getContext('2d').drawImage(lz, x, y, w, h, 0, 0, 78, 105); return c.toDataURL('image/jpeg', .75); }
+// Una carta, una respuesta: { n: código } si está claro; si no, { l: [parecidas] }. De lo más rápido a lo más lento
 async function identifica(lz) {
   const ve = await preparaOjo(), im = reducida(lz, 180); let mejor = null; const mira = r => { if (posible(r) && (!mejor || r.l[0][1] > mejor.l[0][1])) mejor = r; return segura(r); }, si = r => ({ n: r.l[0][0], q: r.q });
   let r = await ve(im, [0]); if (mira(r)) return si(r);
@@ -795,7 +804,7 @@ async function revelar() {
   if (revelando) return; revelando = true;
   try {
     for (let x; x = carrete.find(y => y.e === 'lee');) {
-      try { const r = await identifica(x.lz); if (r.n) { x.e = 'ok'; x.n = r.n; leida(r.n); } else { x.e = 'duda'; x.l = r.l; } } catch (e) { console.error(e); x.e = 'duda'; x.l = []; }
+      try { const r = await todasEn(x.lz); if (r.v) { const si = r.v.filter(o => o.ok); si.forEach(o => leida(o.num || o.l[0][0])); x.e = 'ok'; x.k = si.length; x.n = `${si.length} cartas`; for (const o of r.v) if (!o.ok) carrete.push({ id: ++disparo, mini: recorta(x.lz, o.q), e: 'duda', l: o.l.slice(0, 4).map(y => y[0]) }); $('#estado').textContent = `✓ Cartas añadidas: ${si.length}. Siguiente foto.`; } else if (r.n) { x.e = 'ok'; x.n = r.n; leida(r.n); } else { x.e = 'duda'; x.l = r.l; } } catch (e) { console.error(e); x.e = 'duda'; x.l = []; }
       x.lz = null; pintarCarrete();
     }
     const d = carrete.filter(x => x.e === 'duda').length; if (d) $('#estado').textContent = d === 1 ? 'Hay 1 foto sin reconocer. Tócala para decir cuál es.' : `Hay ${d} fotos sin reconocer. Tócalas para decir cuáles son.`;
@@ -803,14 +812,14 @@ async function revelar() {
 }
 function pintarCarrete() {
   const ok = carrete.filter(x => x.e === 'ok'); if (ok.length > 8) carrete = carrete.filter(x => x.e !== 'ok' || ok.indexOf(x) >= ok.length - 8);
-  const c = $('#carrete'); c.hidden = !carrete.length; c.innerHTML = [...carrete].reverse().map(x => `<button class="${x.e}" data-foto="${x.id}"${x.e === 'duda' ? '' : ' disabled'} aria-label="${x.e === 'lee' ? 'Leyendo la foto' : x.e === 'ok' ? x.n : 'Sin reconocer: di cuál es'}"><img src="${x.mini}" alt=""><i>${x.e === 'ok' ? '✓' : x.e === 'duda' ? '?' : ''}</i></button>`).join('');
+  const c = $('#carrete'); c.hidden = !carrete.length; c.innerHTML = [...carrete].reverse().map(x => `<button class="${x.e}" data-foto="${x.id}"${x.e === 'duda' ? '' : ' disabled'} aria-label="${x.e === 'lee' ? 'Leyendo la foto' : x.e === 'ok' ? x.n : 'Sin reconocer: di cuál es'}"><img src="${x.mini}" alt=""><i>${x.e === 'ok' ? x.k || '✓' : x.e === 'duda' ? '?' : ''}</i></button>`).join('');
 }
 let dudosa = 0;
 $('#carrete').onclick = e => { const x = carrete.find(y => y.id === Number(e.target.closest('[data-foto]')?.dataset.foto)); if (x?.e !== 'duda') return; dudosa = x.id; sinLeer(x.l); if (!x.l.length) { $('#estado').textContent = 'No se parece a ninguna. Repite la foto o escribe el código abajo.'; carrete = carrete.filter(y => y !== x); dudosa = 0; pintarCarrete(); } };
 $('#b-disparo').onclick = disparar; video.onclick = disparar;
 // Carta recta en el centro que ocupa k de la imagen, para las pocas que no tienen ilustración en el catálogo
 function centrada(lz, k) { const h = Math.min(lz.height, lz.width * 88 / 63) * k, w = h * 63 / 88, a = (1 - w / lz.width) / 2, b = (1 - h / lz.height) / 2; return [a, b, 1 - a, b, 1 - a, 1 - b, a, 1 - b]; }
-function apagar() { vuelta++; $('#quieta').hidden = true; $('#b-disparo').hidden = $('#b-hoja').hidden = $('#ayudas').hidden = $('#b-fallo').hidden = true; $('#v-escanear').classList.remove('viendo'); flujo?.getTracks().forEach(t => t.stop()); flujo = null; video.srcObject = null; $('#inicio').hidden = false; marcar(null); }
+function apagar() { vuelta++; $('#quieta').hidden = true; $('#b-disparo').hidden = $('#ayudas').hidden = $('#b-fallo').hidden = true; $('#v-escanear').classList.remove('viendo'); flujo?.getTracks().forEach(t => t.stop()); flujo = null; video.srcObject = null; $('#inicio').hidden = false; marcar(null); }
 
 /* ---------- Página de archivador o varias cartas ---------- */
 const hojas = iniciarVarias({ $, esc, ico, img, eur, carta: id => porId.get(id), preferida, existe: n => porNum.has(n), ficha, comunes, avisar, reducida, leerCodigo, ve: async (...a) => (await preparaOjo())(...a), deArchivo: f => deFoto(f, true) });
@@ -823,11 +832,6 @@ async function lienzoDe(f) { const b = await createImageBitmap(f), e = Math.min(
 async function mirarHoja(lz) { return hojas.mirar(lz, t => { $('#estado').textContent = t; }); }
 const NO_HOJA = 'No encuentro varias cartas. Haz la foto de frente, con la página entera, buena luz y sin flash.';
 $('#foto-hoja').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) deFoto(f, true); };
-$('#b-hoja').onclick = async e => {
-  if (!flujo || !video.videoWidth || leyendo) return; const b = e.currentTarget, lz0 = fotograma(), lz = document.createElement('canvas'); lz.width = lz0.width; lz.height = lz0.height; lz.getContext('2d', { willReadFrequently: true }).drawImage(lz0, 0, 0);
-  leyendo = true; b.disabled = true; $('#estado').textContent = 'Buscando todas las cartas…'; navigator.vibrate?.(40);
-  try { const l = await mirarHoja(lz); if (l.length > 1) { marcar(null); hojas.abrir(lz, l, meterHoja); } else $('#estado').textContent = NO_HOJA; } catch (err) { $('#estado').textContent = 'Fallo del lector: ' + err.message; } finally { leyendo = false; b.disabled = false; }
-};
 $('#foto').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) deFoto(f); };
 async function deFoto(f, hoja) {
   $('#estado').textContent = 'Leyendo la foto…';

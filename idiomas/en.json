@@ -2946,5 +2946,21 @@
 "Hacer la foto": "Take the photo",
 "Haz una foto a la carpeta y salen las 9 cartas. También una a una, con fotos seguidas.": "Take a photo of your binder page and get all 9 cards. Or one by one, with quick photos.",
 "Haz una foto a la carta y mira cuánto vale. La foto no se guarda.": "Take a photo of the card and see what it's worth. The photo isn't saved.",
-"Haz varias fotos seguidas, una por carta, y guárdalas al final": "Take several photos in a row, one per card, and save them all at the end"
+"Haz varias fotos seguidas, una por carta, y guárdalas al final": "Take several photos in a row, one per card, and save them all at the end",
+"Haz fotos seguidas, con una o varias cartas en cada una. Se leen solas.": "Take photos one after another, with one or more cards in each. They're read automatically.",
+"Encuadra una carta, varias o una página entera y haz la foto.": "Frame one card, several or a whole page and take the photo.",
+"✓ Cartas añadidas: §. Siguiente foto.": "✓ Cards added: §. Next photo.",
+"Sobre § de §": "Pack § of §",
+"Tu caja de §": "Your § box",
+"Abrir la caja": "Open the box",
+"24 sobres": "24 packs",
+"Toca la caja para destaparla": "Tap the box to open it",
+"Saltar al resumen": "Skip to the summary",
+"Ver el resumen": "See the summary",
+"Siguiente sobre": "Next pack",
+"Saltar": "Skip",
+"§. Continuar": "§. Continue",
+"El resto de la caja ya está en tu álbum del simulador": "The rest of the box is already in your simulator album",
+"Haz una foto a una carta, a varias o a una página entera. La foto no se guarda.": "Take a photo of one card, several or a whole page. The photo isn't saved.",
+"Haz varias fotos seguidas y guarda todas las cartas al final": "Take several photos in a row and save all the cards at the end"
 }

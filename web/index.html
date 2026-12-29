@@ -29,12 +29,12 @@
     <div id="visor"><video id="video" playsinline muted></video><canvas id="quieta" hidden></canvas><svg id="marca" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points=""/></svg>
       <button id="b-disparo" aria-label="Hacer la foto" hidden></button><div id="ayudas" hidden><button id="b-luz" aria-pressed="false" hidden>Linterna</button><label hidden>Zoom<input type="range" id="zoom" aria-label="Zoom de la cámara"></label></div>
       <div id="inicio"><span class="abanico" aria-hidden="true"><i></i><i></i><i>C</i></span><button id="b-camara" class="pri"><svg class="i" aria-hidden="true"><use href="#i-camara"/></svg>Abrir cámara</button><label class="btn"><svg class="i" aria-hidden="true"><use href="#i-imagen"/></svg>Usar una foto<input id="foto" type="file" accept="image/*" hidden></label><label class="btn"><svg class="i" aria-hidden="true"><use href="#i-coleccion"/></svg>Página de 9 cartas<input id="foto-hoja" type="file" accept="image/*" hidden></label></div></div>
-    <div id="carrete" hidden></div><p id="estado" role="status">Haz una foto a la carta y mira cuánto vale. La foto no se guarda.</p><div id="dudas" hidden></div>
-    <button id="b-hoja" hidden><svg class="i" aria-hidden="true"><use href="#i-coleccion"/></svg>Leer página o varias cartas</button><label id="camaras" hidden>Cámara<select id="camara"></select></label>
+    <div id="carrete" hidden></div><p id="estado" role="status">Haz una foto a una carta, a varias o a una página entera. La foto no se guarda.</p><div id="dudas" hidden></div>
+    <label id="camaras" hidden>Cámara<select id="camara"></select></label>
     
     <button id="b-fallo" class="llano" hidden>¿No la lee? Guardar la foto</button>
     <form id="manual"><input id="codigo" placeholder="Escribe el código: OP05-119" autocomplete="off" autocapitalize="characters" aria-label="Código de la carta"><button>Ver</button></form>
-    <label class="rapido"><span>Modo rápido<small>Haz varias fotos seguidas, una por carta, y guárdalas al final</small></span><input type="checkbox" id="rapido" role="switch" aria-label="Modo rápido"></label>
+    <label class="rapido"><span>Modo rápido<small>Haz varias fotos seguidas y guarda todas las cartas al final</small></span><input type="checkbox" id="rapido" role="switch" aria-label="Modo rápido"></label>
     <button id="es-don" class="llano">Es un DON!! (no lleva código)</button>
     <div id="lote" hidden></div>
   </section>

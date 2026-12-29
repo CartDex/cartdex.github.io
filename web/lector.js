@@ -135,6 +135,10 @@ export function varias(im, cat) {
   const filas = []; for (const x of sal) { const f = filas.find(y => Math.abs(centro(y[0].q)[1] - centro(x.q)[1]) < hm / H * .5); f ? f.push(x) : filas.push([x]); }
   return filas.flatMap(f => f.sort((a, b) => centro(a.q)[0] - centro(b.q)[0]));
 }
+// Cuántas cartas de tamaño parecido se ven, de un vistazo y sin decir cuáles son
+export function cuantas(im, cat) {
+  const { width: W, height: H } = im, a = cat.ojo.detecta(im, { max: 12, min: .3 }).map(({ q }) => Math.hypot((q[6] - q[0]) * W, (q[7] - q[1]) * H)), m = Math.max(0, ...a); return a.filter(x => x > m * .6).length;
+}
 export function buscarVarias(im, cat, g = 0) { if (!g) return varias(im, cat); const z = girada(im, g); return varias(z.im, cat).map(r => ({ ...r, q: z.vuelve(r.q) })); }
 function girada(im, g) {
   const { data: p, width: W, height: H } = im, co = Math.cos(g), si = Math.sin(g), w = Math.round(Math.abs(W * co) + Math.abs(H * si)), h = Math.round(Math.abs(W * si) + Math.abs(H * co)), d = new Uint8ClampedArray(w * h * 4);
