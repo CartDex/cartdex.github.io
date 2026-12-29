@@ -70,6 +70,27 @@ service cloud.firestore {
       allow delete: if request.auth != null && yo() in resource.data.p && resource.data.get(suyo(resource.data), '') == '';
     }
     // Torneos: se entra con el código antes de empezar. Cada jugador escribe solo su nombre y sus resultados; quien organiza sortea y decide
+    // Panel de administrador. Quién lo es se pone a mano en la consola: admin/{uid}
+    function admin() { return request.auth != null && exists(/databases/$(db)/documents/admin/$(request.auth.uid)); }
+    function hoy() { return int(request.time.toMillis() / 86400000); }
+    match /admin/{uid} { allow get: if request.auth != null && request.auth.uid == uid; }
+    match /altas/{uid} {
+      function R() { return request.resource.data; }
+      allow list: if admin();
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid && R().keys().hasOnly(['c', 't', 'p', 'm', 'a']) && R().t == request.time && R().c is int && R().c <= hoy()
+        && R().p in [0, 1] && R().m in [0, 1] && R().a is int && R().a >= 0 && R().a <= 200;
+    }
+    // Contador anónimo: cada visita suma 1, solo en el día de hoy
+    match /visitas/{dia} {
+      function R() { return request.resource.data; }
+      function vale() { return dia == string(hoy()) && R().keys().hasOnly(['v', 'n', 'c', 'm', 'i', 'e', 'coleccion', 'portafolio', 'sellado', 'mazos', 'buscar', 'escanear', 'combate', 'torneo', 'mercado', 'reto', 'sobres']); }
+      function mas(k) { return R().get(k, 0) - resource.data.get(k, 0) in [0, 1]; }
+      allow get, list: if admin();
+      allow create: if vale() && R().v == 1 && R().values().hasOnly([1]);
+      allow update: if vale() && R().v == resource.data.v + 1 && mas('n') && mas('c') && mas('m') && mas('i') && mas('e') && mas('coleccion') && mas('portafolio') && mas('sellado') && mas('mazos')
+        && mas('buscar') && mas('escanear') && mas('combate') && mas('torneo') && mas('mercado') && mas('reto') && mas('sobres');
+    }
     match /torneos/{codigo} {
       function yo() { return request.auth.uid; }
       function R() { return request.resource.data; }

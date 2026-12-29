@@ -20,7 +20,7 @@ export function iniciarCombate(a) {
   async function cargar() { if (D && EF) return; const [d, e] = await Promise.all([a.datos(), fetch('datos/efectos.json').then(r => { if (!r.ok) throw new Error('efectos'); return r.json(); })]); if (!d) throw new Error('mazos'); D = d; EF = e; try { const g = JSON.parse(localStorage.getItem(K_MAZO)); if (vale(g)) mazo = g; } catch { /* nada guardado */ } mazo ||= metas().find(vale); reversos(); }
 
   /* ---------- Entrar y salir, como quien cambia de escritorio ---------- */
-  const TO = iniciarTorneos({ esc, ico, avisar, cuenta: () => a.cuenta(), nombre: () => a.apodo() || '', nuevo: nuevoCodigo, limpiar: limpiarCodigo, jugar: t => alTorneo(t), pinta: quieto => {
+  const TO = iniciarTorneos({ usa: () => a.usa('torneo'), esc, ico, avisar, cuenta: () => a.cuenta(), nombre: () => a.apodo() || '', nuevo: nuevoCodigo, limpiar: limpiarCodigo, jugar: t => alTorneo(t), pinta: quieto => {
     if (pagina !== 'torneo' || G) return; const i = caja.querySelector('.cz-apunta [name=n]'), v = i?.value, f = i && document.activeElement === i; pintar(quieto); const j = caja.querySelector('.cz-apunta [name=n]'); if (i && j) { j.value = v; if (f) j.focus(); } } });
   // Los dos pulsan «Jugar»: el primero abre la mesa y el segundo entra en ella
   async function alTorneo(t) {

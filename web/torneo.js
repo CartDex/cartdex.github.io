@@ -63,7 +63,7 @@ export function iniciarTorneos(x) {
     const b = f.querySelector('.pri'), k = f.dataset.tf; if (k === 'busca') { const c = x.limpiar(f.c.value); return c.length === 6 ? abre(c) : avisar('El código tiene 6 letras o números'); }
     const quien = f.n.value.trim(); if (!quien) return f.n.focus(); b.disabled = true;
     await haz(async () => { const n = await nube(), u = n.uid;
-      if (k === 'crea') { const nom = f.nom.value.trim(); if (!nom) return f.nom.focus(); const c = x.nuevo(); await n.F.setDoc(n.F.doc(n.db, 'torneos', c), { a: u, p: [u], n: { [u]: quien }, nom, tam: Number(f.tam.value), o: [], res: {}, d: {}, t: n.F.serverTimestamp() }); return abre(c); }
+      if (k === 'crea') { const nom = f.nom.value.trim(); if (!nom) return f.nom.focus(); const c = x.nuevo(); await n.F.setDoc(n.F.doc(n.db, 'torneos', c), { a: u, p: [u], n: { [u]: quien }, nom, tam: Number(f.tam.value), o: [], res: {}, d: {}, t: n.F.serverTimestamp() }); x.usa(); return abre(c); }
       await n.F.runTransaction(n.db, async t => { const s = await t.get(ref(n)), d = s.data(); if (!d) throw new Error('El torneo ya no existe'); if (d.o.length) throw new Error('El torneo ya ha empezado'); if (d.p.includes(u)) return; if (d.p.length >= d.tam) throw new Error('El torneo está completo'); t.update(ref(n), { p: [...d.p, u], ['n.' + u]: quien, t: n.F.serverTimestamp() }); });
     }); b.disabled = false;
   }

@@ -16,7 +16,7 @@ export function iniciarMercado(x) {
   const denegado = e => String(e?.code || '').endsWith('permission-denied');
   /* ---------- Nube ---------- */
   const doc = (n, ...r) => n.F.doc(n.db, ...r);
-  async function guardarMios(l) { const n = await x.cuenta.nube(); try { await n.F.setDoc(doc(n, 'mercado', n.uid), { z: JSON.stringify(l), t: n.F.serverTimestamp() }); } catch (e) { throw n.traducir(e); } E.mios = l; }
+  async function guardarMios(l) { const n = await x.cuenta.nube(); try { await n.F.setDoc(doc(n, 'mercado', n.uid), { z: JSON.stringify(l), t: n.F.serverTimestamp() }); } catch (e) { throw n.traducir(e); } E.mios = l; localStorage.setItem(activoEn(n.uid), l.length); }
   // Pone al día a quién sigo. Solo se quita a alguien si los datos de este dispositivo están al día con la nube
   async function seguidos(n) {
     const de = new Map((await n.F.getDocs(n.F.collection(n.db, 'sigue', n.uid, 'a'))).docs.map(d => [d.id, String(d.data().n)])), al = await x.alDia(), am = x.mis().amigos.filter(a => a !== alias()), hay = new Set(de.values());
@@ -28,7 +28,7 @@ export function iniciarMercado(x) {
     if (E?.u !== yo()) { E = nuevo(); callar(); } const am = x.mis().amigos.join(); if (!fresco && E.mios && E.am === am && Date.now() - E.hora < 6e4) return; const este = E, n = await x.cuenta.nube();
     try {
       const m = await n.F.getDoc(doc(n, 'mercado', n.uid)); if (!m.exists()) { este.mios = null; este.hora = Date.now(); localStorage.removeItem(activoEn(n.uid)); return; }
-      este.mios = leerAnuncios(m.data().z, estados); localStorage.setItem(activoEn(n.uid), '1'); este.de = await seguidos(n); este.otros = new Map();
+      este.mios = leerAnuncios(m.data().z, estados); localStorage.setItem(activoEn(n.uid), este.mios.length); este.de = await seguidos(n); este.otros = new Map();
       // Si esa persona no me sigue o no ha activado el mercado, no se ve nada suyo
       await Promise.all([...este.de.keys()].map(async u => { try { const s = await n.F.getDoc(doc(n, 'mercado', u)); este.otros.set(u, s.exists() ? leerAnuncios(s.data().z, estados) : 'sin'); } catch (e) { if (!denegado(e)) throw e; este.otros.set(u, 'no'); } })); este.hora = Date.now(); este.am = am;
     } catch (e) { throw n.traducir(e); }
