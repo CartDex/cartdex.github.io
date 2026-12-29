@@ -29,7 +29,7 @@ const TEXTOS = { 'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request'
   'auth/invalid-credential': 'Usuario o contraseña incorrectos', 'auth/wrong-password': 'Usuario o contraseña incorrectos', 'auth/user-not-found': 'Usuario o contraseña incorrectos', 'auth/invalid-login-credentials': 'Usuario o contraseña incorrectos', 'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos', 'auth/requires-recent-login': 'Por seguridad, sal de tu cuenta, vuelve a entrar y prueba otra vez', 'auth/user-disabled': 'Esta cuenta está desactivada',
   'auth/email-already-in-use': 'Ese usuario ya está cogido, prueba otro', 'auth/credential-already-in-use': 'Ese usuario ya está cogido, prueba otro', 'auth/provider-already-linked': 'Tu cuenta ya tiene usuario', 'auth/weak-password': 'La contraseña es demasiado fácil', 'auth/password-does-not-meet-requirements': 'La contraseña es demasiado fácil', 'auth/operation-not-allowed': 'La entrada con usuario no está disponible ahora mismo',
   'permission-denied': 'la nube no deja guardar', 'resource-exhausted': 'hoy se ha llegado al límite de la nube, se guardará más tarde' };
-const traducir = e => { const c = String(e?.code || '').replace(/^firestore\//, ''); return Object.assign(new Error(TEXTOS[c] ?? (e?.message || 'Error desconocido')), { red: c === 'unavailable' || c === 'auth/network-request-failed' || e instanceof TypeError, nada: TEXTOS[c] === '', fuera: c === 'auth/unauthorized-domain' }); };
+const traducir = e => { const c = String(e?.code || '').replace(/^firestore\//, ''); return Object.assign(new Error(TEXTOS[c] ?? (e?.message || 'Error desconocido')), { red: c === 'unavailable' || c === 'auth/network-request-failed' || e instanceof TypeError, nada: TEXTOS[c] === '', fuera: c === 'auth/unauthorized-domain', lleno: c === 'resource-exhausted' }); };
 
 export function crearCuenta(config, alCambiar, almacen = localStorage) {
   const c = { quien: (() => { try { const q = JSON.parse(almacen.getItem(YO)); return q?.uid ? q : null; } catch { return null; } })() }; let motor = null;
@@ -88,9 +88,9 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
   // Se confirma quién es antes de borrar; los datos se borran antes que la cuenta
   // Perfil público: un documento por nombre, que cualquiera puede abrir si lo conoce
   c.verPublico = async a => { const { F, db } = await c.preparar(); let s; try { s = await F.getDoc(F.doc(db, 'publicos', a)); } catch (e) { throw traducir(e); } return s.exists() ? abrir(String(s.data().z || ''), 4e6) : null; };
-  c.publicar = async (a, datos) => {
+  c.publicar = async (a, datos, mio) => {
     const { F, db } = await c.preparar(), uid = c.quien?.uid; if (!uid) throw new Error('Entra en tu cuenta'); const ref = F.doc(db, 'publicos', a), z = await comprimir(datos); if (z.length > 390000) throw new Error('Tienes demasiadas cartas para publicarlas');
-    try { const s = await F.getDoc(ref); if (s.exists() && s.data().uid !== uid) throw new Error('Ese nombre ya está cogido, prueba otro'); await F.setDoc(ref, { uid, v: 1, z, t: F.serverTimestamp() }); } catch (e) { throw traducir(e); }
+    try { const s = mio ? null : await F.getDoc(ref); if (s?.exists() && s.data().uid !== uid) throw new Error('Ese nombre ya está cogido, prueba otro'); await F.setDoc(ref, { uid, v: 1, z, t: F.serverTimestamp() }); } catch (e) { throw traducir(e); }
   };
   // Mercado entre amigos (mercado.js)
   c.nube = async () => { const { F, db, auth } = await c.preparar(); if (!auth.currentUser) throw new Error('Vuelve a entrar en tu cuenta'); return { F, db, uid: auth.currentUser.uid, traducir }; };

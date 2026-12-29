@@ -2,15 +2,28 @@
 // Cada dispositivo suma 1 al día en visitas/{día}, sin identificador, y dice qué apartados abrió en su visita anterior. Se puede quitar en Ajustes.
 const K = 'op-uso', DIA = 864e5, hoy = () => Math.floor(Date.now() / DIA);
 const APARTADOS = { coleccion: 'Colección', portafolio: 'Portafolio', sellado: 'Sellado', mazos: 'Mazos', buscar: 'Buscar', escanear: 'Escanear', combate: 'Combate', torneo: 'Torneos creados', mercado: 'Mercado', reto: 'Reto diario', sobres: 'Simulador de sobres' };
+// De dónde llega un dispositivo la primera vez: por la etiqueta del enlace (?de=tiktok), la app que lo abre o la web anterior. Solo se guarda la categoría
+export const FUENTES = { o_tt: 'TikTok', o_yt: 'YouTube', o_th: 'Threads', o_tw: 'X', o_ig: 'Instagram', o_wa: 'WhatsApp', o_go: 'Google y buscadores', o_am: 'Invitación de un amigo', o_we: 'Otra web', o_di: 'Directo o sin saber' };
+const ETIQUETA = { tiktok: 'o_tt', youtube: 'o_yt', threads: 'o_th', x: 'o_tw', instagram: 'o_ig', whatsapp: 'o_wa' };
+export function fuente(url, ref, ua) {
+  const u = new URL(url), e = ETIQUETA[(u.searchParams.get('de') || '').toLowerCase()]; if (e) return e; if (/^#amigo=/.test(u.hash)) return 'o_am';
+  if (/musical_ly|Bytedance|trill_/i.test(ua)) return 'o_tt'; if (/Barcelona/.test(ua)) return 'o_th'; if (/Instagram/.test(ua)) return 'o_ig'; if (/Twitter/.test(ua)) return 'o_tw';
+  // Las páginas de precios de CartDex están hechas para los buscadores: quien viene de ellas ha llegado por ahí
+  try { const r = new URL(ref); if (r.hostname === u.hostname && !/^\/(en\/?)?(index\.html)?$/.test(r.pathname)) return 'o_go'; } catch { /* sin web anterior */ }
+  let h = ''; try { h = new URL(ref).hostname.replace(/^(www|m|l|lm)\./, ''); } catch { /* sin web anterior */ } const de = (...l) => l.some(d => h === d || h.endsWith('.' + d));
+  if (de('tiktok.com')) return 'o_tt'; if (de('youtube.com', 'youtu.be', 'com.google.android.youtube')) return 'o_yt'; if (de('threads.net', 'threads.com')) return 'o_th'; if (de('t.co', 'x.com', 'twitter.com', 'com.twitter.android')) return 'o_tw'; if (de('instagram.com')) return 'o_ig'; if (de('whatsapp.com', 'com.whatsapp')) return 'o_wa';
+  if (/(^|\.)(google|bing|duckduckgo|ecosia|yahoo|brave|qwant)\./.test(h) || h === 'com.google.android.googlequicksearchbox') return 'o_go'; return h && h !== u.hostname ? 'o_we' : 'o_di';
+}
 const lee = () => { const t = localStorage.getItem(K); if (t === 'no') return null; try { const o = JSON.parse(t); if (Number.isInteger(o?.d) && Array.isArray(o.s)) return o; } catch { /* estropeado: se empieza de cero */ } return { d: 0, s: [] }; };
 
 export function crearUso(config, conCuenta) {
   // No cuentan los robots, las copias de prueba ni quien pide al navegador que no le sigan
   const vale = config && (config.rest || location.hostname === 'cartdex.github.io' && !navigator.webdriver && !/bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent)) && !navigator.globalPrivacyControl && navigator.doNotTrack !== '1';
   const nuevo = !localStorage.getItem('op-visto') && !localStorage.getItem(K);
+  const vino = nuevo ? fuente(location.href, document.referrer, navigator.userAgent) : ''; if (/[?&]de=/.test(location.search)) history.replaceState(history.state, '', location.pathname + location.hash);
   async function cuenta() {
     const o = lee(); if (!vale || !o || document.hidden || o.d === hoy()) return;
-    const c = ['v', ...o.s.filter(k => k in APARTADOS)]; if (nuevo && !o.d) c.push('n'); if (conCuenta()) c.push('c'); if (matchMedia('(max-width:899px)').matches) c.push('m'); if (matchMedia('(display-mode:standalone)').matches) c.push('i'); if (document.documentElement.lang === 'en') c.push('e');
+    const c = ['v', ...o.s.filter(k => k in APARTADOS)]; if (nuevo && !o.d) c.push('n', vino); if (conCuenta()) c.push('c'); if (matchMedia('(max-width:899px)').matches) c.push('m'); if (matchMedia('(display-mode:standalone)').matches) c.push('i'); if (document.documentElement.lang === 'en') c.push('e');
     localStorage.setItem(K, JSON.stringify({ d: hoy(), s: [] })); const base = `projects/${config.projectId}/databases/(default)/documents`;
     try { await fetch(`${config.rest || 'https://firestore.googleapis.com/v1/'}${base}:commit?key=${config.apiKey}`, { method: 'POST', body: JSON.stringify({ writes: [{ transform: { document: `${base}/visitas/${hoy()}`, fieldTransforms: [...new Set(c)].map(f => ({ fieldPath: f, increment: { integerValue: 1 } })) } }] }) }); }
     catch { const y = lee(); if (y) localStorage.setItem(K, JSON.stringify({ d: o.d, s: [...new Set([...o.s, ...y.s])] })); } // sin conexión: otra vez será
@@ -50,18 +63,20 @@ export function iniciarAdmin({ esc, ico, cuenta }) {
       const [total, d1, d7, d30, pub, mer, anu, altas, vis] = await Promise.all([cuantas(), cuantas(desde(24)), cuantas(desde(168)), cuantas(desde(720)), cuantas(F.where('p', '==', 1)), cuantas(F.where('m', '==', 1)), F.getAggregate(A, { s: F.sum('a') }).then(s => s.data().s),
         Promise.all(dias.map(d => cuantas(F.where('c', '==', d)))), F.getDocs(F.query(F.collection(db, 'visitas'), F.where(F.documentId(), '>=', String(dias[0]))))]);
       if (!c.isConnected) return;
-      const V = new Map(vis.docs.map(s => [Number(s.id), s.data()])), suma = (k, d = 30) => dias.slice(-d).reduce((s, x) => s + (V.get(x)?.[k] || 0), 0), v = suma('v'), pct = k => v ? `${Math.round(suma(k) / v * 100)} % de las visitas` : '', usos = Object.entries(APARTADOS).map(([k, t]) => [t, suma(k)]).sort((a, b) => b[1] - a[1]), U = Math.max(1, usos[0][1]);
+      const V = new Map(vis.docs.map(s => [Number(s.id), s.data()])), suma = (k, d = 30) => dias.slice(-d).reduce((s, x) => s + (V.get(x)?.[k] || 0), 0), v = suma('v'), pct = k => v ? `${Math.round(suma(k) / v * 100)} % de las visitas` : '', usos = Object.entries(APARTADOS).map(([k, t]) => [t, suma(k)]).sort((a, b) => b[1] - a[1]), U = Math.max(1, usos[0][1]), llegan = Object.entries(FUENTES).map(([k, t]) => [t, suma(k)]).filter(y => y[1]).sort((a, b) => b[1] - a[1]);
       const gv = dias.map(d => [d, V.get(d)?.v || 0]), ga = dias.map((d, i) => [d, altas[i]]);
       c.innerHTML = `<div class="adm"><h2 class="sub">Buzón</h2><div id="adm-z"><p class="suave">Cargando…</p></div><h2 class="sub">Cuentas</h2>${fichas([['Cuentas', total], ['Activas en 24 horas', d1], ['Activas en 7 días', d7], ['Activas en 30 días', d30], ['Con perfil público', pub], ['Con el mercado activado', mer], ['Anuncios en el mercado', anu]])}
         <p class="suave">Solo salen las cuentas que han abierto CartDex desde que existe este panel. La lista completa está en la consola de Firebase.</p>${barras('Cuentas nuevas por día', ga, 'cuentas')}
         <details open><summary>Lista de cuentas</summary><table class="adm-t"><thead><tr><th>Usuario</th><th>Creada</th><th>Último uso</th></tr></thead><tbody id="adm-c"></tbody></table><button data-adm="mas" hidden>Ver más</button><p class="suave">«Sin usuario» es quien entra solo con Google o aún no ha abierto la última versión.</p></details>
         <h2 class="sub">Visitas</h2>${fichas([['Hoy', suma('v', 1)], ['7 días', suma('v', 7)], ['30 días', v], ['Dispositivos nuevos', suma('n'), 'en 30 días'], ['Con cuenta', suma('c'), pct('c')], ['Desde el móvil', suma('m'), pct('m')], ['App instalada', suma('i'), pct('i')], ['En inglés', suma('e'), pct('e')]])}
         <p class="suave">Cada dispositivo cuenta una vez al día. No se sabe quién es, así que una persona con móvil y ordenador cuenta dos veces.</p>${barras('Visitas por día', gv, 'visitas')}
+        <h2 class="sub">De dónde llega la gente nueva</h2>${llegan.length ? `<div class="panel adm-u">${llegan.map(([t, k]) => `<div><span>${t}</span><i><u style="width:${k / llegan[0][1] * 100}%"></u></i><b>${num(k)}</b></div>`).join('')}</div>` : '<p class="suave">Todavía no hay datos.</p>'}<p class="suave">Dispositivos nuevos de los últimos 30 días. Muchas apps no dicen de dónde vienen: usa los enlaces de abajo en cada red para saberlo seguro.</p>
+        <details><summary>Enlaces para cada red</summary><div class="enlaces">${Object.entries(ETIQUETA).map(([k, f]) => `<label>${FUENTES[f]}<input readonly value="https://cartdex.github.io/?de=${k}"></label>`).join('')}</div></details>
         <h2 class="sub">Qué se usa</h2><div class="panel adm-u">${usos.map(([t, k]) => `<div><span>${t}</span><i><u style="width:${k / U * 100}%"></u></i><b>${num(k)}</b></div>`).join('')}</div><p class="suave">Visitas de los últimos 30 días en las que se abrió cada apartado. Se suma cuando el dispositivo vuelve otro día.</p>
         <details><summary>Ver los números por día</summary><table class="adm-t"><thead><tr><th>Día</th><th>Visitas</th><th>Cuentas nuevas</th></tr></thead><tbody>${dias.map((d, i) => `<tr><th>${fecha(d)}</th><td>${num(gv[i][1])}</td><td>${num(ga[i][1])}</td></tr>`).reverse().join('')}</tbody></table></details>
-        <div class="acc"><button data-adm="otra">${ico('sinc')}Actualizar</button></div></div>`;
+        <div class="acc"><a class="btn" target="_blank" rel="noopener" href="https://console.firebase.google.com/project/cartdex-4454e/firestore/databases/-default-/usage">Ver el gasto de Firebase</a><button data-adm="otra">${ico('sinc')}Actualizar</button></div></div>`;
       const dice = e => { const b = e.target.closest?.('[data-dice]'), g = e.target.closest?.('.adm-g'); if (b) g.querySelector('output').textContent = b.dataset.dice; }; c.onpointerover = dice; c.addEventListener('focusin', dice);
-      c.onclick = e => { dice(e); if (e.target.closest('[data-adm=otra]')) { c.innerHTML = '<p class="suave">Cargando…</p>'; pagina(c); } };
+      c.onclick = e => { dice(e); if (e.target.matches('.enlaces input')) e.target.select(); if (e.target.closest('[data-adm=otra]')) { c.innerHTML = '<p class="suave">Cargando…</p>'; pagina(c); } };
       await Promise.all([lista(c, n), buzon(c, n)]);
     } catch (e) { if (c.isConnected) c.innerHTML = `<div class="panel"><p>No se ha podido abrir el panel: ${esc((n ? n.traducir(e) : e).message)}</p></div>`; }
   }

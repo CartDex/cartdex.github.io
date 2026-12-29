@@ -439,3 +439,4 @@ img.rota{opacity:0}#por-curva{display:grid;gap:8px}#por-curva p{display:flex;ali
 .b-chats{position:relative}.invitado .b-chats{display:none}.b-chats .n-mer{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;font-size:.72rem;pointer-events:none}.b-chats .n-mer[hidden]{display:none}#mer-lados[hidden]{display:none}.publico .aviso{margin:10px 0}
 @media (min-width:900px){.cabeza .b-chats{display:none}#yo .b-chats{width:46px;padding:0;border-radius:50%}}
 .pasos{margin:10px 0;padding-left:22px;display:grid;gap:6px}
+.enlaces{display:grid;gap:10px;margin:10px 0}.enlaces label{display:grid;gap:4px;font-size:.88rem}

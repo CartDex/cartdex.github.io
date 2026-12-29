@@ -1036,7 +1036,11 @@ function pintarSinc() {
   $('#sinc').textContent = sinc ? 'Sincronización activada' : 'Sincronizar móvil y ordenador';
   $('#sinc-estado').textContent = !sinc ? '' : aviso || (sinc.hora ? `Última vez: ${new Date(sinc.hora).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}` : 'Sincronizando…');
 }
-function programar(ms = 2500) { if (!sinc) return; clearTimeout(espera3); espera3 = setTimeout(sincronizar, ms); }
+// Con cuenta, cada consulta gasta del límite diario gratis. Sin cambios aquí y recién mirado, no hace falta preguntar otra vez a la nube
+const pendiente = () => { const s = leerSinc(); return !s?.base || !iguales(leerDatos(s.base), mis); };
+function quiza(rato = 6e4) { if (!sinc || cuenta && Date.now() < sinPase) return; if (cuenta && Date.now() - (leerSinc()?.hora || 0) < rato && !pendiente()) return; return sincronizar(); }
+let sinPase = 0; // si se agota el límite gratis, se espera antes de volver a probar
+function programar(ms = cuenta ? 5000 : 2500) { if (!sinc) return; clearTimeout(espera3); espera3 = setTimeout(() => quiza(12e4), ms); }
 async function sincronizar() {
   if (!sinc) return; if (ocupado) { otra = true; return; }
   if (ficha.open) return; // al cerrar la ficha se vuelve a intentar
@@ -1049,10 +1053,10 @@ async function sincronizar() {
       guardarEstado: s => { if (leerSinc()) localStorage.setItem(SINC, JSON.stringify({ ...s, hora: Date.now() })); }
     });
     if (bien && leerSinc()) { sinc.hora = Date.now(); localStorage.setItem(SINC, JSON.stringify(sinc)); social?.publicar(); if (cuenta) { const n = localStorage.getItem('op-mer-' + cuenta.quien?.uid); cuenta.marcar({ u: cuenta.quien?.usuario || '', g: mis.perfil?.alias || '', p: mis.perfil?.alias ? 1 : 0, m: n === null ? 0 : 1, a: Math.min(200, Number(n) || 0) }); localStorage.removeItem(SUELTOS); localStorage.removeItem(VIEJA); } }
-    aviso = '';
+    aviso = ''; sinPase = 0;
   };
   try { await (navigator.locks ? navigator.locks.request('op-sync', trabajo) : trabajo()); }
-  catch (e) { aviso = e.red ? 'Sin conexión: se sincronizará cuando vuelva.' : `No se ha podido sincronizar: ${e.message}.`; }
+  catch (e) { if (e.lleno) sinPase = Date.now() + 18e5; aviso = e.red ? 'Sin conexión: se sincronizará cuando vuelva.' : `No se ha podido sincronizar: ${e.message}.`; }
   ocupado = false; pintarSinc(); if (otra) { otra = false; programar(500); }
 }
 function formSinc() {
@@ -1076,10 +1080,11 @@ function formSinc() {
   mostrar();
 }
 $('#b-sinc').onclick = () => { ajustes.close(); if (!cuenta) return formSinc(); if (!cuenta.quien) return pedirCuenta(); aviso = ''; sincronizar().then(() => avisar(aviso || 'Todo guardado en la nube')); };
-ficha.addEventListener('close', () => programar(300));
-addEventListener('online', () => sincronizar());
-document.addEventListener('visibilitychange', () => sincronizar());
-setInterval(() => { if (!document.hidden && (!cuenta || Date.now() - (sinc?.hora || 0) > 3e5)) sincronizar(); }, 60000);
+ficha.addEventListener('close', () => programar(cuenta ? 5000 : 300));
+addEventListener('online', () => quiza());
+// Al irse se guarda lo que falte; al volver se mira si hay algo nuevo de otro dispositivo
+document.addEventListener('visibilitychange', () => quiza(document.hidden ? Infinity : 15e3));
+setInterval(() => { if (!document.hidden && (!cuenta || Date.now() - (sinc?.hora || 0) > 6e5)) quiza(6e5); }, 60000);
 // Cambios hechos en otra pestaña de este mismo dispositivo
 addEventListener('storage', e => {
   if (e.key === SINC) { sinc = leerSinc(); pintarSinc(); }
@@ -1233,7 +1238,7 @@ else if (!social?.desdeEnlace() && !verLista()) {
   else if (nuevo.toca() && !ficha.open) avisar('Hay novedades en CartDex', 'Ver', nuevo.abrir);
   else if (libre() && poseidas().size && novedades.toca()) { novedades.visto(); avisar('Tu resumen de la semana está listo', 'Ver', () => abrirOtra('semana')); }
 }
-setTimeout(() => { mercado?.mirar(); push.repasa(); }, 4000); setTimeout(() => social?.mirarInvitaciones(true), 9000);
+setTimeout(() => { mercado?.mirar(); push.repasa(); }, 4000); setTimeout(() => social?.mirarInvitaciones(true, true), 9000);
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
 const huellas = () => Promise.all(['app.js', 'lector.js', 'ojo.js', 'nucleo.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'nuevo.js', 'qr.js', 'fallo.js', 'push.js', 'torneo.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());

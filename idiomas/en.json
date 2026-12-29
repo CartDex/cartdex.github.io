@@ -3111,5 +3111,15 @@
 "Has cerrado la pregunta sin elegir. Pulsa otra vez y elige «Permitir»": "You closed the question without choosing. Press again and choose “Allow”",
 "El servicio no ha podido enviar el aviso (§). Quita los avisos, actívalos otra vez y repite la prueba": "The service couldn't send the alert (§). Turn alerts off, turn them on again and repeat the test",
 "Escribe a tus amigos": "Write to your friends",
-"Para chatear con tus amigos, activa el mercado": "To chat with your friends, turn on the market"
+"Para chatear con tus amigos, activa el mercado": "To chat with your friends, turn on the market",
+"Google y buscadores": "Google and search engines",
+"Invitación de un amigo": "A friend's invitation",
+"Otra web": "Another website",
+"Directo o sin saber": "Direct or unknown",
+"De dónde llega la gente nueva": "Where new people come from",
+"Dispositivos nuevos de los últimos 30 días. Muchas apps no dicen de dónde vienen: usa los enlaces de abajo en cada red para saberlo seguro.": "New devices in the last 30 days. Many apps don't say where people come from: use the links below on each network to know for sure.",
+"Enlaces para cada red": "Links for each network",
+"Ver el gasto de Firebase": "See Firebase usage",
+"Todavía no hay datos.": "No data yet.",
+"Una vez al día, cada dispositivo suma uno a un contador, con o sin cuenta. Solo dice si es una visita nueva, si es desde el móvil, si la app está instalada, si está en inglés, si se ha entrado con cuenta, qué apartados se abrieron la vez anterior y, la primera vez, de qué sitio se llega (por ejemplo, TikTok o Google), nunca la página exacta. Se guardan totales por día, sin ningún identificador, y no podemos saber quién eres. Para no contar dos veces, tu dispositivo recuerda el último día que sumó. La petición llega a Google, que recibe tu dirección IP. Puedes quitarlo en Ajustes → Contar mis visitas, y no se cuenta si tu navegador pide que no te sigan.": "Once a day, each device adds one to a counter, with or without an account. It only says whether it's a new visit, whether it's from a phone, whether the app is installed, whether it's in English, whether you're signed in, which sections were opened the previous time and, the first time, which site you come from (for example, TikTok or Google), never the exact page. Daily totals are stored, with no identifier, and we can't know who you are. To avoid counting twice, your device remembers the last day it counted. The request goes to Google, which receives your IP address. You can turn it off in Settings → Count my visits, and it doesn't count if your browser asks not to be tracked."
 }

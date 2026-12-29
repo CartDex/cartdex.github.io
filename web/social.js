@@ -21,11 +21,11 @@ export function iniciarSocial(x) {
   /* ---------- Mi perfil público ---------- */
   let pub = null, reloj, ultimo = 0;
   function datosPublicos() { const m = [...x.mias()].map(([i, n]) => [i, n]); return { p: perfil.publico(), f: new Date().toISOString().slice(0, 10), ...(P().noCmp ? {} : { r: m }), ...(P().liga ? { l: publica(x.mis().partidas) } : {}), ...(x.sobre() && { s: x.sobre() }) }; }
-  // Se sube solo cuando algo ha cambiado, y como mucho una vez cada 30 segundos
+  // Se sube solo cuando algo ha cambiado, y como mucho una vez cada 2 minutos
   async function publicar(ya) {
     const q = x.quien(), a = P().alias; if (!q || !a || !x.hay()) return; const k = 'op-pub-' + q.uid, d = datosPublicos(), s = JSON.stringify([a, d]); let h = 0; for (let i = 0; i < s.length; i++) h = Math.imul(h, 31) + s.charCodeAt(i) | 0; h = `${a} ${h} ${s.length}`;
-    if (!ya && localStorage.getItem(k) === h) return; const falta = ultimo + 3e4 - Date.now(); if (!ya && falta > 0) { clearTimeout(reloj); reloj = setTimeout(publicar, falta); return; }
-    ultimo = Date.now(); try { await x.cuenta.publicar(a, d); localStorage.setItem(k, h); pub = ''; } catch (e) { pub = e.message; if (ya) throw e; }
+    if (!ya && localStorage.getItem(k) === h) return; const falta = ultimo + 12e4 - Date.now(); if (!ya && falta > 0) { clearTimeout(reloj); reloj = setTimeout(publicar, falta); return; }
+    ultimo = Date.now(); try { await x.cuenta.publicar(a, d, !ya && localStorage.getItem(k)?.startsWith(a + ' ')); localStorage.setItem(k, h); pub = ''; } catch (e) { pub = e.message; if (ya) throw e; }
   }
   let trasAlias = null;
   function formAlias(tras = null, porque = '') {
@@ -59,8 +59,10 @@ export function iniciarSocial(x) {
     catch { avisar(`Has añadido a @${a}, pero no se le ha podido avisar. Abre otra vez su enlace`); }
   }
   const tira = async i => { llegan = llegan.filter(y => y !== i); try { const { F } = await x.cuenta.nube(); await F.deleteDoc(i.ref); } catch { /* saldrá otra vez */ } };
-  async function mirarInvitaciones(avisa) {
+  async function mirarInvitaciones(avisa, suave) {
     const q = x.quien()?.uid; if (!q || !P().alias) { llegan = []; return; }
+    // Al abrir la app, como mucho cada 10 minutos
+    if (suave && Date.now() - (Number(localStorage.getItem('op-inv')) || 0) < 6e5) return; localStorage.setItem('op-inv', Date.now());
     try { const { F, db, uid } = await x.cuenta.nube(), r = await F.getDocs(F.query(F.collection(db, 'invitaciones'), F.where('a', '==', uid), F.limit(20))); if (x.quien()?.uid !== q) return; llegan = r.docs.map(d => ({ n: String(d.data().n), ref: d.ref })).filter(i => ALIAS.test(i.n)); for (const i of llegan.filter(y => x.mis().amigos.includes(y.n))) tira(i); } catch { return; }
     pintarInvitaciones(); if (avisa && llegan.length) avisar(llegan.length === 1 ? `@${llegan[0].n} ha aceptado tu invitación` : `${llegan.length} personas han aceptado tu invitación`, 'Ver', () => x.abrir());
   }
