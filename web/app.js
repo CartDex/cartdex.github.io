@@ -641,20 +641,22 @@ async function leerCodigo(lz, q) {
 /* ---------- Reconocer la carta en toda la imagen ---------- */
 let ojo = null;
 const preparaOjo = () => ojo ??= (async () => {
-  const d = await fetch('datos/huellas.json').then(r => r.ok ? r.json() : Promise.reject(new Error('sin conexión'))); for (const n in d) if (!porNum.has(n)) delete d[n];
+  const baja = (u, k) => fetch(u).then(r => r.ok ? r[k]() : Promise.reject(new Error('sin conexión'))), [d, red] = await Promise.all([baja('datos/huellas.json', 'json'), baja('detector.bin', 'arrayBuffer')]); for (const n in d) if (!porNum.has(n)) delete d[n];
   try {
     const w = new Worker('lector-w.js', { type: 'module' }), esp = new Map(); let id = 0;
     w.onmessage = ({ data }) => { const p = esp.get(data.id); esp.delete(data.id); data.error ? p?.[1](new Error(data.error)) : p?.[0](data.r); };
     w.onerror = e => { for (const p of esp.values()) p[1](new Error(e.message || 'worker')); esp.clear(); };
     const pide = m => new Promise((a, b) => { esp.set(++id, [a, b]); w.postMessage({ id, ...m }); });
-    await pide({ huellas: d }); return (im, g, op) => pide({ im, g, op });
+    await pide({ huellas: d, red }); return (im, g, op) => pide({ im, g, op });
   } catch { // navegadores antiguos sin workers de este tipo
-    const m = await import('./lector.js'), cat = m.catalogo(d); return async (im, g, op) => op?.varias ? m.buscarVarias(im, cat, g) : m.buscar(im, cat, g, op);
+    const m = await import('./lector.js'), cat = m.catalogo(d, red); return async (im, g, op) => op?.varias ? m.buscarVarias(im, cat, g) : m.buscar(im, cat, g);
   }
 })().catch(e => { ojo = null; throw e; });
 const mini = document.createElement('canvas'), mctx = mini.getContext('2d', { willReadFrequently: true });
 function reducida(lz, lado) { const k = lado / Math.min(lz.width, lz.height); mini.width = Math.round(lz.width * k); mini.height = Math.round(lz.height * k); mctx.imageSmoothingQuality = 'high'; mctx.drawImage(lz, 0, 0, mini.width, mini.height); const i = mctx.getImageData(0, 0, mini.width, mini.height); return { data: i.data, width: i.width, height: i.height }; }
-const RADIO = Math.PI / 180;
+const RADIO = Math.PI / 180, VUELTAS = [180, 90, -90, 35, -35].map(g => g * RADIO);
+// Cuánto ocupa la carta de lo máximo que cabría: distingue la carta que enseñas de las de una página o las del fondo
+const ocupa = (r, lz) => Math.hypot((r.q[6] - r.q[0]) * lz.width, (r.q[7] - r.q[1]) * lz.height) / Math.min(lz.height, lz.width * 88 / 63);
 // Cuando varias cartas se parecen demasiado, se pregunta
 function preguntar(l) { $('#dudas').innerHTML = l.map(n => { const c = porId.get(preferida(n)); return c ? `<button data-num="${n}">${img(c, 200)}<b>${n}</b></button>` : ''; }).join(''); $('#dudas').hidden = !l.length; }
 $('#dudas').onclick = e => { const n = e.target.closest('[data-num]')?.dataset.num; if (n) { preguntar([]); leida(n, true); } };
@@ -758,33 +760,35 @@ async function encender() {
     lector().catch(() => {}); await preparaOjo(); $('#estado').textContent = 'Enseña la carta entera. Da igual dónde esté.';
   } catch (e) { if (yo !== vuelta) return; apagar(); $('#estado').textContent = e.name === 'NotAllowedError' ? 'Has bloqueado la cámara. Permítela en los ajustes del navegador o usa una foto.' : `No se pudo abrir la cámara (${e.message}). Usa una foto.`; return; }
   const ve = await preparaOjo();
-  // Cada fotograma mira toda la imagen con una inclinación; si ya se ha visto una carta, basta con seguirla
-  const GIROS = [0, 12, -12, 0, 25, -25, 0, 180]; let n = 0, pruebas = [], pista = null, ultimo = null, veces = 0, vacias = 0, dudosas = 0, antes = '';
+  // Cada fotograma mira la imagen entera. Si no hay nada claro, prueba además una inclinación distinta cada vez
+  let n = 0, pruebas = [], ultimo = null, veces = 0, vacias = 0, dudosas = 0, antes = '';
   while (yo === vuelta && flujo) {
-    if (ficha.open || leyendo || !video.videoWidth || !$('#v-escanear') || $('#v-escanear').hidden) { ultimo = pista = null; pruebas = []; marcar(null); await espera(250); continue; }
+    if (ficha.open || leyendo || !video.videoWidth || !$('#v-escanear') || $('#v-escanear').hidden) { ultimo = null; pruebas = []; marcar(null); await espera(250); continue; }
     try {
       const lz = fotograma(); if (lz.width < 60) { await espera(250); continue; }
-      const im = reducida(lz, 180); let r = pista ? await ve(im, 0, { pista, giros: [0] }) : null; if (!posible(r)) r = await ve(im, GIROS[n++ % GIROS.length] * RADIO, { min: .45, giros: [0, -.12, .12] });
+      const im = reducida(lz, 180); let r = await ve(im, [0]); n++; if (!posible(r)) { const z = await ve(im, [VUELTAS[n % 5]]); if (posible(z)) r = z; }
       // Si no aparece, puede estar lejos: se amplía el centro de la imagen
-      if (!posible(r) && vacias > 2 && n % 2 === 0) { const z = await ve(reducida(recorte(lz, .6), 180), 0, { min: .45, giros: [0, -.12, .12] }); if (posible(z)) r = { ...z, q: z.q.map(v => .2 + v * .6) }; }
+      if (!posible(r) && vacias > 1 && n % 2 === 0) { const z = await ve(reducida(recorte(lz, .6), 180), [0]); if (posible(z)) r = { ...z, q: z.q.map(v => .2 + v * .6) }; }
+      const lejos = posible(r) && ocupa(r, lz) < .33; if (lejos) r = null; // una página entera, o las cartas del fondo
       if (yo !== vuelta) return;
       let c = null;
       if (segura(r)) c = r.l[0][0];
       else {
         // La ilustración no basta: decide el código impreso
-        const leido = posible(r) ? await leerCodigo(lz, r.q) : n % 4 === 1 ? await leerCodigo(lz, centrada(lz, [.95, .85, .75][(n >> 2) % 3])) : null; if (yo !== vuelta) return;
+        const leido = posible(r) ? await leerCodigo(lz, r.q) : !lejos && n % 6 === 5 ? await leerCodigo(lz, centrada(lz, [.95, .85, .75][(n / 6 | 0) % 3])) : null; if (yo !== vuelta) return;
         if (leido) { c = leido; if (r?.l.slice(0, 12).some(x => x[0] === leido)) { veces = Math.max(veces, 1); ultimo = leido; } }
         // Varias miradas seguidas que coinciden valen tanto como una muy clara
-        if (!c && posible(r)) { pruebas.push([r.l[0][0], r.l[0][1], r.l[0][1] - (r.l[1]?.[1] ?? 0)]); if (pruebas.length > 6) pruebas.shift(); const m = pruebas.filter(x => x[0] === r.l[0][0]), media = i => m.reduce((s, x) => s + x[i], 0) / m.length; if (m.length >= 4 && media(1) >= .67 && media(2) >= .1) { c = ultimo = m[0][0]; veces = 1; } }
+        if (!c && posible(r)) { pruebas.push([r.l[0][0], r.l[0][1], r.l[0][1] - (r.l[1]?.[1] ?? 0)]); if (pruebas.length > 6) pruebas.shift(); const m = pruebas.filter(x => x[0] === r.l[0][0]), media = i => m.reduce((s, x) => s + x[i], 0) / m.length; if (m.length >= 4 && media(1) >= .52 && media(2) >= .14) { c = ultimo = m[0][0]; veces = 1; } }
       }
-      const fuerte = posible(r) && (c || r.l[0][1] >= .7); pista = fuerte ? r.q : null; marcar(fuerte ? r.q : null, c);
+      const fuerte = posible(r) && (c || r.l[0][1] >= .5); marcar(fuerte ? r.q : null, c);
       if (c) {
         vacias = dudosas = 0; pruebas = []; veces = c === ultimo ? veces + 1 : 1; ultimo = c; // dos veces la misma = fiable
         if (veces >= 2 && !ficha.open) { if (c !== antes) preguntar([]); antes = c; leida(c); ultimo = null; veces = 0; if (rapido()) await espera(500); }
       } else {
         ultimo = null; veces = 0; vacias++;
         if (fuerte && ++dudosas === 5) { preguntar(r.l.slice(0, 4).map(x => x[0])); $('#estado').textContent = 'Se parece a varias. Toca la tuya, o acércala para leer el código.'; }
-        else if (vacias === 14) preguntar([]), $('#estado').textContent = 'No encuentro la carta. Acércala un poco, con más luz y sin reflejos.';
+        else if (lejos && vacias % 8 === 3) $('#estado').textContent = 'Veo la carta muy lejos. Acércala un poco.';
+        else if (vacias === 25) preguntar([]), $('#estado').textContent = 'No encuentro la carta. Acércala un poco, con más luz y sin reflejos.';
       }
     } catch (e) { console.error(e); $('#estado').textContent = 'Fallo del lector: ' + e.message; await espera(1000); }
     await espera(40);
@@ -816,17 +820,13 @@ async function deFoto(f, hoja) {
   try {
     const lz = await lienzoDe(f); preguntar([]);
     if (hoja) { $('#estado').textContent = 'Buscando todas las cartas…'; const l = await mirarHoja(lz); if (l.length > 1) { $('#estado').textContent = 'Foto leída'; return hojas.abrir(lz, l, meterHoja); } if (!l.length) { $('#estado').textContent = NO_HOJA; return; } }
-    const ve = await preparaOjo(), im = reducida(lz, 180), im2 = reducida(lz, 260); let mejor = null, vistas = !!hoja;
-    // Primero, cartas de buen tamaño; después, giradas del todo o pequeñas, donde se exige más parecido
-    for (const [g, chica] of [[0], [12], [-12], [25], [-25], [90], [-90], [180], [0, 1], [15, 1], [-15, 1]]) {
-      // Antes de buscar cartas pequeñas, por si en la foto hay varias
-      if (chica && !vistas) { vistas = true; const l = await mirarHoja(lz); if (l.length > 1) { $('#estado').textContent = 'Foto leída'; return hojas.abrir(lz, l, meterHoja); } }
-      const r = await ve(chica ? im2 : im, g * RADIO, { min: chica ? .26 : .45, giros: [0, -.12, .12], semillas: chica ? 24 : 16 }); if (!posible(r)) continue;
-      if (segura(r) && (!chica || r.l[0][1] >= .83)) return leida(r.l[0][0], true); const c = await leerCodigo(lz, r.q); if (c && r.l.some(x => x[0] === c)) return leida(c, true);
-      if (!mejor || r.l[0][1] > mejor.l[0][1]) mejor = r;
-    }
+    const ve = await preparaOjo(), r = await ve(reducida(lz, 180), [0, ...VUELTAS]); if (segura(r) && ocupa(r, lz) > .5) return leida(r.l[0][0], true);
+    // Por trozos: varias cartas, o una pequeña
+    const l1 = hoja ? [] : await mirarHoja(lz); if (l1.filter(o => o.ok).length > 1) { $('#estado').textContent = 'Foto leída'; return hojas.abrir(lz, l1, meterHoja); }
+    if (segura(r)) return leida(r.l[0][0], true); const una = l1.find(o => o.ok); if (una) return leida(una.l[0][0], true);
+    const mejor = [r, ...l1].filter(posible).sort((a, b) => b.l[0][1] - a.l[0][1])[0]; if (mejor) { const c = await leerCodigo(lz, mejor.q); if (c && mejor.l.some(x => x[0] === c)) return leida(c, true); }
     const votos = {}; for (const k of [1, .92, .85, .77, .7]) { const c = await leerCodigo(lz, centrada(lz, k)); if (c && (votos[c] = (votos[c] || 0) + 1) >= 2) return leida(c, true); }
-    const l = [...new Set([...Object.keys(votos), ...(mejor && mejor.l[0][1] >= .7 ? mejor.l.slice(0, 4).map(x => x[0]) : [])])].slice(0, 4);
+    const l = [...new Set([...Object.keys(votos), ...(mejor && mejor.l[0][1] >= .45 ? mejor.l.slice(0, 4).map(x => x[0]) : [])])].slice(0, 4);
     if (l.length) { preguntar(l); $('#estado').textContent = 'No estoy seguro. ¿Es una de estas?'; }
     else $('#estado').textContent = 'No encuentro la carta en la foto. Prueba con más luz y sin reflejos, o escribe el código abajo.';
   } catch (err) { $('#estado').textContent = 'No se pudo leer la foto: ' + err.message; }
@@ -919,7 +919,7 @@ const postal = iniciarPostal({ esc, ico, foto, ficha, mostrar, comunes, avisar }
 const admin = cuenta ? iniciarAdmin({ esc, ico, cuenta }) : null;
 const OTRAS = { admin: ['Panel de administrador', c => admin.pagina(c)], mercado: ['Mercado', c => mercado.pagina(c)], reto: ['Reto diario', c => reto.pagina(c)], amigos: ['Amigos', c => { c.id = 'amigos'; social.pintar(); }], semana: ['Tu semana', c => novedades.resumen(c)], objetivos: ['Objetivos', () => metas.pintar()], calendario: ['Calendario', c => novedades.calendario(c)], archivador: ['Archivador', () => colector.pintarArchivador()], centrado: ['Medir centrado', c => pantallaCentrado(c, { esc, ico, avisar, detectar: detectarCarta })] };
 // Esquinas de la carta en una foto (de 0 a 1), si se reconoce
-async function detectarCarta(lz) { const ve = await preparaOjo(), im = reducida(lz, 180); for (const g of [0, 90, -90, 180]) { const r = await ve(im, g * RADIO, { min: .45, giros: [0, -.12, .12] }); if (posible(r)) return r.q; } return null; }
+async function detectarCarta(lz) { const r = await (await preparaOjo())(reducida(lz, 180), [0, ...VUELTAS]); return posible(r) ? r.q : null; }
 function abrirOtra(k) { const v = document.querySelector('main>section:not([hidden])')?.id.slice(2); if (v !== 'otra') volverA = v || 'portafolio'; paginaOtra = k; irA('otra'); $('#otra-t').textContent = OTRAS[k][0]; $('#otra').innerHTML = '<div><p class="suave">Cargando…</p></div>'; OTRAS[k][1]($('#otra').firstElementChild); }
 if (!social) for (const b of document.querySelectorAll('[data-otra=amigos],[data-otra=mercado]')) b.hidden = true;
 // Donaciones: solo salen si hay un enlace en firebase-config.js. Se hacen fuera de CartDex
@@ -1209,7 +1209,7 @@ else if (!social?.desdeEnlace() && !verLista()) {
 setTimeout(() => { mercado?.mirar(); push.repasa(); }, 4000);
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'lector.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'push.js', 'torneo.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'lector.js', 'ojo.js', 'nucleo.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'push.js', 'torneo.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); huellas().then(h => { huella = h; }, () => {});
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();
