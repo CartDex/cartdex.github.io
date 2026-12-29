@@ -19,7 +19,7 @@ function torpe(P, l, q) {
 // Lo que no puede saber (tu mano, tus vidas y el orden de los mazos) se baraja en cada copia: no hace trampas
 function copia(P, l, tal) {
   const { j, cartas, alFin, cola, sinBloq } = P, d = structuredClone({ j, cartas, alFin, cola, sinBloq }), S = Object.assign(Object.create(Object.getPrototypeOf(P)), P, d, { aire: new Set(), log: [], memo: P.memo, dichas: [], batalla: null, espera: null, iaAct: { ...P.iaAct } });
-  S.di = () => { S.dichas.length = 0; }; S.cambia = async () => {}; S.alCambiar = () => {}; S.max = 0;
+  S.di = () => { S.dichas.length = 0; }; S.cambia = async () => {}; S.alCambiar = () => {}; S.max = 0; S.azar = n => Math.random() * n | 0;
   const mezcla = (p, zonas) => { const hueco = [], cs = []; for (const z of zonas) p[z].forEach((c, i) => { if (!c.v) { hueco.push([z, i]); cs.push(c); } }); for (let i = cs.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [cs[i], cs[k]] = [cs[k], cs[i]]; } hueco.forEach(([z, i], k) => { p[z][i] = cs[k]; }); };
   if (tal) return S; mezcla(S.j[l], ['mazo', 'vida']); mezcla(S.j[1 - l], ['mazo', 'vida', 'mano']); return S;
 }
@@ -116,7 +116,7 @@ function decide1(P, l, q) {
   const p = P.j[l], C = u => P.cartas.get(u);
   switch (q.k) {
     case 'turno': return turno(P, l, q); case 'mulligan': return p.mano.filter(c => P.clase(c) === 'C' && P.dat(c)[2] <= 4).length < 2; case 'counter': return counter(P, l, q);
-    case 'bloquear': { const falta = q.at - q.df + 1; if (falta <= 0) return null; const quiere = defiende(P, l, { ...q, doble: P.tiene(P.batalla.de, 'doble') }), bs = q.ops.map(C).sort((a, b) => vale(P, a) - vale(P, b)), ok = bs.find(c => P.poder(c) > q.at); if (ok) return ok.u; return quiere >= 3 || quiere >= 1.5 && vale(P, bs[0]) < 4 ? bs[0].u : null; }
+    case 'bloquear': { const falta = q.at - q.df + 1; if (falta <= 0 || !q.ops.length) return null; const quiere = defiende(P, l, { ...q, doble: P.tiene(P.batalla.de, 'doble') }), bs = q.ops.map(C).sort((a, b) => vale(P, a) - vale(P, b)), ok = bs.find(c => P.poder(c) > q.at); if (ok) return ok.u; return quiere >= 3 || quiere >= 1.5 && vale(P, bs[0]) < 4 ? bs[0].u : null; }
     case 'si': if (q.p === 'salvar') return q.v >= 4 && costeOk(P, l, q.c); if (q.p === 'descartar') return p.mano.length >= 4; if (q.p === 'vida') return p.vida.length > 2; if (q.p === 'efecto') return costeOk(P, l, q.c) && !(q.c && q.l && q.de && !util(P, C(q.de), q.l)); return true;
     case 'opcion': return q.p === 'coste' ? 4 : 0; case 'elegir': {
       const cs = q.ops.map(C); let l2; if (q.p === 'malo') { const r = cs.filter(c => c.d !== l), m = cs.filter(c => c.d === l); l2 = [...r.sort((a, b) => (a === P.j[1 - l].lider && !P.batalla ? 1 : 0) - (b === P.j[1 - l].lider && !P.batalla ? 1 : 0) || vale(P, b) - vale(P, a)), ...m.sort((a, b) => vale(P, a) - vale(P, b)).slice(0, Math.max(0, q.min - r.length))]; if (P.batalla?.de.d === 1 - l && r.includes(P.batalla.de)) l2 = [P.batalla.de, ...l2.filter(c => c !== P.batalla.de)]; }
