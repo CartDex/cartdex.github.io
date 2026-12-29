@@ -646,5 +646,22 @@
 "--im:url(§)",
 "url(§)",
 "so-viva so-vuela",
-"left:§px;top:§px;width:§px"
+"left:§px;top:§px;width:§px",
+"Unblock",
+"base §",
+"var(--c§,#0b1c30)",
+"✕ No",
+"style=\"translate:§px §px\"",
+"class=\"si\"",
+"left:50%;top:50%;translate:-50% -50%",
+"cz-aro §",
+"left:§px;top:§px;width:§px;height:§px;animation-delay:§ms",
+".cz-lado.cz-d§ .lider",
+"translate(§px,§px) scale(1)",
+"translate(§px,§px) rotate(400deg) scale(.4)",
+"cubic-bezier(.1,.7,.4,1)",
+"270deg",
+"720deg",
+"Counter +1.000",
+"Counter +2.000"
 ]

@@ -621,9 +621,9 @@ const lector = () => motor ??= (async () => {
 
 const lienzo = document.createElement('canvas'), ctx = lienzo.getContext('2d', { willReadFrequently: true });
 const salida = document.createElement('canvas'), sctx = salida.getContext('2d');
-async function codigoEn(g, w, h) {
+async function codigoEn(g, w, h, tope = Infinity) {
   const t = await lector();
-  for (const [v, vw, vh] of variantes(g, w, h)) {
+  for (const [v, vw, vh] of variantes(g, w, h)) { if (performance.now() > tope) break;
     const im = new ImageData(vw, vh); for (let i = 0; i < v.length; i++) { im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v[i]; im.data[i * 4 + 3] = 255; }
     salida.width = vw; salida.height = vh; sctx.putImageData(im, 0, 0);
     const c = extraerCodigo((await t.recognize(salida)).data.text, n => porNum.has(n)); if (c) return c;
@@ -631,11 +631,11 @@ async function codigoEn(g, w, h) {
   return null;
 }
 // Lee el código impreso de la carta que hay en q (esquinas de 0 a 1), aunque esté torcida
-async function leerCodigo(lz, q) {
+async function leerCodigo(lz, q, tope) {
   const xs = [0, 2, 4, 6].map(i => q[i] * lz.width), ys = [1, 3, 5, 7].map(i => q[i] * lz.height), x0 = Math.max(0, Math.floor(Math.min(...xs))), y0 = Math.max(0, Math.floor(Math.min(...ys)));
   const w = Math.min(lz.width, Math.ceil(Math.max(...xs))) - x0, h = Math.min(lz.height, Math.ceil(Math.max(...ys))) - y0; if (w < 40 || h < 40) return null;
   const im = lz.getContext('2d', { willReadFrequently: true }).getImageData(x0, y0, w, h), z = q.map((v, i) => i % 2 ? (v * lz.height - y0) / h : (v * lz.width - x0) / w), H = Math.round(600 * ZONA.h * 88 / (ZONA.w * 63));
-  return codigoEn(endereza(im, z, ZONA.x, ZONA.y, ZONA.x + ZONA.w, ZONA.y + ZONA.h, 600, H), 600, H);
+  return codigoEn(endereza(im, z, ZONA.x, ZONA.y, ZONA.x + ZONA.w, ZONA.y + ZONA.h, 600, H), 600, H, tope);
 }
 
 /* ---------- Reconocer la carta en toda la imagen ---------- */
@@ -659,23 +659,22 @@ const RADIO = Math.PI / 180, VUELTAS = [180, 90, -90, 35, -35].map(g => g * RADI
 const ocupa = (r, lz) => Math.hypot((r.q[6] - r.q[0]) * lz.width, (r.q[7] - r.q[1]) * lz.height) / Math.min(lz.height, lz.width * 88 / 63);
 // Cuando varias cartas se parecen demasiado, se pregunta
 function preguntar(l) { $('#dudas').innerHTML = l.map(n => { const c = porId.get(preferida(n)); return c ? `<button data-num="${n}">${img(c, 200)}<b>${n}</b></button>` : ''; }).join(''); $('#dudas').hidden = !l.length; }
-$('#dudas').onclick = e => { const n = e.target.closest('[data-num]')?.dataset.num; if (n) { preguntar([]); leida(n, true); } };
+$('#dudas').onclick = e => { const n = e.target.closest('[data-num]')?.dataset.num; if (!n) return; preguntar([]); if (dudosa) { carrete = carrete.filter(x => x.id !== dudosa); dudosa = 0; pintarCarrete(); } leida(n); };
 
 /* ---------- Escaneo rápido ---------- */
 const LOTE = 'op-lote', rapido = () => $('#rapido').checked;
-let lote = (() => { try { return JSON.parse(localStorage.getItem(LOTE)).filter(x => Number.isInteger(x?.id) && x.n >= 1); } catch { return []; } })(), ultimaLeida = '';
+let lote = (() => { try { return JSON.parse(localStorage.getItem(LOTE)).filter(x => Number.isInteger(x?.id) && x.n >= 1); } catch { return []; } })();
 // La versión más probable: tu idioma, la colección del código y la normal
 function preferida(num) {
   const p = c => (c.idioma === idiomaPref ? 8 : c.idioma ? 2 : 0) + (c.set.startsWith(num.split('-')[0]) && !esEvento(c.set) ? 4 : 0) + (c.tipo ? 0 : 1);
   if (!porNum.has(num)) return 0; return [...porNum.get(num)].sort((a, b) => p(b) - p(a) || Math.abs(a.id) - Math.abs(b.id) || b.id - a.id)[0].id;
 }
-// aMano: con foto o escribiendo el código, repetir es querer otra copia; con la cámara puede ser la misma carta quieta
-function leida(num, aMano) {
+// Cada foto es una copia: repetirla a propósito suma otra
+function leida(num) {
   if (!rapido()) { navigator.vibrate?.(60); $('#estado').textContent = `Leída: ${num}`; return abrirNumero(num); }
-  if (!aMano && num === ultimaLeida) { $('#estado').textContent = `${num} ya está en la lista. Si tienes otra igual, pulsa +.`; return; }
-  navigator.vibrate?.(60); ultimaLeida = num;
+  navigator.vibrate?.(60);
   const id = preferida(num), i = lote.findIndex(x => porId.get(x.id)?.num === num), x = i < 0 ? { id, n: 0 } : lote.splice(i, 1)[0];
-  x.n++; lote.unshift(x); pintarLote(); $('#estado').textContent = `✓ ${num} ${porId.get(x.id).nombre}. Pon la siguiente.`;
+  x.n++; lote.unshift(x); pintarLote(); $('#estado').textContent = `✓ ${num} ${porId.get(x.id).nombre}${x.n > 1 ? ` ×${x.n}` : ''}. Siguiente foto.`;
 }
 function pintarLote() {
   try { localStorage.setItem(LOTE, JSON.stringify(lote)); } catch {}
@@ -692,15 +691,15 @@ $('#lote').onclick = e => {
   if ('todas' in b.dataset) {
     const k = cartera($('#lote select').value), l = lote.filter(m => porId.has(m.id)), n = l.reduce((s, m) => s + m.n, 0);
     for (const m of l) meter(k, { id: m.id, n: m.n, pagado: null, alta: Date.now(), nombre: porId.get(m.id).nombre, estado: '' });
-    ultima = k.id; lote = []; ultimaLeida = ''; pintarLote(); return guardar(`${n} ${n === 1 ? 'carta guardada' : 'cartas guardadas'} en «${k.nombre}»`);
+    ultima = k.id; lote = []; pintarLote(); return guardar(`${n} ${n === 1 ? 'carta guardada' : 'cartas guardadas'} en «${k.nombre}»`);
   }
-  if ('vaciar' in b.dataset) { const antes = lote; lote = []; ultimaLeida = ''; pintarLote(); return avisar('Lista vaciada', 'Deshacer', () => { lote = [...lote, ...antes]; pintarLote(); }); }
+  if ('vaciar' in b.dataset) { const antes = lote; lote = []; pintarLote(); return avisar('Lista vaciada', 'Deshacer', () => { lote = [...lote, ...antes]; pintarLote(); }); }
   if (!x) return;
   if ('version' in b.dataset) return abrirNumero(porId.get(x.id).num, id => { const y = lote.find(m => m !== x && m.id === id); if (y) { y.n += x.n; lote = lote.filter(m => m !== x); } else x.id = id; pintarLote(); });
-  x.n += Number(b.dataset.mas); if (x.n < 1) { lote = lote.filter(m => m !== x); ultimaLeida = ''; } pintarLote();
+  x.n += Number(b.dataset.mas); if (x.n < 1) { lote = lote.filter(m => m !== x); } pintarLote();
 };
 $('#rapido').checked = localStorage.getItem('op-rapido') === '1';
-$('#rapido').onchange = () => { localStorage.setItem('op-rapido', rapido() ? '1' : '0'); ultimaLeida = ''; $('#estado').textContent = rapido() ? 'Ve pasando cartas: se apuntan abajo y las guardas todas al final.' : 'Enseña la carta entera a la cámara. Da igual dónde esté o si está algo torcida.'; };
+$('#rapido').onchange = () => { localStorage.setItem('op-rapido', rapido() ? '1' : '0'); $('#estado').textContent = LISTA(); };
 
 /* ---------- Cámara ---------- */
 const video = $('#video'); let flujo = null, vuelta = 0, leyendo = false;
@@ -757,53 +756,68 @@ async function encender() {
     flujo = f; video.srcObject = f; await video.play(); $('#inicio').hidden = true; $('#v-escanear').classList.add('viendo'); $('#estado').textContent = 'Preparando el lector…';
     await pintarCamaras(f).catch(() => {});
     f.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); ayudas(f.getVideoTracks()[0]);
-    lector().catch(() => {}); await preparaOjo(); $('#estado').textContent = 'Enseña la carta entera. Da igual dónde esté.';
-  } catch (e) { if (yo !== vuelta) return; apagar(); $('#estado').textContent = e.name === 'NotAllowedError' ? 'Has bloqueado la cámara. Permítela en los ajustes del navegador o usa una foto.' : `No se pudo abrir la cámara (${e.message}). Usa una foto.`; return; }
-  const ve = await preparaOjo();
-  // Cada fotograma mira la imagen entera. Si no hay nada claro, prueba además una inclinación distinta cada vez
-  let n = 0, pruebas = [], ultimo = null, veces = 0, vacias = 0, dudosas = 0, antes = '';
-  while (yo === vuelta && flujo) {
-    if (ficha.open || leyendo || !video.videoWidth || !$('#v-escanear') || $('#v-escanear').hidden) { ultimo = null; pruebas = []; marcar(null); await espera(250); continue; }
-    try {
-      const lz = fotograma(); if (lz.width < 60) { await espera(250); continue; }
-      const im = reducida(lz, 180); let r = await ve(im, [0]); n++; if (!posible(r)) { const z = await ve(im, [VUELTAS[n % 5]]); if (posible(z)) r = z; }
-      // Si no aparece, puede estar lejos: se amplía el centro de la imagen
-      if (!posible(r) && vacias > 1 && n % 2 === 0) { const z = await ve(reducida(recorte(lz, .6), 180), [0]); if (posible(z)) r = { ...z, q: z.q.map(v => .2 + v * .6) }; }
-      const lejos = posible(r) && ocupa(r, lz) < .33; if (lejos) r = null; // una página entera, o las cartas del fondo
-      if (yo !== vuelta) return;
-      let c = null;
-      if (segura(r)) c = r.l[0][0];
-      else {
-        // La ilustración no basta: decide el código impreso
-        const leido = posible(r) ? await leerCodigo(lz, r.q) : !lejos && n % 6 === 5 ? await leerCodigo(lz, centrada(lz, [.95, .85, .75][(n / 6 | 0) % 3])) : null; if (yo !== vuelta) return;
-        if (leido) { c = leido; if (r?.l.slice(0, 12).some(x => x[0] === leido)) { veces = Math.max(veces, 1); ultimo = leido; } }
-        // Varias miradas seguidas que coinciden valen tanto como una muy clara
-        if (!c && posible(r)) { pruebas.push([r.l[0][0], r.l[0][1], r.l[0][1] - (r.l[1]?.[1] ?? 0)]); if (pruebas.length > 6) pruebas.shift(); const m = pruebas.filter(x => x[0] === r.l[0][0]), media = i => m.reduce((s, x) => s + x[i], 0) / m.length; if (m.length >= 4 && media(1) >= .52 && media(2) >= .14) { c = ultimo = m[0][0]; veces = 1; } }
-      }
-      const fuerte = posible(r) && (c || r.l[0][1] >= .5); marcar(fuerte ? r.q : null, c);
-      if (c) {
-        vacias = dudosas = 0; pruebas = []; veces = c === ultimo ? veces + 1 : 1; ultimo = c; // dos veces la misma = fiable
-        if (veces >= 2 && !ficha.open) { if (c !== antes) preguntar([]); antes = c; leida(c); ultimo = null; veces = 0; if (rapido()) await espera(500); }
-      } else {
-        ultimo = null; veces = 0; vacias++;
-        if (fuerte && ++dudosas === 5) { preguntar(r.l.slice(0, 4).map(x => x[0])); $('#estado').textContent = 'Se parece a varias. Toca la tuya, o acércala para leer el código.'; }
-        else if (lejos && vacias % 8 === 3) $('#estado').textContent = 'Veo la carta muy lejos. Acércala un poco.';
-        else if (vacias === 25) preguntar([]), $('#estado').textContent = 'No encuentro la carta. Acércala un poco, con más luz y sin reflejos.';
-      }
-    } catch (e) { console.error(e); $('#estado').textContent = 'Fallo del lector: ' + e.message; await espera(1000); }
-    await espera(40);
-  }
+    $('#b-disparo').hidden = false; await preparaOjo(); if (yo !== vuelta) return; if (!pendientes()) $('#estado').textContent = LISTA(); lector().catch(() => {});
+  } catch (e) { if (yo !== vuelta) return; apagar(); $('#estado').textContent = e.name === 'NotAllowedError' ? 'Has bloqueado la cámara. Permítela en los ajustes del navegador o usa una foto.' : `No se pudo abrir la cámara (${e.message}). Usa una foto.`; }
 }
+/* Cada disparo es una foto que solo vive en memoria: se lee y se tira. En modo rápido se disparan varias seguidas y se leen por detrás */
+const LISTA = () => rapido() ? 'Haz una foto a cada carta, una detrás de otra. Se leen solas.' : 'Encuadra la carta entera y haz la foto.';
+let carrete = [], disparo = 0, tirando = false; const pendientes = () => carrete.filter(x => x.e === 'lee').length;
+const copia = (lz, k = 1) => { const c = document.createElement('canvas'); c.width = Math.round(lz.width * k); c.height = Math.round(lz.height * k); const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(lz, 0, 0, c.width, c.height); return c; };
+function nitidez({ data: d, width: w, height: h }) { let s = 0; for (let y = 1; y < h - 1; y += 2) for (let x = 1; x < w - 1; x++) { const i = (y * w + x) * 4 + 1, v = 4 * d[i] - d[i - 4] - d[i + 4] - d[i - w * 4] - d[i + w * 4]; s += v * v; } return s; }
+// Tres fotogramas seguidos y se queda con el menos movido
+async function disparar() {
+  if (!flujo || !video.videoWidth || leyendo || tirando || pendientes() > 11) return; tirando = true; const yo = vuelta;
+  try {
+    let lz = null, mejor = -1; for (let i = 0; i < 3; i++) { if (i) await espera(55); if (yo !== vuelta) return; const f = fotograma(), n = nitidez(reducida(f, 240)); if (n > mejor) { mejor = n; lz = copia(f); } }
+    navigator.vibrate?.(30); const v = $('#visor'); v.classList.remove('flash'); void v.offsetWidth; v.classList.add('flash');
+    if (rapido()) { carrete.push({ id: ++disparo, lz, mini: copia(lz, 96 / Math.max(lz.width, lz.height)).toDataURL('image/jpeg', .7), e: 'lee' }); pintarCarrete(); revelar(); return; }
+    leyendo = true; $('#b-disparo').disabled = true; const q = $('#quieta'); q.width = lz.width; q.height = lz.height; q.getContext('2d').drawImage(lz, 0, 0); q.hidden = false; preguntar([]); $('#estado').textContent = 'Leyendo…';
+    try { const r = await identifica(lz); if (yo !== vuelta) return; marcar(r.q, r.n); if (r.n) { await espera(180); leida(r.n); } else sinLeer(r.l); } finally { leyendo = false; $('#b-disparo').disabled = false; setTimeout(() => { if (!leyendo) { q.hidden = true; marcar(null); } }, 700); }
+  } catch (e) { console.error(e); $('#estado').textContent = 'Fallo del lector: ' + e.message; } finally { tirando = false; }
+}
+function sinLeer(l) { preguntar(l); $('#estado').textContent = l.length ? 'No estoy seguro. ¿Es una de estas?' : 'No reconozco la carta. Acércala, evita los reflejos y repite la foto, o escribe el código abajo.'; }
+// Una foto, una respuesta: { n: código } si está claro; si no, { l: [parecidas] }. De lo más rápido a lo más lento
+async function identifica(lz) {
+  const ve = await preparaOjo(), im = reducida(lz, 180); let mejor = null; const mira = r => { if (posible(r) && (!mejor || r.l[0][1] > mejor.l[0][1])) mejor = r; return segura(r); }, si = r => ({ n: r.l[0][0], q: r.q });
+  let r = await ve(im, [0]); if (mira(r)) return si(r);
+  if (!posible(r) || ocupa(r, lz) < .5) { const z = await ve(reducida(recorte(lz, .6), 180), [0]); if (z) z.q = z.q.map(v => .2 + v * .6); if (mira(z)) return si(z); }
+  if (!mejor || mejor.l[0][1] < .55) for (const g of VUELTAS) { r = await ve(im, [g]); if (mira(r)) return si(r); }
+  // Varias miradas distintas que coinciden valen tanto como una muy clara
+  if (mejor) { const c = mejor.l[0][0], m = [mejor]; for (const [k, g] of [[.9, 0], [.8, 0], [1, .07], [1, -.07], [.9, .12]]) { r = await ve(k < 1 ? reducida(recorte(lz, k), 180) : im, [g]); if (!r) continue; if (k < 1) r.q = r.q.map(v => (1 - k) / 2 + v * k); if (segura(r)) return si(r); if (r.l[0][0] === c) m.push(r); }
+    const media = f => m.reduce((t, x) => t + f(x.l), 0) / m.length; if (m.length >= 4 && media(l => l[0][1]) >= .52 && media(l => l[0][1] - (l[1]?.[1] ?? 0)) >= .14) return si(mejor); }
+  // Lo último, porque es lo lento: leer el código impreso
+  const tope = performance.now() + 3000; if (mejor) { const c = await leerCodigo(lz, mejor.q, tope); if (c && (mejor.l.some(x => x[0] === c) || mejor.l[0][1] < .5)) return { n: c, q: mejor.q }; }
+  const votos = {}; if (!mejor) for (const k of [.95, .85, .75]) { if (performance.now() > tope) break; const c = await leerCodigo(lz, centrada(lz, k), tope); if (c && (votos[c] = (votos[c] || 0) + 1) >= 2) return { n: c }; }
+  return { q: mejor?.q, l: [...new Set([...Object.keys(votos), ...(mejor && mejor.l[0][1] >= .45 ? mejor.l.slice(0, 4).map(x => x[0]) : [])])].slice(0, 4) };
+}
+let revelando = false;
+async function revelar() {
+  if (revelando) return; revelando = true;
+  try {
+    for (let x; x = carrete.find(y => y.e === 'lee');) {
+      try { const r = await identifica(x.lz); if (r.n) { x.e = 'ok'; x.n = r.n; leida(r.n); } else { x.e = 'duda'; x.l = r.l; } } catch (e) { console.error(e); x.e = 'duda'; x.l = []; }
+      x.lz = null; pintarCarrete();
+    }
+    const d = carrete.filter(x => x.e === 'duda').length; if (d) $('#estado').textContent = d === 1 ? 'Hay 1 foto sin reconocer. Tócala para decir cuál es.' : `Hay ${d} fotos sin reconocer. Tócalas para decir cuáles son.`;
+  } finally { revelando = false; }
+}
+function pintarCarrete() {
+  const ok = carrete.filter(x => x.e === 'ok'); if (ok.length > 8) carrete = carrete.filter(x => x.e !== 'ok' || ok.indexOf(x) >= ok.length - 8);
+  const c = $('#carrete'); c.hidden = !carrete.length; c.innerHTML = [...carrete].reverse().map(x => `<button class="${x.e}" data-foto="${x.id}"${x.e === 'duda' ? '' : ' disabled'} aria-label="${x.e === 'lee' ? 'Leyendo la foto' : x.e === 'ok' ? x.n : 'Sin reconocer: di cuál es'}"><img src="${x.mini}" alt=""><i>${x.e === 'ok' ? '✓' : x.e === 'duda' ? '?' : ''}</i></button>`).join('');
+}
+let dudosa = 0;
+$('#carrete').onclick = e => { const x = carrete.find(y => y.id === Number(e.target.closest('[data-foto]')?.dataset.foto)); if (x?.e !== 'duda') return; dudosa = x.id; sinLeer(x.l); if (!x.l.length) { $('#estado').textContent = 'No se parece a ninguna. Repite la foto o escribe el código abajo.'; carrete = carrete.filter(y => y !== x); dudosa = 0; pintarCarrete(); } };
+$('#b-disparo').onclick = disparar; video.onclick = disparar;
 // Carta recta en el centro que ocupa k de la imagen, para las pocas que no tienen ilustración en el catálogo
 function centrada(lz, k) { const h = Math.min(lz.height, lz.width * 88 / 63) * k, w = h * 63 / 88, a = (1 - w / lz.width) / 2, b = (1 - h / lz.height) / 2; return [a, b, 1 - a, b, 1 - a, 1 - b, a, 1 - b]; }
-function apagar() { vuelta++; $('#b-hoja').hidden = $('#ayudas').hidden = $('#b-fallo').hidden = true; $('#v-escanear').classList.remove('viendo'); flujo?.getTracks().forEach(t => t.stop()); flujo = null; video.srcObject = null; $('#inicio').hidden = false; marcar(null); }
+function apagar() { vuelta++; $('#quieta').hidden = true; $('#b-disparo').hidden = $('#b-hoja').hidden = $('#ayudas').hidden = $('#b-fallo').hidden = true; $('#v-escanear').classList.remove('viendo'); flujo?.getTracks().forEach(t => t.stop()); flujo = null; video.srcObject = null; $('#inicio').hidden = false; marcar(null); }
 
 /* ---------- Página de archivador o varias cartas ---------- */
 const hojas = iniciarVarias({ $, esc, ico, img, eur, carta: id => porId.get(id), preferida, existe: n => porNum.has(n), ficha, comunes, avisar, reducida, leerCodigo, ve: async (...a) => (await preparaOjo())(...a), deArchivo: f => deFoto(f, true) });
 // Lo encontrado pasa a la lista de abajo, donde se cambia la versión y se guarda todo junto
 function meterHoja(l) {
   for (const n of l) { const id = preferida(n), i = lote.findIndex(x => x.id === id), x = i < 0 ? { id, n: 0 } : lote.splice(i, 1)[0]; x.n++; lote.unshift(x); }
-  ultimaLeida = ''; pintarLote(); $('#estado').textContent = 'Añadidas a la lista. Haz otra foto o guárdalas todas.'; avisar(`${l.length} ${l.length === 1 ? 'carta añadida' : 'cartas añadidas'} a la lista`); $('#lote').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  pintarLote(); $('#estado').textContent = 'Añadidas a la lista. Haz otra foto o guárdalas todas.'; avisar(`${l.length} ${l.length === 1 ? 'carta añadida' : 'cartas añadidas'} a la lista`); $('#lote').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 async function lienzoDe(f) { const b = await createImageBitmap(f), e = Math.min(1, 2800 / Math.max(b.width, b.height)), lz = document.createElement('canvas'); lz.width = Math.round(b.width * e); lz.height = Math.round(b.height * e); lz.getContext('2d', { willReadFrequently: true }).drawImage(b, 0, 0, lz.width, lz.height); return lz; }
 async function mirarHoja(lz) { return hojas.mirar(lz, t => { $('#estado').textContent = t; }); }
@@ -820,12 +834,12 @@ async function deFoto(f, hoja) {
   try {
     const lz = await lienzoDe(f); preguntar([]);
     if (hoja) { $('#estado').textContent = 'Buscando todas las cartas…'; const l = await mirarHoja(lz); if (l.length > 1) { $('#estado').textContent = 'Foto leída'; return hojas.abrir(lz, l, meterHoja); } if (!l.length) { $('#estado').textContent = NO_HOJA; return; } }
-    const ve = await preparaOjo(), r = await ve(reducida(lz, 180), [0, ...VUELTAS]); if (segura(r) && ocupa(r, lz) > .5) return leida(r.l[0][0], true);
+    const ve = await preparaOjo(), r = await ve(reducida(lz, 180), [0, ...VUELTAS]); if (segura(r) && ocupa(r, lz) > .5) return leida(r.l[0][0]);
     // Por trozos: varias cartas, o una pequeña
     const l1 = hoja ? [] : await mirarHoja(lz); if (l1.filter(o => o.ok).length > 1) { $('#estado').textContent = 'Foto leída'; return hojas.abrir(lz, l1, meterHoja); }
-    if (segura(r)) return leida(r.l[0][0], true); const una = l1.find(o => o.ok); if (una) return leida(una.l[0][0], true);
-    const mejor = [r, ...l1].filter(posible).sort((a, b) => b.l[0][1] - a.l[0][1])[0]; if (mejor) { const c = await leerCodigo(lz, mejor.q); if (c && mejor.l.some(x => x[0] === c)) return leida(c, true); }
-    const votos = {}; for (const k of [1, .92, .85, .77, .7]) { const c = await leerCodigo(lz, centrada(lz, k)); if (c && (votos[c] = (votos[c] || 0) + 1) >= 2) return leida(c, true); }
+    if (segura(r)) return leida(r.l[0][0]); const una = l1.find(o => o.ok); if (una) return leida(una.l[0][0]);
+    const mejor = [r, ...l1].filter(posible).sort((a, b) => b.l[0][1] - a.l[0][1])[0]; if (mejor) { const c = await leerCodigo(lz, mejor.q); if (c && mejor.l.some(x => x[0] === c)) return leida(c); }
+    const votos = {}; for (const k of [1, .92, .85, .77, .7]) { const c = await leerCodigo(lz, centrada(lz, k)); if (c && (votos[c] = (votos[c] || 0) + 1) >= 2) return leida(c); }
     const l = [...new Set([...Object.keys(votos), ...(mejor && mejor.l[0][1] >= .45 ? mejor.l.slice(0, 4).map(x => x[0]) : [])])].slice(0, 4);
     if (l.length) { preguntar(l); $('#estado').textContent = 'No estoy seguro. ¿Es una de estas?'; }
     else $('#estado').textContent = 'No encuentro la carta en la foto. Prueba con más luz y sin reflejos, o escribe el código abajo.';
@@ -834,7 +848,7 @@ async function deFoto(f, hoja) {
 $('#b-camara').onclick = encender;
 $('#manual').onsubmit = e => {
   e.preventDefault(); const t = $('#codigo').value.toUpperCase().replace(/[^A-Z0-9]/g, ''), c = t.replace(/(\d{3})$/, '-$1');
-  if (porNum.has(c)) { $('#codigo').blur(); leida(c, true); if (rapido()) $('#codigo').value = ''; } else $('#estado').textContent = `No encuentro «${$('#codigo').value}». Ejemplo de código: OP05-119.`;
+  if (porNum.has(c)) { $('#codigo').blur(); leida(c); if (rapido()) $('#codigo').value = ''; } else $('#estado').textContent = `No encuentro «${$('#codigo').value}». Ejemplo de código: OP05-119.`;
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden && flujo) apagar(); });
 
