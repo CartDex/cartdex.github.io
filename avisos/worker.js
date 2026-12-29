@@ -19,12 +19,13 @@ export default {
     if (r.method !== 'POST') return di(405, { mal: 'metodo' }); if (!k) return di(503, { mal: 'sin clave' }); if (r.headers.get('origin') !== WEB) return di(403, { mal: 'origen' });
     const sesion = r.headers.get('authorization') || ''; let a, yo;
     try { ({ a } = await r.json()); yo = JSON.parse(new TextDecoder().decode(de64(sesion.split('.')[1]))).user_id; } catch { return di(400, { mal: 'datos' }); }
-    if (![a, yo].every(u => typeof u === 'string' && /^[A-Za-z0-9]{1,128}$/.test(u)) || a === yo) return di(400, { mal: 'datos' });
+    if (![a, yo].every(u => typeof u === 'string' && /^[A-Za-z0-9]{1,128}$/.test(u)) ) return di(400, { mal: 'datos' });
     // Firebase comprueba la sesión: si es falsa, o no son amigos, responde que no
-    const p = [yo, a].sort(), lee = s => fetch(`https://firestore.googleapis.com/v1/projects/${env.PROYECTO}/databases/(default)/documents/${s}`, { headers: { authorization: sesion } });
-    const [chat, avisos] = await Promise.all([lee(`chats/${p.join('_')}`), lee(`avisos/${a}`)]); if (avisos.status === 404) return di(200, { n: 0 }); if (!chat.ok || !avisos.ok) return di(403, { mal: 'permiso' });
+    // Avisarse a uno mismo es el botón «Probar aviso»: no hace falta chat, y solo llega a sus propios dispositivos
+    const prueba = a === yo, p = [yo, a].sort(), lee = s => fetch(`https://firestore.googleapis.com/v1/projects/${env.PROYECTO}/databases/(default)/documents/${s}`, { headers: { authorization: sesion } });
+    const [chat, avisos] = await Promise.all([prueba ? null : lee(`chats/${p.join('_')}`), lee(`avisos/${a}`)]); if (avisos.status === 404) return di(200, { n: 0 }); if ((!prueba && !chat.ok) || !avisos.ok) return di(403, { mal: 'permiso' });
     // Solo si acaba de escribir de verdad
-    const c = (await chat.json()).fields || {}; if (!c[p[0] === yo ? 'ma' : 'mb']?.stringValue || !(Date.now() - Date.parse(c.t?.timestampValue) < RATO)) return di(409, { mal: 'sin mensaje' });
+    const c = prueba ? {} : (await chat.json()).fields || {}; if (!prueba && (!c[p[0] === yo ? 'ma' : 'mb']?.stringValue || !(Date.now() - Date.parse(c.t?.timestampValue) < RATO))) return di(409, { mal: 'sin mensaje' });
     const l = ((await avisos.json()).fields?.l?.arrayValue?.values || []).map(v => v.stringValue).filter(sirve).slice(0, 5);
     const n = await Promise.all(l.map(async e => { try { return (await fetch(e, { method: 'POST', headers: { authorization: await firma(k, new URL(e).origin), ttl: '86400', urgency: 'high', topic: 'mensajes' }, body: new Uint8Array(0) })).ok; } catch { return false; } }));
     return di(200, { n: n.filter(Boolean).length });

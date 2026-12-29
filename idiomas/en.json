@@ -3074,5 +3074,14 @@
 "Fallos, ideas y opiniones": "Bugs, ideas and opinions",
 "Buzón e invitaciones": "Inbox and invitations",
 "Si nos escribes desde la app, guardamos tu mensaje, la pantalla en la que estabas, el navegador y el tamaño de la ventana, y tu correo solo si lo pones. Lo lee quien administra CartDex y lo borra cuando ya no hace falta. Para pedir que lo borremos antes, escribe al contacto de arriba.": "If you write to us from the app, we store your message, the screen you were on, your browser and window size, and your email only if you enter it. It is read by whoever runs CartDex and deleted when no longer needed. To ask us to delete it sooner, write to the contact above.",
-"Si aceptas la invitación de un amigo, le guardamos tu nombre público hasta que te añada o la ignore.": "If you accept a friend's invitation, we keep your public name for them until they add you or ignore it."
+"Si aceptas la invitación de un amigo, le guardamos tu nombre público hasta que te añada o la ignore.": "If you accept a friend's invitation, we keep your public name for them until they add you or ignore it.",
+"Probar aviso": "Test alert",
+"Avisos activados. Te he mandado uno de prueba": "Alerts on. I've sent you a test one",
+"Aviso enviado. Si no sale en unos segundos, mira si el móvil tiene permitidas las notificaciones de tu navegador": "Alert sent. If it doesn't show up in a few seconds, check that your phone allows notifications from your browser",
+"No se ha podido conectar con el servicio de avisos. Mira tu conexión y si tienes un bloqueador de anuncios": "Couldn't reach the alert service. Check your connection and whether you use an ad blocker",
+"El servicio no ha podido enviar el aviso. Quita los avisos, actívalos otra vez y repite la prueba": "The service couldn't send the alert. Turn alerts off, turn them on again and repeat the test",
+"Quitando…": "Turning off…",
+"Activando… puede tardar un minuto": "Turning on… it can take a minute",
+"Enviando…": "Sending…",
+"El navegador no contesta. Cierra CartDex del todo, ábrela otra vez y repítelo. Si usas Brave u Opera, prueba con Chrome": "Your browser isn't responding. Close CartDex completely, open it again and retry. If you use Brave or Opera, try Chrome"
 }

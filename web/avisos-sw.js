@@ -13,8 +13,10 @@ async function mirarPrecios() {
 self.addEventListener('periodicsync', e => { if (e.tag === 'precios') e.waitUntil(mirarPrecios()); });
 // Mensaje nuevo en el chat del mercado: llega vacío, sin nombre ni texto. Con CartDex a la vista no hace falta avisar (en iPhone hay que enseñarlo siempre)
 self.addEventListener('push', e => e.waitUntil((async () => {
-  const l = await self.clients.matchAll({ type: 'window' }); if (l.some(c => c.visibilityState === 'visible') && !/iPhone|iPad|Macintosh(?!.*Chrome)/.test(navigator.userAgent)) return;
-  let en = false; try { en = (await (await (await caches.open(NOTAS)).match('./_push'))?.json())?.en; } catch { /* sin nota */ }
-  await self.registration.showNotification(en ? 'New message' : 'Mensaje nuevo', { body: en ? 'A friend has written to you on the CartDex market' : 'Un amigo te ha escrito en el mercado de CartDex', icon: 'icono-192.png', badge: 'icono-192.png', tag: 'mensajes', renotify: true, data: './#mensajes' });
+  let nota; try { nota = await (await (await caches.open(NOTAS)).match('./_push'))?.json(); } catch { /* sin nota */ } const en = !!nota?.en;
+  // Con el botón «Probar aviso» se enseña siempre, también con CartDex a la vista
+  const prueba = Date.now() - (nota?.prueba || 0) < 6e4, l = await self.clients.matchAll({ type: 'window' }); if (!prueba && l.some(c => c.visibilityState === 'visible') && !/iPhone|iPad|Macintosh(?!.*Chrome)/.test(navigator.userAgent)) return;
+  if (prueba) await (await caches.open(NOTAS)).put('./_push', new Response(JSON.stringify({ en })));
+  await self.registration.showNotification(prueba ? (en ? 'Alerts are working' : 'Los avisos funcionan') : en ? 'New message' : 'Mensaje nuevo', { body: prueba ? (en ? 'You will get one like this when a friend writes to you' : 'Te llegará uno así cuando te escriba un amigo') : en ? 'A friend has written to you on the CartDex market' : 'Un amigo te ha escrito en el mercado de CartDex', icon: 'icono-192.png', badge: 'icono-192.png', tag: 'mensajes', renotify: true, data: './#mensajes' });
 })()));
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then(async l => { const c = l[0]; if (c) { await c.focus(); return c.postMessage(e.notification.tag === 'mensajes' ? 'mensajes' : 'avisos'); } return self.clients.openWindow(e.notification.data || './'); })); });
