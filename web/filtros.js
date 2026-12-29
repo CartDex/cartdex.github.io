@@ -5,14 +5,14 @@ export const CLASE = { L: 'Líderes', C: 'Personajes', E: 'Eventos', S: 'Escenar
 export function crearFiltro(caja, x, alCambiar) {
   const { esc, ico } = x, E = { q: '', clase: '', color: '', set: '' }; let firma = '', abierto = false;
   const clase = c => c.tipo === 'don' ? 'D' : x.dato(c.num)?.[1] || '', colores = c => x.dato(c.num)?.[0] || '', set = c => x.codigo(c.set) || 'otras', cuantos = () => ['clase', 'color', 'set'].filter(k => E[k]).length;
-  const chips = (k, l, t) => l.length ? `<div class="tipos" role="group" aria-label="${t}">${l.map(([v, n]) => `<button type="button" data-f="${k}" data-val="${v}" aria-pressed="${E[k] === v}">${k === 'color' ? `<span class="colores"><i class="c${v}"></i></span>` : ''}${n}</button>`).join('')}</div>` : '';
+  const chips = (k, l, t) => l.length ? `<div class="tipos" role="group" aria-label="${t}">${l.map(([v, n, m]) => `<button type="button" class="${m ? '' : 'cero'}" data-f="${k}" data-val="${v}" aria-pressed="${E[k] === v}">${k === 'color' ? `<span class="colores"><i class="c${v}"></i></span>` : ''}${n} <small>${m}</small></button>`).join('')}</div>` : '';
   const boton = () => { const b = caja.querySelector('[data-fabre]'); if (!b) return; b.setAttribute('aria-expanded', abierto); b.classList.toggle('hay', cuantos() > 0); b.querySelector('span').textContent = cuantos() ? `Filtros (${cuantos()})` : 'Filtros'; const p = caja.querySelector('.f-panel'); p.hidden = !abierto; for (const y of p.querySelectorAll('[data-f]')) y.setAttribute('aria-pressed', E[y.dataset.f] === y.dataset.val); const s = p.querySelector('select'); if (s) s.value = E.set; p.querySelector('[data-flimpia]').hidden = !activo(); };
   const activo = () => !!(E.q.trim() || cuantos());
   function pon(cartas) {
-    const cl = new Set(), co = new Set(), se = new Map(); for (const c of cartas) { cl.add(clase(c)); for (const y of colores(c)) co.add(y); const s = set(c); se.set(s, s === 'otras' ? 'Promos y otras' : x.titulo(c.set)); }
-    // Si lo elegido ya no está en este grupo, se quita
-    if (E.clase && !cl.has(E.clase)) E.clase = ''; if (E.color && !co.has(E.color)) E.color = ''; if (E.set && !se.has(E.set)) E.set = '';
-    const L = Object.entries(CLASE).filter(([k]) => cl.has(k)), K = Object.entries(COLOR).filter(([k]) => co.has(k)), S = [...se].sort(([a], [b]) => a === 'otras' ? 1 : b === 'otras' ? -1 : b.localeCompare(a, 'es', { numeric: true })), f = JSON.stringify([L, K, S]); caja.hidden = cartas.length < 2 && !activo();
+    const cl = {}, co = {}, se = new Map(); for (const c of cartas) { const k = clase(c); cl[k] = (cl[k] || 0) + 1; for (const y of colores(c)) co[y] = (co[y] || 0) + 1; const s = set(c); se.set(s, s === 'otras' ? 'Promos y otras' : x.titulo(c.set)); }
+    // Clases y colores salen siempre todos, con cuántas hay. De colecciones, solo las que hay
+    if (E.set && !se.has(E.set)) E.set = '';
+    const L = Object.entries(CLASE).map(([k, t]) => [k, t, cl[k] || 0]), K = Object.entries(COLOR).map(([k, t]) => [k, t, co[k] || 0]), S = [...se].sort(([a], [b]) => a === 'otras' ? 1 : b === 'otras' ? -1 : b.localeCompare(a, 'es', { numeric: true })), f = JSON.stringify([L, K, S]); caja.hidden = cartas.length < 2 && !activo();
     if (f !== firma) {
       firma = f; const foco = document.activeElement === caja.querySelector('input');
       caja.innerHTML = `<div class="f-fila"><label class="lupa">${ico('buscar')}<input type="search" value="${esc(E.q)}" placeholder="Buscar" aria-label="Buscar en estas cartas" autocomplete="off"></label><button type="button" data-fabre aria-expanded="false">${ico('ajustes')}<span>Filtros</span></button></div>
