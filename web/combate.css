@@ -192,3 +192,5 @@
 /* Los DON!! equipados, como cartas de verdad en el borde de la carta */
 .cz-dq{position:absolute;left:50%;bottom:calc(var(--w)*-.1);transform:translateX(-50%);display:flex;justify-content:center;width:max-content;--m:calc(var(--w)*.31)}.cz-dq i{flex:none;width:var(--m);height:calc(var(--m)*1.4);border-radius:3px;background:#f4f4f4 var(--don) center/100% 100%;box-shadow:0 0 0 1px #14181d,0 0 0 2px #f8bd35,0 3px 7px #000a;margin-left:calc((var(--w)*.98 - var(--m))/max(var(--n) - 1,3.2) - var(--m))}.cz-dq i:first-child{margin-left:0}.cz-c:has(.cz-dq){z-index:1}
 @media (max-width:1099px){.cz-tags:has(.cz-dq) .cz-p{bottom:auto;top:-5px;left:auto;right:-4px;transform:none}}
+/* Conceder la partida */
+.cz-mandos{display:flex;gap:8px}#combate .cz-cede{color:#ffb3ad}#combate.pc .cz-cede{align-self:stretch;min-height:36px;gap:8px;font-size:.88rem;background:#ff6b5e1f;box-shadow:inset 0 0 0 1px #ff8a8055}#combate.pc .cz-cede:hover:not(:disabled){background:#ff6b5e40}.cz-cede .i{width:18px;height:18px}#combate .cz-cede-si{background:#d6382d;color:#fff}

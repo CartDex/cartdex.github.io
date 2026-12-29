@@ -2966,5 +2966,15 @@
 "Abrir una caja": "Open a box",
 "Sobres ilimitados": "Unlimited packs",
 "Solo en tu cuenta de administrador": "Only on your administrator account",
-"Abrir otra caja": "Open another box"
+"Abrir otra caja": "Open another box",
+"Ajustes de la partida": "Game settings",
+"Concediendo…": "Conceding…",
+"Conceder partida": "Concede game",
+"Conceder la partida": "Concede the game",
+"¿Conceder la partida?": "Concede the game?",
+"Se termina ya y gana §. No se puede deshacer.": "It ends now and § wins. This can't be undone.",
+"la IA": "the AI",
+"tu rival": "your opponent",
+"Sí, conceder": "Yes, concede",
+"Seguir jugando": "Keep playing"
 }
