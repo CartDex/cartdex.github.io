@@ -13,3 +13,4 @@ ul,ol{padding:0;list-style:none;margin:0}.mazos{background:#fff;border-radius:18
 footer{margin-top:40px;padding-bottom:50px;font-size:.88rem;color:#4a6278}footer b{font-size:1.05rem;color:#0f2940}
 @media(max-width:640px){.carta{grid-template-columns:1fr;gap:18px}.carta>img{max-width:240px;margin:auto}header .pri{display:none}}
 .rota{opacity:0}
+.marca small{font-size:.46em;font-weight:700;letter-spacing:.04em;vertical-align:.12em;margin-left:-.1em;opacity:.7}

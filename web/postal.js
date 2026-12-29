@@ -12,7 +12,7 @@ export function iniciarPostal(x) {
     const pie = H - (forma === 'historia' ? 230 : 84), l = fotos.filter(Boolean), alto = pie - 70 - arriba;
     if (l.length) { const w = Math.min(alto * .8 * 63 / 88, 430), h = w * 88 / 63, paso = l.length > 1 ? Math.min(w * .92, (W - M * 2 - w * 1.05) / (l.length - 1)) : 0, x0 = W / 2 - paso * (l.length - 1) / 2, y1 = arriba + alto / 2;
       l.forEach((i, n) => { const k = n - (l.length - 1) / 2; g.save(); g.translate(x0 + paso * n, y1 + Math.abs(k) ** 2 * 16); g.rotate(k * .085); g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, w * .045); g.shadowColor = '#0009'; g.shadowBlur = 34; g.shadowOffsetY = 12; g.fillStyle = '#0004'; g.fill(); g.shadowColor = 'transparent'; g.clip(); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); }); }
-    g.font = '800 46px Archivo,system-ui,sans-serif'; g.fillStyle = '#fff'; g.fillText('CartDex', M, pie); g.font = '600 32px Archivo,system-ui,sans-serif'; g.globalAlpha = .9; g.textAlign = 'right'; g.fillText(location.host, W - M, pie); return z;
+    g.font = '800 46px Archivo,system-ui,sans-serif'; g.fillStyle = '#fff'; g.fillText('CartDex TCG', M, pie); g.font = '600 32px Archivo,system-ui,sans-serif'; g.globalAlpha = .9; g.textAlign = 'right'; g.fillText(location.host, W - M, pie); return z;
   }
   async function abrir(d) {
     let z = null, vez = 0; const fotos = (await (avisar('Preparando la imagen…'), Promise.all(d.cartas.slice(0, 5).map(carga)))).reverse();

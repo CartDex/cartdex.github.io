@@ -398,3 +398,7 @@ nav [data-v=escanear]{order:2}nav #b-combate{order:1}nav #yo{order:3}
 #reto-tira{margin-top:10px}#reto-tira:empty{display:none}
 @media(min-width:900px){#reto-tira{grid-column:1/-1;margin-top:14px}.reto-tira{max-width:560px;margin-bottom:0}}
 img.rota{opacity:0}#por-curva{display:grid;gap:8px}#por-curva p{display:flex;align-items:center;gap:12px;margin:0;padding:8px 14px 8px 8px;border-radius:14px;background:var(--panel);color:var(--texto);box-shadow:var(--sombra)}#por-curva img{width:42px;height:58px;object-fit:cover;border-radius:5px}#por-curva span{flex:1;min-width:0}#por-curva span:last-child{flex:none;text-align:right}#por-curva b,#por-curva small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#por-curva small{color:var(--suave)}#por-curva small span{color:var(--sube);font-weight:650}#por-curva small .baja{color:var(--baja)}
+.marca small{font-size:.46em;font-weight:700;letter-spacing:.04em;vertical-align:.12em;margin-left:-.1em;opacity:.7}
+@media (min-width:900px) and (max-width:1439px){nav{padding-left:186px}}
+@media (min-width:900px) and (max-width:1239px){nav{padding-left:178px;gap:2px}nav button{padding:0 10px}nav button:not(#yo *)>svg{display:none}}
+@media (min-width:900px) and (max-width:999px){nav{padding-left:142px}nav .marca small{display:none}}
