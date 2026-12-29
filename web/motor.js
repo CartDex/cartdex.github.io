@@ -83,17 +83,20 @@ export class Partida {
   // ¿Se dan ahora las condiciones de la etiqueta? (DON!! xN, tu turno…)
   puede(c, a) { return c.don >= (a.don || 0) && (a.tu == null || (this.activo === c.d) === !!a.tu); }
   /* ---------- Conversación con los jugadores ---------- */
-  di(t, l = this.activo) { const ns = [...new Map((this.dichas || []).slice(-40).filter(n => t.includes(this.EF[n]?.[0])).map(n => [this.EF[n][0], n])).values()].slice(-4); this.dichas = []; this.log.push(ns.length ? [++this.nlog, l, t, ns] : [++this.nlog, l, t]); if (this.log.length > 80) this.log.shift(); }
+  // Cada línea lleva también un icono, cuánto cuelga de otro efecto y en qué momento salta
+  di(t, l = this.activo, i = '', tg = '') { const ns = [...new Map((this.dichas || []).slice(-40).filter(n => t.includes(this.EF[n]?.[0])).map(n => [this.EF[n][0], n])).values()].slice(-4); this.dichas = []; this.log.push([++this.nlog, l, t, ns, i, Math.min(2, Math.max(0, this.nivel - (i === 'ef' ? 1 : 0))), tg]); if (this.log.length > 80) this.log.shift(); }
   async cambia() { await this.alCambiar(this); }
   acaba(gana, porque) { this.fin = { gana, porque }; throw new Fin(); }
   // Pregunta hasta tener una respuesta válida. En cualquier pregunta se puede uno rendir
   async pide(l, pet, valida = () => true) {
-    for (let i = 0; i < 400; i++) { const p = typeof pet === 'function' ? pet() : pet; this.espera = l; await this.cambia(); const r = await this.jug[l](p); this.espera = null; if (r?.rendirse) this.acaba(1 - l, 'rendido'); if (valida(r, p)) return r; }
+    for (let i = 0; i < 400; i++) { const p = this.viste(typeof pet === 'function' ? pet() : pet); this.espera = l; await this.cambia(); const r = await this.jug[l](p); this.espera = null; if (r?.rendirse) this.acaba(1 - l, 'rendido'); if (valida(r, p)) return r; }
     this.acaba(1 - l, 'error');
   }
-  async elige(l, cs, { texto, min = 0, max = 1, p = 'malo', de = null, ver = false, orden = false, dif = 0, tot = 0 } = {}) {
+  // A lo que se pregunta se le añade qué carta lo provoca, en qué momento y qué va a pasar con lo que elijas
+  viste(p) { if (!p.de) return p; const c = this.cartas.get(p.de), v = p.vb || this.vb; return { ...p, dn: c.n, ...(this.tg && { tg: this.tg }), ...(v && p.k === 'elegir' && { vb: { o: v.o, n: v.por ? 0 : v.n || 0, k: v.k || '', de: v.de || '', a: v.a || '', r: v.r || '', pago: v.pago ? 1 : 0 } }) }; }
+  async elige(l, cs, { texto, min = 0, max = 1, p = 'malo', de = null, ver = false, orden = false, dif = 0, tot = 0, vb = null } = {}) {
     min = Math.min(min, cs.length); max = Math.min(max, cs.length); if (!max) return []; if (min === cs.length && !ver && !orden) return [...cs]; const ok = new Set(cs.map(c => c.u));
-    const r = await this.pide(l, { k: 'elegir', texto, min, max, p, de: de?.u, ops: [...ok], ...(dif && { dif: 1 }), ...(tot && { tot, cs: Object.fromEntries(cs.map(c => [c.u, this.coste(c)])) }), ...(orden && { orden: 1 }), ...(ver && { cartas: (Array.isArray(ver) ? ver : cs).map(c => ({ u: c.u, n: c.n })) }) }, x => Array.isArray(x) && x.length >= min && x.length <= max && new Set(x).size === x.length && x.every(u => ok.has(u)) && (!dif || new Set(x.map(u => this.nom(this.cartas.get(u)))).size === x.length) && (!tot || x.reduce((n, u) => n + this.coste(this.cartas.get(u)), 0) <= tot));
+    const r = await this.pide(l, { k: 'elegir', texto, min, max, p, de: de?.u, ...(vb && { vb }), ops: [...ok], ...(dif && { dif: 1 }), ...(tot && { tot, cs: Object.fromEntries(cs.map(c => [c.u, this.coste(c)])) }), ...(orden && { orden: 1 }), ...(ver && { cartas: (Array.isArray(ver) ? ver : cs).map(c => ({ u: c.u, n: c.n })) }) }, x => Array.isArray(x) && x.length >= min && x.length <= max && new Set(x).size === x.length && x.every(u => ok.has(u)) && (!dif || new Set(x.map(u => this.nom(this.cartas.get(u)))).size === x.length) && (!tot || x.reduce((n, u) => n + this.coste(this.cartas.get(u)), 0) <= tot));
     return r.map(u => this.cartas.get(u));
   }
   si(l, texto, de, x = {}) { return this.pide(l, { k: 'si', texto, de: de?.u, ...x }, r => typeof r === 'boolean'); }
@@ -117,27 +120,27 @@ export class Partida {
   async ko(c, tipo, por) { // tipo: 'b' en batalla, 'e' por un efecto
     if (this.sitio(c) !== 'campo' && this.sitio(c) !== 'esc') return false; const k = this.claves(c);
     if (k.has('noko') || k.has(tipo === 'b' ? 'nokoB' : 'nokoE') || tipo === 'b' && por && ((this.ef(por)[1] && k.has('nokoA' + this.ef(por)[1])) || k.has('nokoL') && this.clase(por) === 'L') || tipo === 'e' && por?.d !== c.d && k.has('nofuera')) { this.di(`${this.nom(c)} no puede ser derrotado`, c.d); return false; }
-    if (await this.salva(c, tipo)) return false; const don = c.don, neg = this.negada(c); this.pon(c, 'basura'); this.di(`${this.nom(c)} es derrotado`, c.d); await this.cambia();
+    if (await this.salva(c, tipo)) return false; const don = c.don, neg = this.negada(c); this.pon(c, 'basura'); this.di(`${this.nom(c)} es derrotado`, c.d, 'ko'); await this.cambia();
     if (!neg) { c.don = don; await this.lanza(c, 'ko', { tipo, por }); if (this.sitio(c) !== 'campo') c.don = 0; } for (const l of [c.d, 1 - c.d]) await this.avisa('alKo', c, l); await this.avisa('alSalir', c, c.d); return true;
   }
   async fuera(c, z, por, arriba) { if (por && por.d !== c.d) { if (this.tiene(c, 'nofuera')) { this.di(`${this.nom(c)} no puede salir de la mesa`, c.d); return false; } if (await this.salva(c, 'e')) return false; } if (!['campo', 'esc'].includes(this.sitio(c))) return false; this.pon(c, z, arriba); this.di(`${this.nom(c)} ${z === 'mano' ? 'vuelve a la mano' : z === 'mazo' ? 'va al fondo del mazo' : z === 'vida' ? 'va a las vidas' : 'va al descarte'}`, c.d); await this.avisa('alSalir', c, c.d); return true; }
   /* ---------- Jugar cartas ---------- */
   async baja(c, { g = 0, ef = 1 } = {}) { // pone en mesa un personaje o escenario, sin cobrar
     const de = this.sitio(c);    const p = this.j[c.d]; if (this.clase(c) === 'S') { if (p.esc) this.pon(p.esc, 'basura'); this.saca(c); p.esc = c; } else {
-      if (p.campo.length >= 5) { const [x] = await this.elige(c.d, p.campo, { texto: 'Tienes 5 personajes: elige cuál descartas', min: 1, p: 'coste', de: c }); this.pon(x, 'basura'); this.di(`descarta a ${this.nom(x)}`, c.d); } this.saca(c); p.campo.push(c);
+      if (p.campo.length >= 5) { const [x] = await this.elige(c.d, p.campo, { texto: 'Tienes 5 personajes: elige cuál descartas', min: 1, p: 'coste', de: c, vb: { o: 'tirarC' } }); this.pon(x, 'basura'); this.di(`descarta a ${this.nom(x)}`, c.d); } this.saca(c); p.campo.push(c);
     }
     c.g = g ? 1 : 0; c.t = this.turno; await this.cambia(); if (!this.ef(p.lider)[3].some(a => a.sinEntrada) && !(p.sinEnt >= this.turno)) await this.lanza(c, 'jugar'); if (this.clase(c) === 'C') { await this.avisa('alBajar', c, c.d, { de }); await this.avisa('alBajarR', c, 1 - c.d, { ef }); }
   }
-  async juega(c) { const p = this.j[c.d], k = this.costeMano(c); p.donA -= k; p.donG += k; if (p.no.rebaja) p.no.rebaja = p.no.rebaja.filter(m => !this.vale(c, m.f, c)); this.di(`juega ${this.nom(c)}${k ? ` (${k} DON!!)` : ''}`, c.d); if (this.clase(c) === 'E') { this.saca(c); this.aire.add(c); await this.cambia(); await this.lanza(c, 'main', { limbo: 1 }); if (!this.sitio(c)) this.pon(c, 'basura'); this.aire.delete(c); await this.avisa('alEvento', c, c.d); await this.avisa('alEventoR', c, 1 - c.d); } else await this.baja(c, { ef: 0 }); await this.vacia(); }
+  async juega(c) { const p = this.j[c.d], k = this.costeMano(c); p.donA -= k; p.donG += k; if (p.no.rebaja) p.no.rebaja = p.no.rebaja.filter(m => !this.vale(c, m.f, c)); this.di(`juega ${this.nom(c)}${k ? ` (${k} DON!!)` : ''}`, c.d, 'ju'); if (this.clase(c) === 'E') { this.saca(c); this.aire.add(c); await this.cambia(); await this.lanza(c, 'main', { limbo: 1 }); if (!this.sitio(c)) this.pon(c, 'basura'); this.aire.delete(c); await this.avisa('alEvento', c, c.d); await this.avisa('alEventoR', c, 1 - c.d); } else await this.baja(c, { ef: 0 }); await this.vacia(); }
   jugable(c, evento = 'main') { const p = this.j[c.d], z = this.clase(c); if (p.no.todo) return false; if (this.costeMano(c) > p.donA) return false; if (z === 'C') { const n = p.no.nojugar; return !(n && this.dat(c)[2] >= (n.ci || 0)); } return z === 'S' || this.ef(c)[3].some(a => a.k.includes(evento) && this.cumple(a.si, c)) && z === 'E'; }
   /* ---------- Habilidades ---------- */
-  async lanza(c, k, x = {}) { for (const [i, a] of this.ef(c)[3].entries()) if (a.k.includes(k) && !(k === 'ko' && a.s && (x.tipo !== 'e' || a.s === 'r' && x.por?.d === c.d))) await this.hace(c, a, i, x); }
+  async lanza(c, k, x = {}) { for (const [i, a] of this.ef(c)[3].entries()) if (a.k.includes(k) && !(k === 'ko' && a.s && (x.tipo !== 'e' || a.s === 'r' && x.por?.d === c.d))) { if (['jugar', 'atacar', 'ko', 'main', 'counter', 'trig'].includes(k) && a.l.length && !this.negada(c) && this.puede(c, a) && !this.cumple(a.si, c)) this.di(`el efecto de ${this.nom(c)} no cumple su condición`, c.d, 'no', k); else await this.hace(c, a, i, { ...x, k }); } }
   disponible(c, a, i) { return !this.negada(c) && this.puede(c, a) && !(a.una && c.us[a.una === 'a' ? 'a' : i] === this.turno) && this.cumple(a.si, c) && (!a.c || this.pagable(a.c, c)); }
   async hace(c, a, i, x = {}) {
-    if (!this.disponible(c, a, i)) return false; const l = c.d, vacio = !a.l.length; if (a.m && vacio) return false;
-    if ((a.c || (x.pregunta && !vacio)) && !x.ya && !(await this.si(l, `¿Usar el efecto de ${this.nom(c)}? ${dilo(a.c)}${vacio ? '' : (a.c ? ' → ' : '') + dilo(a.l)}`, c, { p: 'efecto', c: a.c, l: a.l }))) return false;
-    if (a.una) c.us[a.una === 'a' ? 'a' : i] = this.turno; this.nivel++; if (a.c && !(await this.paga(a.c, c))) { this.nivel--; return false; } if (a.c || a.k[0] === 'act') this.di(`usa el efecto de ${this.nom(c)}`, l);
-    const ctx = { c, hecho: true, limbo: x.limbo }; await this.ops(a.l, ctx); await this.cambia(); if (!--this.nivel) await this.vacia(); return true;
+    if (!this.disponible(c, a, i)) return false; const l = c.d, vacio = !a.l.length; if (a.m && vacio) return false; const tg0 = this.tg; this.tg = x.k || a.k[0];
+    if ((a.c || (x.pregunta && !vacio)) && !x.ya && !(await this.si(l, `¿Usar el efecto de ${this.nom(c)}? ${dilo(a.c)}${vacio ? '' : (a.c ? ' → ' : '') + dilo(a.l)}`, c, { p: 'efecto', c: a.c, l: a.l }))) { this.tg = tg0; return false; }
+    if (a.una) c.us[a.una === 'a' ? 'a' : i] = this.turno; this.nivel++; if (a.c && !(await this.paga(a.c, c))) { this.nivel--; this.tg = tg0; return false; } if (!vacio) this.di(`usa el efecto de ${this.nom(c)}`, l, 'ef', this.tg);
+    const ctx = { c, hecho: true, limbo: x.limbo }; await this.ops(a.l, ctx); await this.cambia(); this.tg = tg0; if (!--this.nivel) await this.vacia(); return true;
   }
   /* ---------- Costes ---------- */
   pagable(cs, c, quien) {
@@ -149,7 +152,7 @@ export class Partida {
   }
   async paga(cs, c, quien) {
     const l = c.d, p = this.j[l];
-    for (const k of cs) { const de = (z, t, f = k.f) => this.elige(l, z.filter(x => x !== c && this.vale(x, f, c)), { texto: t, min: f.n, max: f.n, p: 'coste', de: c, ver: z === p.basura }), mesa = t => this.elige(l, this.enMesa(l).filter(x => (k.o === 'girarC' ? !x.g : x !== p.lider && x !== quien) && this.vale(x, k.f, c)), { texto: t, min: k.f.n, max: k.f.n, p: 'coste', de: c });
+    const vb0 = this.vb; for (const k of cs) { this.vb = { ...k, pago: 1 }; const de = (z, t, f = k.f) => this.elige(l, z.filter(x => x !== c && this.vale(x, f, c)), { texto: t, min: f.n, max: f.n, p: 'coste', de: c, ver: z === p.basura }), mesa = t => this.elige(l, this.enMesa(l).filter(x => (k.o === 'girarC' ? !x.g : x !== p.lider && x !== quien) && this.vale(x, k.f, c)), { texto: t, min: k.f.n, max: k.f.n, p: 'coste', de: c });
       switch (k.o) {
         case 'donMenos': this.quitaDon(l, k.n); break; case 'girarDon': p.donA -= k.n; p.donG += k.n; break; case 'girarme': this.gira(c); break; case 'koMe': await this.ko(c, 'c', c); break; case 'poderYo': this.mod(c, { p: k.n }, 't', l); break; case 'manoFondo': for (const x of await this.elige(l, p.mano.filter(y => y !== c), { texto: `Elige ${k.n} de tu mano para el fondo del mazo`, min: k.n, max: k.n, p: 'coste', de: c })) this.pon(x, 'mazo'); break;
         case 'donRecoge': { let n = k.n; for (const x of await this.elige(l, this.enMesa(l).filter(y => y.don), { texto: `Elige de qué cartas recoges ${k.n} DON!!`, min: 1, max: k.n, p: 'coste', de: c })) while (n && x.don) { x.don--; p.donG++; n--; } for (const x of this.enMesa(l)) while (n && x.don) { x.don--; p.donG++; n--; } break; }
@@ -159,10 +162,10 @@ export class Partida {
         case 'descartar': for (const x of await de(p.mano, `Elige ${k.f.n > 1 ? `${k.f.n} cartas` : 'una carta'} de tu mano para descartar`)) this.tira(x, c); break; case 'ensenar': { const x = await de(p.mano, 'Elige qué enseñas de tu mano'); this.di(`enseña ${x.map(y => this.nom(y)).join(', ')}`, l); break; } case 'basuraFondo': for (const x of await de(p.basura, `Elige ${k.f.n} de tu descarte para el fondo del mazo`)) this.pon(x, 'mazo'); break;
         case 'girarC': for (const x of await mesa('Elige qué giras')) this.gira(x); break; case 'volverC': for (const x of await mesa('Elige cuál vuelve a tu mano')) this.pon(x, 'mano'); break; case 'fondoC': for (const x of await mesa('Elige cuál va al fondo del mazo')) this.pon(x, 'mazo'); break; case 'tirarC': for (const x of await mesa('Elige cuál descartas de la mesa')) this.pon(x, 'basura'); break; case 'koC': for (const x of await mesa('Elige cuál derrotas de los tuyos')) await this.ko(x, 'c', c); break;
         case 'donDarA': { const [x] = await this.elige(l, this.enMesa(l).filter(y => this.vale(y, k.f, c)), { texto: 'Elige a quién das el DON!!', min: 1, p: 'bueno', de: c }); p.donA -= k.n; x.don += k.n; break; } case 'donRival': await this.op(k, { c }); break;
-      } } await this.cambia(); return true;
+      } } this.vb = vb0; await this.cambia(); return true;
   }
   /* ---------- Efectos ---------- */
-  async ops(l, x) { for (const o of l) { if (o.o === 'si') { if (this.cumple(o.c, x.c, x)) await this.ops(o.l, x); } else if (o.o === 'hecho') { if (x.hecho) await this.ops(o.l, x); } else x.hecho = await this.op(o, x) !== false; await this.cambia(); } }
+  async ops(l, x) { for (const o of l) { if (o.o === 'si') { if (this.cumple(o.c, x.c, x)) await this.ops(o.l, x); } else if (o.o === 'hecho') { if (x.hecho) await this.ops(o.l, x); } else { const v = this.vb; this.vb = o; x.hecho = await this.op(o, x) !== false; this.vb = v; } await this.cambia(); } }
   // Elige objetivos de la mesa. Sin «hasta» y con todos, no pregunta
   async blancos(o, x, texto, p, cual = () => true) {
     const viva = c => ['campo', 'lider', 'esc'].includes(this.sitio(c)); if (o.yo) return viva(x.c) ? [x.c] : []; const r = [], l = o.el ? 1 - x.c.d : x.c.d; let nuevo = 0;
@@ -173,7 +176,7 @@ export class Partida {
   async op(o, x) {
     const c = x.c, l = c.d, p = this.j[l], R = this.j[1 - l], nm = this.nom(c); let r;
     switch (o.o) {
-      case 'robar': if (p.no.noRoba) return false; this.roba(l, o.n); this.di(`roba ${o.n}`, l); return true;
+      case 'robar': if (p.no.noRoba) return false; this.roba(l, o.n); this.di(`roba ${o.n}`, l, 'ro'); return true;
       case 'descartar': { if (o.si && !(await this.si(l, `${nm}: ¿descartar ${o.n} de tu mano?`, c, { p: 'descartar' }))) return false; r = await this.elige(l, p.mano.filter(y => this.vale(y, o.f, c)), { texto: `${nm}: elige ${o.n > 1 ? `${o.n} cartas` : 'una carta'} para descartar`, min: o.h ? 0 : o.n, max: o.n, p: 'coste', de: c }); r.forEach(y => this.tira(y, c)); if (r.length) this.di(`descarta ${r.map(y => this.nom(y)).join(', ')}`, l); return r.length > 0; }
       case 'manoFondo': r = await this.elige(l, p.mano, { texto: `Elige ${o.n} de tu mano para ${o.arr ? 'encima' : 'el fondo'} del mazo`, min: o.n, max: o.n, p: 'coste', de: c }); r.forEach(y => this.pon(y, 'mazo', o.arr)); return r.length > 0;
       case 'rivalDescarta': case 'rivalFondo': r = await this.elige(1 - l, R.mano, { texto: `${nm} del rival: elige ${o.n} de tu mano para ${o.o === 'rivalFondo' ? 'el fondo del mazo' : 'descartar'}`, min: o.n, max: o.n, p: 'coste', de: c }); r.forEach(y => o.o === 'rivalFondo' ? this.pon(y, 'mazo') : this.tira(y, c)); return r.length > 0;
@@ -229,20 +232,22 @@ export class Partida {
   /* ---------- Batalla ---------- */
   objetivos(a) { if (a.g || this.tiene(a, 'noataca') || this.tiene(a, 'nogira')) return []; const nuevo = this.clase(a) === 'C' && a.t === this.turno, k = this.claves(a); if (this.turno <= 2 || nuevo && !k.has('prisa') && !k.has('prisaP')) return []; const R = this.j[1 - a.d], pr = R.campo.filter(c => c.g && this.tiene(c, 'provoca')); if (pr.length) return pr; return [...(nuevo && !k.has('prisa') ? [] : [R.lider]), ...R.campo.filter(c => (c.g || k.has('activos')) && !(k.has('noataca7') && this.dat(c)[2] <= 7))]; }
   async ataca(a, t) {
-    const l = a.d, r = 1 - l, R = this.j[r], b = this.batalla = { de: a, a: t, paso: 'ataque' }; this.gira(a); if (this.clase(t) === 'C') a.peleo = this.turno; this.di(`${this.nom(a)} (${MIL(this.poder(a))}) ataca a ${this.nom(t)}`, l); await this.cambia();
+    const l = a.d, r = 1 - l, R = this.j[r], b = this.batalla = { de: a, a: t, paso: 'ataque' }; this.gira(a); if (this.clase(t) === 'C') a.peleo = this.turno; this.di(`${this.nom(a)} (${MIL(this.poder(a))}) ataca a ${this.nom(t)}`, l, 'at'); await this.cambia();
     const sigue = () => /lider|campo/.test(this.sitio(a)) && /lider|campo/.test(this.sitio(b.a)), fin = async () => { await this.vacia(); this.batalla = null; if (this.sinBloq?.d === 'b') this.sinBloq = null; this.limpia(m => m.d === 'b'); await this.cambia(); };
     await this.lanza(a, 'atacar'); for (const y of [a, t]) if (y === this.j[y.d].lider) for (const s of this.enMesa(y.d)) for (const [i, h] of this.ef(s)[3].entries()) if (h.k[0] === 'alAtaqueL' && this.vale(y, h.f, s)) await this.hace(s, h, i); await this.vacia(); for (const c of this.enMesa(r)) if (sigue()) await this.lanza(c, 'rival', { pregunta: true }); if (!sigue()) return fin();
     // Bloqueo
     const bl = R.campo.filter(c => c !== b.a && !c.g && this.tiene(c, 'bloqueador') && !this.tiene(c, 'nogira') && !this.tiene(c, 'nobloquea') && !(this.sinBloq?.l === r && (this.sinBloq.p == null || this.poder(c) <= this.sinBloq.p))); b.paso = 'bloqueo';
-    if ((bl.length || !this.jug[r].ia) && !this.tiene(a, 'imbloqueable')) { const u = await this.pide(r, () => ({ k: 'bloquear', texto: '¿Bloqueas el ataque?', ops: bl.map(c => c.u), at: this.poder(a), df: this.poder(b.a), a: b.a.u }), x => x === null || bl.some(c => c.u === x)); if (u) { const c = this.cartas.get(u); this.gira(c); b.a = c; this.di(`${this.nom(c)} bloquea`, r); await this.cambia(); await this.lanza(c, 'bloq'); await this.avisa('alBloqR', null, l); await this.vacia(); if (!sigue()) return fin(); } }
+    if ((bl.length || !this.jug[r].ia) && !this.tiene(a, 'imbloqueable')) { const u = await this.pide(r, () => ({ k: 'bloquear', texto: '¿Bloqueas el ataque?', ops: bl.map(c => c.u), at: this.poder(a), df: this.poder(b.a), a: b.a.u }), x => x === null || bl.some(c => c.u === x)); if (u) { const c = this.cartas.get(u); this.gira(c); b.a = c; this.di(`${this.nom(c)} bloquea`, r, 'bl'); await this.cambia(); await this.lanza(c, 'bloq'); await this.avisa('alBloqR', null, l); await this.vacia(); if (!sigue()) return fin(); } }
     // Counter
     b.paso = 'counter'; for (let i = 0; i < 60 && sigue(); i++) {
       const cs = R.mano.filter(c => this.counterDe(c) && this.clase(c) !== 'E' || this.clase(c) === 'E' && this.jugable(c, 'counter')); if (!cs.length && this.jug[r].ia) break;
       const u = await this.pide(r, () => ({ k: 'counter', texto: '¿Usas algún counter?', ops: cs.filter(c => R.mano.includes(c)).map(c => c.u), at: this.poder(a), df: this.poder(b.a), a: b.a.u, doble: this.tiene(a, 'doble') }), (x, p) => x === null || p.ops.includes(x)); if (u === null) break; const c = this.cartas.get(u);
-      if (this.clase(c) === 'E') { const k = this.costeMano(c); R.donA -= k; R.donG += k; this.di(`usa el counter ${this.nom(c)}`, r); this.saca(c); this.aire.add(c); await this.lanza(c, 'counter', { limbo: 1 }); if (!this.sitio(c)) this.pon(c, 'basura'); this.aire.delete(c); } else { const n = this.counterDe(c); this.pon(c, 'basura'); this.mod(b.a, { p: n }, 'b', r); this.di(`counter +${MIL(n)} con ${this.nom(c)}`, r); } await this.cambia();
+      if (this.clase(c) === 'E') { const k = this.costeMano(c); R.donA -= k; R.donG += k; this.di(`usa el counter ${this.nom(c)}`, r, 'co', 'counter'); this.saca(c); this.aire.add(c); await this.lanza(c, 'counter', { limbo: 1 }); if (!this.sitio(c)) this.pon(c, 'basura'); this.aire.delete(c); } else { const n = this.counterDe(c); this.pon(c, 'basura'); this.mod(b.a, { p: n }, 'b', r); this.di(`counter +${MIL(n)} con ${this.nom(c)}`, r, 'co', 'counter'); } await this.cambia();
     }
-    if (!sigue()) return fin(); const at = this.poder(a), df = this.poder(b.a), t2 = b.a; b.paso = 'daño'; await this.cambia();
-    if (at < df) this.di(`el ataque falla (${MIL(at)} contra ${MIL(df)})`, l); else if (t2 === R.lider) await this.dano(r, this.tiene(a, 'doble') ? 2 : 1, this.tiene(a, 'destierro'), a); else await this.ko(t2, 'b', a); await fin();
+    if (!sigue()) return fin(); const at = this.poder(a), df = this.poder(b.a), t2 = b.a; b.paso = 'daño'; b.r = at >= df ? 1 : 0; await this.cambia();
+    // El resultado del golpe se enseña antes de aplicarlo: quien ataca lo resuelve
+    if (!this.jug[l].ia) await this.pide(l, { k: 'resolver', texto: b.r ? 'El ataque impacta' : 'La defensa aguanta' }, z => z === true); this.di(b.r ? `el atacante gana: ${MIL(at)} contra ${MIL(df)}` : `el defensor aguanta: ${MIL(at)} contra ${MIL(df)}`, l, 'vs');
+    if (!b.r) { /* no pasa nada */ } else if (t2 === R.lider) await this.dano(r, this.tiene(a, 'doble') ? 2 : 1, this.tiene(a, 'destierro'), a); else await this.ko(t2, 'b', a); await fin();
   }
   // La vida perdida se le enseña siempre a quien la pierde, tenga Trigger o no
   async ensena(l, c, texto) { if (!this.jug[l].ia) await this.pide(l, { k: 'ver', p: 'vida', texto, cartas: [{ u: c.u, n: c.n }] }, z => z === true); }
@@ -250,8 +255,8 @@ export class Partida {
     const p = this.j[l]; for (let i = 0; i < n; i++) { let salva = 0; for (const s of this.enMesa(l)) for (const [k, a] of this.ef(s)[3].entries()) if (!salva && a.k[0] === 'salvarVida' && this.disponible(s, a, k) && await this.si(l, `¿Evitar el daño? ${dilo(a.c)} (${this.nom(s)})`, s, { p: 'salvar', c: a.c, v: p.vida.length ? 4 : 9 })) { await this.paga(a.c, s); this.di(`${this.nom(s)} evita el daño`, l); salva = 1; } if (salva) continue;
       if (!p.vida.length) this.acaba(1 - l, 'vidas'); const c = p.vida[0];
       if (destierro) { await this.ensena(l, c, 'Vida desterrada: va a tu descarte y su Trigger no se puede usar'); this.pon(c, 'basura'); this.di(`pierde una vida desterrada: ${this.nom(c)}`, l); } else {
-        const tr = this.ef(c)[3].some(a => a.k.includes('trig') && a.l.length); this.di('pierde una vida', l); await this.avisa('alDano', null, l);
-        if (tr && await this.si(l, `¡Trigger! ${this.nom(c)}: ${dilo(this.ef(c)[3].filter(a => a.k.includes('trig')).flatMap(a => [...(a.c || []), ...a.l])) }. ¿Lo usas o te la quedas en la mano?`, c, { p: 'trigger', cartas: [{ u: c.u, n: c.n }], bot: ['Usar', 'A la mano'] })) { this.di(`usa el Trigger de ${this.nom(c)}`, l); this.saca(c); this.aire.add(c); await this.lanza(c, 'trig', { limbo: 1 }); if (!this.sitio(c)) this.pon(c, 'basura'); this.aire.delete(c); } else { if (!tr && this.sitio(c) === 'vida') await this.ensena(l, c, 'No tiene Trigger: va a tu mano'); this.pon(c, 'mano'); }
+        const tr = this.ef(c)[3].some(a => a.k.includes('trig') && a.l.length); this.di(`pierde una vida (quedan ${p.vida.length - 1})`, l, 'vi'); await this.avisa('alDano', null, l);
+        if (tr && await this.si(l, `¡Trigger! ${this.nom(c)}: ${dilo(this.ef(c)[3].filter(a => a.k.includes('trig')).flatMap(a => [...(a.c || []), ...a.l])) }. ¿Lo usas o te la quedas en la mano?`, c, { p: 'trigger', cartas: [{ u: c.u, n: c.n }], bot: ['Usar', 'A la mano'] })) { this.di(`usa el Trigger de ${this.nom(c)}`, l, 'tr', 'trig'); this.saca(c); this.aire.add(c); await this.lanza(c, 'trig', { limbo: 1 }); if (!this.sitio(c)) this.pon(c, 'basura'); this.aire.delete(c); } else { if (!tr && this.sitio(c) === 'vida') await this.ensena(l, c, 'No tiene Trigger: va a tu mano'); this.pon(c, 'mano'); }
       } await this.cambia(); if (por && this.sitio(por)) await this.lanza(por, 'dano', { pregunta: true }); if (!this.nivel) await this.vacia(); }
   }
   /* ---------- Turnos ---------- */
@@ -263,10 +268,10 @@ export class Partida {
   async juegaTurno(sigue) {
     const l = this.activo, p = this.j[l]; if (!sigue) { this.turno++; this.fase = 'refresco'; p.no = {}; this.limpia(m => m.d === 'i' && m.q === l);
     for (const c of this.enMesa(l)) { p.donA += c.don; c.don = 0; if (c.dormida) c.dormida = 0; else c.g = 0; } { const q = Math.min(p.donG, p.donDor); p.donA += p.donG - q; p.donG = q; p.donDor = 0; } this.di(`Turno ${this.turno}: ${p.nombre}`, l); if (this.max && this.turno > this.max) this.acaba(this.j[0].vida.length >= this.j[1].vida.length ? 0 : 1, 'turnos');
-    for (const c of this.enMesa(l)) await this.lanza(c, 'inicio', { pregunta: true }); if (this.turno > 1) this.roba(l, 1); this.masDon(l, this.turno === 1 ? 1 : 2); this.fase = 'principal'; if (p.donGira) { const k = Math.min(p.donGira, p.donA); p.donA -= k; p.donG += k; p.donGira = 0; if (k) this.di(`gira ${k} DON!!`, l); } await this.vacia(); await this.cambia(); }
+    for (const c of this.enMesa(l)) await this.lanza(c, 'inicio', { pregunta: true }); if (this.turno > 1) { this.roba(l, 1); this.di('roba 1', l, 'ro'); } { const k = this.masDon(l, this.turno === 1 ? 1 : 2); if (k) this.di(`recibe ${k} DON!!`, l, 'do'); } this.fase = 'principal'; if (p.donGira) { const k = Math.min(p.donGira, p.donA); p.donA -= k; p.donG += k; p.donGira = 0; if (k) this.di(`gira ${k} DON!!`, l); } await this.vacia(); await this.cambia(); }
     for (let i = 0; i < 500; i++) {
       const r = await this.pide(l, () => this.acciones(l), (x, a) => x && (x.t === 'fin' || x.t === 'jugar' && a.jugar.includes(x.u) || x.t === 'act' && a.act.some(y => y[0] === x.u && y[1] === x.i) || x.t === 'atacar' && a.atacar[x.u]?.includes(x.a) || x.t === 'don' && Number.isInteger(x.n) && x.n > 0 && x.n <= a.don && this.enMesa(l).some(c => c.u === x.u && this.clase(c) !== 'S'))); if (r.t === 'fin') break; const c = this.cartas.get(r.u);
-      if (r.t === 'jugar') await this.juega(c); else if (r.t === 'don') { p.donA -= r.n; c.don += r.n; this.di(`da ${r.n} DON!! a ${this.nom(c)}`, l); } else if (r.t === 'atacar') await this.ataca(c, this.cartas.get(r.a)); else await this.hace(c, this.ef(c)[3][r.i], r.i, { ya: true }); await this.vacia();
+      if (r.t === 'jugar') await this.juega(c); else if (r.t === 'don') { p.donA -= r.n; c.don += r.n; this.di(`da ${r.n} DON!! a ${this.nom(c)}`, l, 'do'); } else if (r.t === 'atacar') await this.ataca(c, this.cartas.get(r.a)); else await this.hace(c, this.ef(c)[3][r.i], r.i, { ya: true }); await this.vacia();
     }
     this.fase = 'final'; if (p.no.manoHasta && p.mano.length > p.no.manoHasta) for (const y of await this.elige(l, p.mano, { texto: `Descarta hasta quedarte con ${p.no.manoHasta} cartas`, min: p.mano.length - p.no.manoHasta, max: p.mano.length - p.no.manoHasta, p: 'coste' })) this.pon(y, 'basura'); for (const c of this.enMesa(l)) await this.lanza(c, 'fin'); for (const c of this.enMesa(1 - l)) await this.lanza(c, 'finrival'); for (const e of this.alFin.splice(0)) await this.ops(e.l, e.x); await this.vacia();
     this.limpia(m => m.d === 't' || m.d === 'b' || m.d === 'f' && m.q !== l || m.d === 'n' && m.q === l && m.tn < this.turno); this.sinBloq = null; p.no = {}; if (this.extra === l) this.extra = null; else this.activo = 1 - l; await this.cambia();
@@ -281,9 +286,9 @@ export class Partida {
   }
   /* ---------- Lo que ve cada jugador: la mano, el mazo y las vidas del otro no salen ---------- */
   vista(l) {
-    const c1 = c => c && { u: c.u, n: c.n, g: c.g, don: c.don, p: 'LC'.includes(this.clase(c)) ? this.poder(c) : 0, c: this.coste(c), k: [...this.claves(c)], ...(c.t === this.turno && this.clase(c) === 'C' && { nv: 1 }) };
+    const c1 = c => c && { u: c.u, n: c.n, g: c.g, don: c.don, p: 'LC'.includes(this.clase(c)) ? this.poder(c) : 0, c: this.coste(c), k: [...this.claves(c)], ...('LC'.includes(this.clase(c)) && this.poderBase(c) !== this.dat(c)[3] && { b: this.poderBase(c) }), ...(c.dormida && { z: 1 }), ...(c.t === this.turno && this.clase(c) === 'C' && { nv: 1 }) };
     const j = this.j.map((p, i) => ({ nombre: p.nombre, lider: c1(p.lider), campo: p.campo.map(c1), esc: c1(p.esc), mano: i === l ? p.mano.map(c => ({ u: c.u, n: c.n, c: this.costeMano(c) })) : p.mano.length, vida: p.vida.map(c => c.v ? { n: c.n } : 0), mazo: p.mazo.length, basura: p.basura.map(c => ({ u: c.u, n: c.n })), donA: p.donA, donG: p.donG, donMazo: p.donMazo }));
-    return { yo: l, j, turno: this.turno, activo: this.activo, fase: this.fase, espera: this.espera, batalla: this.batalla && { de: this.batalla.de.u, a: this.batalla.a.u, paso: this.batalla.paso, at: this.poder(this.batalla.de), df: this.poder(this.batalla.a) }, limbo: [...this.aire].filter(c => !this.sitio(c)).map(c => ({ u: c.u, n: c.n })).at(-1) || null, log: this.log.slice(-40), fin: this.fin, dados: this.dados };
+    return { yo: l, j, turno: this.turno, activo: this.activo, fase: this.fase, espera: this.espera, batalla: this.batalla && { de: this.batalla.de.u, a: this.batalla.a.u, paso: this.batalla.paso, at: this.poder(this.batalla.de), df: this.poder(this.batalla.a), ...(this.batalla.r != null && { r: this.batalla.r }) }, limbo: [...this.aire].filter(c => !this.sitio(c)).map(c => ({ u: c.u, n: c.n })).at(-1) || null, log: this.log.slice(-40), fin: this.fin, dados: this.dados };
   }
 }
 /* ---------- Efectos en español, para que se entienda qué se pregunta ---------- */

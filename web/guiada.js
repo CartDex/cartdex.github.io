@@ -27,10 +27,10 @@ export function consejo(p, v, G) {
     case 'opcion': return 'Quien empieza tiene menos DON!! en su primer turno. Para aprender, pulsa «Empezar yo».';
     case 'mulligan': return 'Estas son tus 5 primeras cartas. El número de arriba a la izquierda es lo que cuestan. Si no tienes ninguna barata, puedes cambiarlas todas una vez.';
     case 'turno': {
-      if (p.jugar.length && !h('jugar')) return 'Tu turno. Los DON!! son tu dinero: cada turno recibes más. Toca una carta iluminada de tu mano y pulsa «Jugar».';
+      if (p.jugar.length && !h('jugar')) return 'Tu turno. Los DON!! son tu dinero: cada turno recibes más. Toca una carta iluminada de tu mano para jugarla.';
       const at = Object.keys(p.atacar).length;
       if (at && p.don && !h('don')) return 'Te sobran DON!!. Si se los das a una carta, gana 1.000 de poder este turno. Toca un DON!! y luego tu líder.';
-      if (at && !h('atacar')) return 'Ahora ataca: toca tu líder, pulsa «Atacar» y elige al líder rival. Si tu poder es igual o mayor que el suyo, le das.';
+      if (at && !h('atacar')) return 'Ahora ataca: toca tu líder, luego al líder rival, y confirma. Si tu poder es igual o mayor que el suyo, le das.';
       if (p.jugar.length) return 'Aún puedes jugar otra carta. También puedes guardarte DON!! para usar eventos de Counter cuando te ataquen.';
       if (at) return 'Todavía puedes atacar con las cartas que no estén giradas. Quien ataca se queda girado hasta tu próximo turno.';
       return v.turno <= 2 ? 'En el primer turno nadie puede atacar. Pulsa «Terminar turno».' : 'No te queda nada más que hacer. Pulsa «Terminar turno».';
@@ -39,6 +39,7 @@ export function consejo(p, v, G) {
     case 'counter': return p.at < p.df ? 'Tu defensa ya es mayor que el ataque, así que no te da. Pulsa «Terminar counters».' : p.ops.length ? 'Puedes descartar cartas de tu mano que lleven «Counter» para subir tu defensa. Si no merece la pena, déjate dar: la vida que pierdes va a tu mano.' : 'No tienes counters. No pasa nada: la vida que pierdes va a tu mano como una carta más.';
     case 'si': return p.p === 'vida' ? 'Has perdido una vida, y esa carta va a tu mano. Cuando te quedes sin vidas, el siguiente golpe a tu líder te hace perder.' : p.p === 'trigger' ? '¡Suerte! Esta carta tiene «Trigger»: puedes usar su efecto gratis en lugar de quedártela en la mano.' : 'Una carta te ofrece usar su efecto. Léelo y decide: no es obligatorio.';
     case 'elegir': return 'Un efecto te pide elegir cartas. Toca las que estén iluminadas y confirma.';
+    case 'resolver': return 'Aquí ves cómo acaba el golpe: si el ataque iguala o supera a la defensa, da.';
     default: return 'Lee lo que pone y pulsa el botón para seguir.';
   }
 }
