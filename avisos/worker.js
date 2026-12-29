@@ -27,7 +27,9 @@ export default {
     // Solo si acaba de escribir de verdad
     const c = prueba ? {} : (await chat.json()).fields || {}; if (!prueba && (!c[p[0] === yo ? 'ma' : 'mb']?.stringValue || !(Date.now() - Date.parse(c.t?.timestampValue) < RATO))) return di(409, { mal: 'sin mensaje' });
     const l = ((await avisos.json()).fields?.l?.arrayValue?.values || []).map(v => v.stringValue).filter(sirve).slice(0, 5);
-    const n = await Promise.all(l.map(async e => { try { return (await fetch(e, { method: 'POST', headers: { authorization: await firma(k, new URL(e).origin), ttl: '86400', urgency: 'high', topic: 'mensajes' }, body: new Uint8Array(0) })).ok; } catch { return false; } }));
-    return di(200, { n: n.filter(Boolean).length });
+    const n = await Promise.all(l.map(async e => { try { return (await fetch(e, { method: 'POST', headers: { authorization: await firma(k, new URL(e).origin), ttl: '86400', urgency: 'high', topic: 'mensajes' }, body: new Uint8Array(0) })).status; } catch { return 0; } }));
+    const bien = n.filter(s => s >= 200 && s < 300).length;
+    // En la prueba se dice qué ha contestado cada sitio, para saber dónde se pierde
+    return di(200, prueba ? { n: bien, r: l.map((e, i) => [new URL(e).hostname, n[i]]) } : { n: bien });
   }
 };
