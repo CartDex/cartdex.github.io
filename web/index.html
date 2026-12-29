@@ -56,6 +56,12 @@
     <div class="cabeza"><button class="redondo" data-volver aria-label="Volver"><svg class="i" aria-hidden="true"><use href="#i-volver"/></svg></button><h1 id="emp-t">Empezar</h1></div>
     <div id="empezar"></div>
   </section>
+  <section id="v-sellado" hidden>
+    <div class="cabeza"><h1>Sellado</h1><button class="redondo b-lupa" data-ir="buscar" aria-label="Buscar cartas"><svg class="i" aria-hidden="true"><use href="#i-buscar"/></svg></button></div>
+    <div class="idioma" id="s-modo"><button data-lado="" aria-pressed="true">Catálogo</button><button data-lado="mio" aria-pressed="false">Lo mío</button></div>
+    <div id="s-filtros"><label class="lupa"><svg class="i" aria-hidden="true"><use href="#i-buscar"/></svg><input id="s-q" type="search" placeholder="Caja OP18, mazo Zoro…" autocomplete="off" aria-label="Buscar producto sellado"></label><div class="s-sel"><select id="s-idioma" aria-label="Idioma"><option value="">Todos los idiomas</option><option value="EN">Inglés</option><option value="JP">Japonés</option><option value="Asia">Asia (inglés)</option></select><select id="s-orden" aria-label="Ordenar"><option value="nuevo">Más nuevos</option><option value="caro">Más caros</option><option value="barato">Más baratos</option><option value="nombre">Nombre</option></select></div><div id="s-clases" class="tipos"></div></div>
+    <div id="tienda"></div>
+  </section>
   <section id="v-mazos" hidden>
     <div class="cabeza" id="maz-cab"><h1>Mazos</h1><div class="idioma" id="maz-idioma"></div><button class="redondo b-lupa" data-ir="buscar" aria-label="Buscar cartas"><svg class="i" aria-hidden="true"><use href="#i-buscar"/></svg></button></div>
     <div id="mazos"></div>
@@ -63,13 +69,12 @@
   <section id="v-buscar" hidden>
     <div class="cabeza"><h1>Buscar</h1><div class="idioma" id="q-idioma"></div></div>
     <label class="lupa"><svg class="i" aria-hidden="true"><use href="#i-buscar"/></svg><input id="q" type="search" placeholder="Nombre o código" autocomplete="off" aria-label="Buscar carta"></label>
-    <div class="idioma" id="q-modo"><button aria-pressed="true">Cartas</button><button data-sello="1" aria-pressed="false">Sellado</button></div>
     <div id="resultados"></div><p id="fecha"></p>
   </section>
 </main>
 <div id="toast" role="status" hidden></div>
 <div id="combate" role="region" aria-label="Combate" hidden></div>
-<nav><b class="marca">Cart<i>Dex</i></b><button data-v="escanear" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-escanear"/></svg>Escanear</button><button data-v="coleccion"><svg class="i" aria-hidden="true"><use href="#i-coleccion"/></svg>Colección</button><button data-v="portafolio"><svg class="i" aria-hidden="true"><use href="#i-portafolio"/></svg>Portafolio</button><button data-v="mazos"><svg class="i" aria-hidden="true"><use href="#i-mazos"/></svg>Mazos</button><button data-v="buscar"><svg class="i" aria-hidden="true"><use href="#i-buscar"/></svg>Buscar</button><button id="b-combate"><svg class="i" aria-hidden="true"><use href="#i-combate"/></svg>Combate</button><span id="yo"><button class="pri" id="b-entrar" data-acceso>Entrar</button><button id="b-yo" aria-label="Mi perfil"></button><button id="b-ajustes2" aria-label="Ajustes"><svg class="i" aria-hidden="true"><use href="#i-ajustes"/></svg></button></span></nav>
+<nav><b class="marca">Cart<i>Dex</i></b><button data-v="escanear" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-escanear"/></svg>Escanear</button><button data-v="coleccion"><svg class="i" aria-hidden="true"><use href="#i-coleccion"/></svg>Colección</button><button data-v="portafolio"><svg class="i" aria-hidden="true"><use href="#i-portafolio"/></svg>Portafolio</button><button data-v="sellado"><svg class="i" aria-hidden="true"><use href="#i-caja"/></svg>Sellado</button><button data-v="mazos"><svg class="i" aria-hidden="true"><use href="#i-mazos"/></svg>Mazos</button><button data-v="buscar"><svg class="i" aria-hidden="true"><use href="#i-buscar"/></svg>Buscar</button><button id="b-combate"><svg class="i" aria-hidden="true"><use href="#i-combate"/></svg>Combate</button><span id="yo"><button class="pri" id="b-entrar" data-acceso>Entrar</button><button id="b-yo" aria-label="Mi perfil"></button><button id="b-ajustes2" aria-label="Ajustes"><svg class="i" aria-hidden="true"><use href="#i-ajustes"/></svg></button></span></nav>
 <script>if(matchMedia("(min-width:900px)").matches)for(var v of["escanear","coleccion"]){var s=v=="coleccion",n=document.querySelector("nav [data-v="+v+"]");document.getElementById("v-"+v).hidden=!s;s?n.setAttribute("aria-current","page"):n.removeAttribute("aria-current")}</script>
 <dialog id="ficha"></dialog>
 <dialog id="acceso" aria-label="Entrar en CartDex"><div class="cab"><h2>Entra en CartDex</h2><button data-cerrar aria-label="Cerrar"><svg class="i" aria-hidden="true"><use href="#i-cerrar"/></svg></button></div><p>Para guardar cartas, portafolios y mazos necesitas una cuenta. Es gratis y los tendrás en todos tus dispositivos.</p><div class="idioma" id="acceso-modo"><button type="button" data-modo="entrar">Iniciar sesión</button><button type="button" data-modo="crear">Crear cuenta</button></div>

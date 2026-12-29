@@ -94,7 +94,7 @@ const cartera = id => mis.carteras.find(c => c.id === id) || mis.carteras[0];
 const enCartera = id => mis.carteras.reduce((s, c) => s + c.cartas.reduce((t, x) => t + (x.id === id ? x.n : 0), 0), 0);
 const poseidas = () => new Set([...mis.album, ...mis.carteras.flatMap(c => c.cartas.map(x => x.id)), ...mis.graduadas.map(x => x.id)]);
 function escribir() { if (!libre()) return; previo = JSON.stringify(mis); try { localStorage.setItem(CLAVE, previo); } catch { alert('El navegador no deja guardar datos. ¿Estás en modo incógnito?'); } }
-const pintar = () => { dejarAvisos(); if (!$('#v-otra').hidden && paginaOtra === 'amigos') social?.pintar(); if (!$('#v-otra').hidden && paginaOtra === 'archivador') colector.pintarArchivador(); pintarPortafolio(); pintarColeccion(); mazos.pintar(); perfil.pintar(); };
+const pintar = () => { dejarAvisos(); colector.refresca(); if (!$('#v-otra').hidden && paginaOtra === 'amigos') social?.pintar(); if (!$('#v-otra').hidden && paginaOtra === 'archivador') colector.pintarArchivador(); pintarPortafolio(); pintarColeccion(); mazos.pintar(); perfil.pintar(); };
 // Añade un lote a un portafolio; si ya había uno igual, se suman
 function meter(k, y) {
   const x = k.cartas.find(m => m.id === y.id && m.estado === y.estado); if (!x) return k.cartas.push(y);
@@ -793,7 +793,7 @@ function irA(v) {
   $('#v-perfil').hidden = v !== 'perfil'; v === 'perfil' ? $('#b-yo').setAttribute('aria-current', 'page') : $('#b-yo').removeAttribute('aria-current');
   if (v === 'perfil' && !matchMedia('(min-width:900px)').matches) document.querySelector('nav [data-v=portafolio]').setAttribute('aria-current', 'page');
   $('#v-empezar').hidden = v !== 'empezar'; $('#v-otra').hidden = v !== 'otra'; if (v !== 'escanear' && flujo) apagar();
-  scrollTo(0, 0); if (v === 'mazos') mazos.pintar(); if (v === 'buscar') { buscar(); if (matchMedia('(hover:hover)').matches) $('#q').focus(); }
+  scrollTo(0, 0); if (v === 'mazos') mazos.pintar(); if (v === 'sellado') colector.tienda(); if (v === 'buscar') { buscar(); if (matchMedia('(hover:hover)').matches) $('#q').focus(); }
 }
 document.querySelector('nav').onclick = e => {
   const v = e.target.closest('[data-v]')?.dataset.v; if (!v) return;
@@ -878,10 +878,8 @@ function bienvenida() {
 $('#orden').onchange = pintarPortafolio;
 // Con el buscador vacío: las más valiosas en tu idioma
 const valiosas = () => { const t = poseidas(); return `<h2 class="sub">Las más valiosas</h2><div class="rejilla top">${cartas.filter(c => c.idioma === idiomaPref && c.img && c.seguro).sort((a, b) => b.precio - a.precio).slice(0, 24).map(c => cromo([c], t, true).replace('class="falta"', '')).join('')}</div>`; };
-let buscaSello = false; $('#q-modo').onclick = e => { const b = e.target.closest('button'); if (!b) return; buscaSello = !!b.dataset.sello; for (const o of $('#q-modo').children) o.setAttribute('aria-pressed', o === b); $('#q').placeholder = buscaSello ? 'Caja OP18, mazo Zoro…' : 'Nombre o código'; buscar(); };
 function buscar() {
   $('#q-idioma').innerHTML = [['EN', 'Inglés'], ['JP', 'Japonés']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join('');
-  if (buscaSello) return colector.buscarSellado($('#q').value);
   const p = sinTildes($('#q').value).split(' ').filter(Boolean);
   let r = p.join('').length < 2 ? [] : cartas.filter(c => p.every(x => c.busca.includes(x))).sort((a, b) => (b.idioma === idiomaPref) - (a.idioma === idiomaPref) || b.precio - a.precio);
   if (r.some(c => c.idioma === idiomaPref)) r = r.filter(c => c.idioma === idiomaPref || !c.idioma);
@@ -1084,7 +1082,7 @@ else if (location.hash.startsWith('#archivador=') && porId.size) colector.verArc
 else if (location.hash.startsWith('#perfil=')) perfil.desdeEnlace();
 else if (location.hash.startsWith('#sala=')) { const x = location.hash.slice(6); history.replaceState(null, '', location.pathname); combate.abrir(x); }
 else if (location.hash === '#combate') { history.replaceState(null, '', location.pathname); combate.abrir(); }
-else if (['#escanear', '#portafolio'].includes(location.hash)) { const v = location.hash.slice(1); history.replaceState(null, '', location.pathname); irA(v); }
+else if (['#escanear', '#portafolio', '#sellado'].includes(location.hash)) { const v = location.hash.slice(1); history.replaceState(null, '', location.pathname); irA(v); }
 else if (location.hash === '#empezar') { history.replaceState(null, '', location.pathname); empezar.abrir(); }
 else if (location.hash === '#avisos') { history.replaceState(null, '', location.pathname); vista = 'avisos'; pintarPortafolio(); irA('portafolio'); }
 else if (!social?.desdeEnlace() && !verLista()) {
