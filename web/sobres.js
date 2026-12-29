@@ -57,7 +57,10 @@ export function iniciarSobres(a) {
   function guarda() { if (a.quien()) { a.mis().sim = S; a.guardar(); } else try { localStorage.setItem(LOCAL, JSON.stringify(S)); } catch { /* sin sitio */ } }
   const bolsa = c => { if (!hechas.has(c)) hechas.set(c, bolsas(a.cartas(), rar, c)); return hechas.get(c); };
   const precio = (c, clase) => a.productos().find(p => p.idioma === 'EN' && p.set === c && p.clase === clase && (clase === 's' ? / Booster$/ : / Booster Box$/).test(p.nombre))?.precio || 0;
-  const total = () => quedan(S, Date.now()) + (S.x || 0), hayCaja = () => semana(hoy()) > (S.b || 0), suma = l => l.reduce((s, c) => s + (c.precio || 0), 0);
+  // La cuenta de administrador abre sin límite y sin gastar los sobres guardados
+  let admin = false; const sinTope = () => admin && !!a.quien();
+  function miraAdmin() { admin = false; const v = a.esAdmin?.(); v?.then(si => { admin = !!si; if (admin && dentro && pagina === 'inicio' && caja.querySelector('.so-ini')) pintar(); }).catch(() => {}); }
+  const total = () => sinTope() ? 99 : quedan(S, Date.now()) + (S.x || 0), hayCaja = () => sinTope() || semana(hoy()) > (S.b || 0), suma = l => l.reduce((s, c) => s + (c.precio || 0), 0);
   // Un sobre extra por acabar el reto del día y otro por ganar una partida de Combate
   function recoge() {
     const d = hoy(), v = a.reto(diaDe()), n = (v >= 10 && v % 10 > 0 ? 1 : 0) + (a.mis().partidas.some(p => p.g && p.o && numDia(diaDe(new Date(p.f))) === d) ? 1 : 0), ya = S.xd === d ? S.xn || 0 : 0;
@@ -97,8 +100,8 @@ export function iniciarSobres(a) {
       return `<div class="so-pag so-ini"><header><h1>Simulador de sobres</h1><p class="so-nota">Es un juego: las cartas de aquí no son reales y no se añaden a tu colección.</p></header>
         <div class="so-fila" role="group" aria-label="Elige colección">${sets.map(([c]) => `<button data-set="${c}" aria-pressed="${c === cod}" aria-label="${c}">${sobre(c)}</button>`).join('')}</div>
         <div class="so-elegida">${elegida()}</div>
-        <div class="so-acc"><button class="pri" data-s="anillo"${hay ? '' : ' disabled'}>Abrir un sobre</button><button data-s="caja"${hayCaja() ? '' : ' disabled'}>${hayCaja() ? 'Abrir la caja semanal' : 'Otra caja el lunes'}</button></div>
-        <div class="so-quedan"><span class="so-minis" aria-hidden="true">${[0, 1].map(i => `<i class="${i < n ? 'si' : ''}"></i>`).join('')}${S.x ? `<b>+${S.x}</b>` : ''}</span><span><b>${hay === 1 ? 'Te queda 1 sobre' : hay ? `Te quedan ${hay} sobres` : 'No te quedan sobres'}</b><small>${n < TOPE ? falta() : 'Tienes el máximo guardado'}</small></span></div>
+        <div class="so-acc"><button class="pri" data-s="anillo"${hay ? '' : ' disabled'}>Abrir un sobre</button><button data-s="caja"${hayCaja() ? '' : ' disabled'}>${sinTope() ? 'Abrir una caja' : hayCaja() ? 'Abrir la caja semanal' : 'Otra caja el lunes'}</button></div>
+        <div class="so-quedan"><span class="so-minis" aria-hidden="true">${[0, 1].map(i => `<i class="${i < n ? 'si' : ''}"></i>`).join('')}${S.x ? `<b>+${S.x}</b>` : ''}</span><span><b>${sinTope() ? 'Sobres ilimitados' : hay === 1 ? 'Te queda 1 sobre' : hay ? `Te quedan ${hay} sobres` : 'No te quedan sobres'}</b><small>${sinTope() ? 'Solo en tu cuenta de administrador' : n < TOPE ? falta() : 'Tienes el máximo guardado'}</small></span></div>
         <div class="so-menu"><button data-s="album">${ico('archivador')}<b>Álbum del simulador</b><small data-pts>${S['p:' + cod] || 0} puntos de ${esc(cod)}</small></button><button data-s="amigos">${ico('amigos')}<b>A ciegas con amigos</b><small>${S.k === hoy() ? 'Hecho. Mañana hay otra' : 'Llévate una carta de su sobre'}</small></button><button data-s="records">${ico('medalla')}<b>Tus récords</b><small>${S.n || 0} sobres abiertos</small></button><button data-s="suerte">${ico('ayuda')}<b>Probabilidades</b><small>Qué puede salir en cada sobre</small></button></div>
         <p class="so-nota">Consigue un sobre extra al día con el reto diario y otro ganando una partida en Combate. Los sobres nunca se compran.</p></div>`;
     },
@@ -117,7 +120,7 @@ export function iniciarSobres(a) {
       return `<div class="so-pag so-fin"><h1>${k ? 'Tu caja del simulador' : 'Tu sobre del simulador'}</h1><button class="so-estrella" data-carta="${top.id}"><span class="so-halo" aria-hidden="true"></span>${carta(top, 1000)}<span>${rotulo(top)}</span></button><div class="so-cuentas"><span><small>En la vida real valdrían</small><b data-cuenta="${v}">${eur(v)}</b></span><span><small>${k ? 'La caja cuesta' : 'El sobre cuesta'}</small><b>${coste ? eur(coste) : 'Sin precio'}</b></span></div>
         ${coste ? `<p class="so-nota">${v >= coste ? 'Esta vez habría salido a cuenta. No es lo normal.' : `Habrías perdido ${eur(coste - v)}. Es lo más habitual al abrir ${k ? 'cajas' : 'sobres'}.`}</p>` : ''}${k ? `<p class="so-nota">Las mejores de ${l.length} cartas. El resto también está en tu álbum.</p>` : ''}
         <div class="so-rej">${ver.filter(c => c !== top).map((c, i) => `<button style="--n:${Math.min(i, 24)}" data-carta="${c.id}">${carta(c)}<small>${ap.nuevas.has(c.id) ? '<b>Nueva</b> ' : ''}${c.precio ? eur(c.precio) : ''}</small></button>`).join('')}</div>
-        <div class="so-acc">${!k && total() ? '<button class="pri" data-s="anillo">Abrir otro</button>' : ''}<button data-s="comparte">${ico('compartir')}Compartir la mejor</button><button data-s="inicio">Volver</button></div></div>`;
+        <div class="so-acc">${!k && total() ? '<button class="pri" data-s="anillo">Abrir otro</button>' : k && hayCaja() ? '<button class="pri" data-s="caja">Abrir otra caja</button>' : ''}<button data-s="comparte">${ico('compartir')}Compartir la mejor</button><button data-s="inicio">Volver</button></div></div>`;
     },
     album() {
       const b = bolsa(cod), [y, z] = avance(cod), pts = S['p:' + cod] || 0;
@@ -172,7 +175,7 @@ export function iniciarSobres(a) {
   // carga() antes de cada cambio: la sincronización puede haber traído datos nuevos mientras tanto
   function empieza() {
     carga(); if (!total()) return ve('inicio'); const l = reparte(bolsa(cod)), nuevas = new Set(l.filter(c => !S['c' + c.id]).map(c => c.id)), coste = precio(cod, 's');
-    gasta(S, Date.now()); apunta(l, cod, coste); guarda(); // se guarda antes de abrirlo: recargar no cambia lo que toca
+    if (!sinTope()) gasta(S, Date.now()); apunta(l, cod, coste); guarda(); // se guarda antes de abrirlo: recargar no cambia lo que toca
     const lista = cargadas(l, 1000); ap = { l, cod, coste, nuevas, lista, i: 0, girada: false }; ve('sobre'); if (nivel(l.at(-1)) >= 4) suena('trigger');
   }
   function rasgable() { const s = caja.querySelector('.so-abre'); let x0 = null; s.onpointerdown = e => { x0 = e.clientX; try { s.setPointerCapture(e.pointerId); } catch { /* da igual */ } }; s.onpointermove = e => { if (x0 == null) return; const p = Math.min(1, Math.abs(e.clientX - x0) / (s.clientWidth * .55)); s.style.setProperty('--ras', p); if (p === 1) { x0 = null; rasga(); } }; s.onpointerup = s.onpointercancel = () => { x0 = null; s.style.setProperty('--ras', 0); }; }
@@ -184,7 +187,7 @@ export function iniciarSobres(a) {
   }
   // La caja semanal: sale la caja, se destapa y los 24 sobres se abren uno a uno. Todo queda guardado desde el principio
   function abreCaja() {
-    carga(); if (!hayCaja()) return; const coste = precio(cod, 'c'), nuevas = new Set(), sobres = reparteCaja(bolsa(cod)); S.b = semana(hoy());
+    carga(); if (!hayCaja()) return; const coste = precio(cod, 'c'), nuevas = new Set(), sobres = reparteCaja(bolsa(cod)); if (!sinTope()) S.b = semana(hoy());
     for (const s of sobres) { for (const c of s) if (!S['c' + c.id]) nuevas.add(c.id); apunta(s, cod, coste / 24); } guarda();
     ap = { l: sobres[0], sobres, todas: sobres.flat(), p: 0, cod, coste, nuevas, caja: true, i: 0, girada: false }; ap.lista = cargadas(ap.l, 1000); ve('caja24'); suena('robar');
   }
@@ -222,7 +225,7 @@ export function iniciarSobres(a) {
     if (d.sobre) { if (Date.now() - movido < 250) return; let dif = (-45 * d.sobre - ang) % 360; if (dif > 180) dif -= 360; if (dif < -180) dif += 360; return Number(d.sobre) === delante() ? toma() : gira(ang + dif); }
     const s = d.s || e.target.closest('[data-s]')?.dataset.s; if (!s) return;
     if (s === 'salir') return history.state?.sobres ? history.back() : cerrar(); if (s === 'sonido') { cambiaSonido(); b.outerHTML = `<button data-s="sonido" aria-label="${conSonido() ? 'Quitar el sonido' : 'Poner el sonido'}">${ico(conSonido() ? 'sonido' : 'mudo')}</button>`; return; }
-    if (s === 'entrar') return a.pedirCuenta(() => { carga(); pintar(); buscaAmigos(); }); if (s === 'este') return toma(); if (s === 'destapa') return destapa(); if (s === 'otro') return siguiente(); if (s === 'salta') return salta(); if (s === 'rasga') return rasga(); if (s === 'sigue') return sigue(); if (s === 'todas') return ve('fin'); if (s === 'caja') return abreCaja(); if (s === 'comparte') return comparte();
+    if (s === 'entrar') return a.pedirCuenta(() => { carga(); pintar(); miraAdmin(); buscaAmigos(); }); if (s === 'este') return toma(); if (s === 'destapa') return destapa(); if (s === 'otro') return siguiente(); if (s === 'salta') return salta(); if (s === 'rasga') return rasga(); if (s === 'sigue') return sigue(); if (s === 'todas') return ve('fin'); if (s === 'caja') return abreCaja(); if (s === 'comparte') return comparte();
     if (s === 'inicio' && ap?.caja && pagina !== 'fin' && ['caja24', 'sobre', 'cartas'].includes(pagina)) avisar('El resto de la caja ya está en tu álbum del simulador'); if (s === 'amigos') { ve('amigos'); return buscaAmigos(); } if (s === 'inicio') { carga(); recoge(); } if (s === 'anillo' && !total()) return ve('inicio'); ve(s);
   });
   caja.addEventListener('keydown', e => { if (pagina === 'anillo' && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); gira(ang + (e.key === 'ArrowLeft' ? 45 : -45)); } });
@@ -236,7 +239,7 @@ export function iniciarSobres(a) {
       if (!sets.length) { const m = new Map(); for (const c of a.cartas()) if (c.idioma === 'EN' && /^(OP|EB)\d\d[^:]*:/.test(c.set)) { const k = c.set.split(':')[0]; if (!m.has(k) || c.set.length < m.get(k).length) m.set(k, c.set); } const n = c => -Math.max(...a.cartas().filter(y => y.idioma === 'EN' && y.set.startsWith(c + ':')).slice(0, 9).map(y => y.id)); sets = [...m].filter(([c]) => { const b = bolsa(c); return b.C.length >= 7 && (b.UC.length >= 3 || b.C.length >= 10) && b.R.length >= 2; }).map(x => [n(x[0]), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]); }
       if (!sets.length) throw 0; if (!sets.some(x => x[0] === cod)) cod = sets[0][0];
     } catch { if (dentro) caja.innerHTML = `${arriba()}<p class="so-carga">No se han podido cargar los sobres. Comprueba la conexión y vuelve a entrar.</p>`; return; }
-    if (!dentro) return; carga(); recoge(); pintar();
+    if (!dentro) return; carga(); recoge(); pintar(); miraAdmin();
     if (!localStorage.getItem('op-sim-visto')) { a.ficha.innerHTML = `<div class="cab"><h2>Esto es un juego</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><p>Las cartas que saques aquí <b>no son reales</b>, no se añaden a tu colección y no suman nada a lo que vale.</p><p>Tienes 2 sobres al día y una caja a la semana. Todo es gratis y nunca se podrá pagar por abrir más.</p><div class="acc"><button class="pri" data-cerrar>Entendido</button></div>`; a.ficha.onclick = a.comunes; a.mostrar(); localStorage.setItem('op-sim-visto', '1'); }
   }
   function cerrar() { dentro = false; vez++; removeEventListener('deviceorientation', alInclinar); mira = false; document.documentElement.classList.remove('en-sobres', 'anima'); setTimeout(() => { if (!dentro) { caja.hidden = true; caja.innerHTML = ''; } }, 420); }
