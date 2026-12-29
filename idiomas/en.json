@@ -2667,5 +2667,17 @@
 "El torneo está completo":"The tournament is full",
 "No se ha podido apuntar en el torneo: hazlo a mano desde el cuadro":"The result couldn't be saved to the tournament: enter it by hand from the bracket",
 "En los torneos guardamos el nombre que pones, los participantes y los resultados. Los puede ver quien tenga el código, hasta que quien organiza borre el torneo. Si borras tu cuenta, se borran los torneos que organizas y tu nombre desaparece de los demás.":"For tournaments we store the name you enter, the participants and the results. Anyone with the code can see them until the organiser deletes the tournament. If you delete your account, tournaments you organise are deleted and your name disappears from the others.",
-"Pulsad los dos «Jugar» y la partida empieza sola. Se usa el mazo que tengas equipado.":"Both press “Play” and the game starts by itself. You'll use your equipped deck."
+"Pulsad los dos «Jugar» y la partida empieza sola. Se usa el mazo que tengas equipado.":"Both press “Play” and the game starts by itself. You'll use your equipped deck.",
+"Avisos en este dispositivo":"Notifications on this device",
+"Activados. Te avisa cuando te escriben, aunque tengas CartDex cerrada.":"On. You'll be notified when someone writes to you, even with CartDex closed.",
+"Recibe un aviso cuando te escriban, aunque tengas CartDex cerrada. No enseña el nombre ni el mensaje.":"Get a notification when someone writes to you, even with CartDex closed. It doesn't show the name or the message.",
+"Quitar los avisos":"Turn off notifications",
+"Activar los avisos":"Turn on notifications",
+"Avisos quitados":"Notifications off",
+"Avisos activados":"Notifications on",
+"En iPhone, primero instala CartDex: pulsa Compartir y «Añadir a pantalla de inicio». Ábrela desde su icono y activa esto otra vez":"On iPhone, install CartDex first: tap Share and “Add to Home Screen”. Open it from its icon and turn this on again",
+"Este navegador no puede recibir avisos. Prueba con Chrome, y no en modo incógnito":"This browser can't receive notifications. Try Chrome, and not in incognito mode",
+"Las notificaciones están bloqueadas. Permítelas en los ajustes del navegador para esta página":"Notifications are blocked. Allow them in the browser settings for this page",
+"El navegador no ha podido activar los avisos. Prueba otra vez en un momento":"The browser couldn't turn on notifications. Try again in a moment",
+"Si activas los avisos del chat, guardamos la dirección de avisos de cada dispositivo, que pueden consultar tus amigos mutuos a través de la app. El aviso pasa por Cloudflare y por el servicio de tu navegador (Google, Apple, Mozilla o Microsoft) y no lleva nombres ni mensajes. Se borra al quitar los avisos, salir de la cuenta o desactivar el mercado.":"If you turn on chat notifications, we store each device's notification address, which your mutual friends can read through the app. The notification goes through Cloudflare and your browser's service (Google, Apple, Mozilla or Microsoft) and carries no names or messages. It is deleted when you turn notifications off, log out or turn off the market."
 }

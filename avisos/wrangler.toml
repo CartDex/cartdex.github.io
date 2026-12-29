@@ -1,0 +1,10 @@
+# Servicio de avisos de CartDex. Se instala con: node avisos/instalar.mjs
+name = "cartdex-avisos"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+send_metrics = false
+
+[vars]
+PROYECTO = "cartdex-4454e"

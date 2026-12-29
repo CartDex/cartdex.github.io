@@ -11,4 +11,10 @@ async function mirarPrecios() {
   await self.registration.showNotification(nuevos.length === 1 ? (d.en ? 'Price alert' : 'Aviso de precio') : `${nuevos.length} ${d.en ? 'price alerts' : 'avisos de precio'}`, { body: nuevos.slice(0, 4).map(linea).join('\n'), icon: 'icono-192.png', badge: 'icono-192.png', tag: 'precios', data: './#avisos' });
 }
 self.addEventListener('periodicsync', e => { if (e.tag === 'precios') e.waitUntil(mirarPrecios()); });
-self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then(async l => { const c = l[0]; if (c) { await c.focus(); return c.postMessage('avisos'); } return self.clients.openWindow(e.notification.data || './'); })); });
+// Mensaje nuevo en el chat del mercado: llega vacío, sin nombre ni texto. Con CartDex a la vista no hace falta avisar (en iPhone hay que enseñarlo siempre)
+self.addEventListener('push', e => e.waitUntil((async () => {
+  const l = await self.clients.matchAll({ type: 'window' }); if (l.some(c => c.visibilityState === 'visible') && !/iPhone|iPad|Macintosh(?!.*Chrome)/.test(navigator.userAgent)) return;
+  let en = false; try { en = (await (await (await caches.open(NOTAS)).match('./_push'))?.json())?.en; } catch { /* sin nota */ }
+  await self.registration.showNotification(en ? 'New message' : 'Mensaje nuevo', { body: en ? 'A friend has written to you on the CartDex market' : 'Un amigo te ha escrito en el mercado de CartDex', icon: 'icono-192.png', badge: 'icono-192.png', tag: 'mensajes', renotify: true, data: './#mensajes' });
+})()));
+self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then(async l => { const c = l[0]; if (c) { await c.focus(); return c.postMessage(e.notification.tag === 'mensajes' ? 'mensajes' : 'avisos'); } return self.clients.openWindow(e.notification.data || './'); })); });

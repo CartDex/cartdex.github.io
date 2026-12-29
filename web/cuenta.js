@@ -97,7 +97,7 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
   c.uidDe = async a => { const { F, db } = await c.preparar(); const s = await F.getDoc(F.doc(db, 'publicos', a)); return s.exists() ? String(s.data().uid) : ''; };
   c.borrarMercado = async () => {
     const { F, db, uid } = await c.nube(); try {
-      await F.deleteDoc(F.doc(db, 'mercado', uid)); for (const d of (await F.getDocs(F.collection(db, 'sigue', uid, 'a'))).docs) await F.deleteDoc(d.ref);
+      await F.deleteDoc(F.doc(db, 'avisos', uid)); await F.deleteDoc(F.doc(db, 'mercado', uid)); for (const d of (await F.getDocs(F.collection(db, 'sigue', uid, 'a'))).docs) await F.deleteDoc(d.ref);
       for (const d of (await F.getDocs(F.query(F.collection(db, 'chats'), F.where('p', 'array-contains', uid)))).docs) { const [mio, suyo] = d.data().p[0] === uid ? ['ma', 'mb'] : ['mb', 'ma']; if (!d.data()[suyo]) await F.deleteDoc(d.ref); else if (d.data()[mio]) await F.updateDoc(d.ref, { [mio]: '', t: F.serverTimestamp() }); }
     } catch (e) { throw traducir(e); }
   };

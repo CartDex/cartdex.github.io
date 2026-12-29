@@ -46,6 +46,13 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == uid && request.resource.data.keys().hasOnly(['z', 't'])
         && request.resource.data.z is string && request.resource.data.z.size() < 80000 && request.resource.data.t == request.time;
     }
+    // Dirección de avisos de cada dispositivo. La lee quien escribe, a través del servicio de avisos/
+    match /avisos/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || amigos(request.auth.uid, uid));
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid && request.resource.data.keys().hasOnly(['l', 't']) && request.resource.data.l is list
+        && request.resource.data.l.size() <= 5 && request.resource.data.l.join('').size() < 5000 && request.resource.data.t == request.time;
+    }
     // Un chat por pareja (uid menor_uid mayor). Cada persona solo puede escribir o borrar lo suyo: ma es de p[0] y mb de p[1]
     match /chats/{id} {
       function yo() { return request.auth.uid; }
