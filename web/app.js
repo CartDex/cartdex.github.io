@@ -981,7 +981,7 @@ const marcarLengua = () => document.querySelectorAll('[data-lengua]').forEach(b 
 marcarLengua(); document.addEventListener('click', e => { const l = e.target.closest?.('[data-lengua]')?.dataset.lengua; if (!l || l === document.documentElement.lang) return; localStorage.setItem('op-lengua', l); location.reload(); });
 $('#ayuda').onclick = () => { ajustes.close(); bienvenida(); };
 // Portada: lo primero que ve quien entra por primera vez. El texto está en la página; aquí se ponen las cartas y los precios de hoy
-function bienvenida() { document.documentElement.classList.add('portada'); scrollTo(0, 0); portadaDemo(); }
+function bienvenida() { document.documentElement.classList.add('en-portada'); scrollTo(0, 0); portadaDemo(); }
 function portadaDemo() {
   if (!cartas.length) return; const top = cartas.filter(c => c.idioma === 'EN' && c.id > 0 && c.img && c.seguro && !c.tipo && c.num && c.precio), nueva = [...new Set(top.map(c => codigoSet(c.set)).filter(s => /^OP/.test(s)))].sort().at(-1), l = top.filter(c => codigoSet(c.set) === nueva && c.num.startsWith(nueva)).sort((a, b) => b.precio - a.precio), c = l[0]; if (!c) return;
   $('#por-carta').innerHTML = `<div class="por-foco"><img src="${esc(fotoEn(c, 1000))}" alt=""><i></i></div><p><span><b>${esc(c.nombre)}</b><small>${c.num} · ${esc(etiqueta(c))}</small></span><strong>${eur(c.precio)}</strong></p>`;
@@ -992,7 +992,7 @@ function portadaDemo() {
   Promise.all([conFoto(sube.slice(0, 6), 2), conFoto(baja.slice(0, 6), 1)]).then(v => { $('#por-curva').innerHTML = v.flat().map(y => `<p><img src="${esc(fotoEn(y, 200))}" alt=""><span><b>${esc(y.nombre)}</b><small>${y.num}</small></span><span><b>${eur(y.precio)}</b><small>${signoPct(pct(y))}</small></span></p>`).join(''); });
   mazos.datos().then(d => { const m = d?.meta?.mazos.slice(0, 3).map(y => porId.get(preferida(y.l))).filter(y => y?.img); if (m?.length) $('#por-mazo').innerHTML = m.map(y => `<img src="${esc(fotoEn(y, 200))}" alt="" loading="lazy">`).join(''); }).catch(() => {});
 }
-$('#portada').onclick = e => { const v = e.target.closest('[data-por]')?.dataset.por; if (!v) return; localStorage.setItem('op-visto', '1'); document.documentElement.classList.remove('portada'); if (v === 'nuevo') { empezar.sencillo(true); return empezar.abrir(); } irA(v); };
+$('#portada').onclick = e => { const v = e.target.closest('[data-por]')?.dataset.por; if (!v) return; localStorage.setItem('op-visto', '1'); document.documentElement.classList.remove('en-portada'); if (v === 'nuevo') { empezar.sencillo(true); return empezar.abrir(); } irA(v); };
 $('#orden').onchange = pintarPortafolio;
 // Con el buscador vacío: las más valiosas en tu idioma
 const valiosas = () => { const t = poseidas(); return `<h2 class="sub">Las más valiosas</h2><div class="rejilla top">${cartas.filter(c => c.idioma === idiomaPref && c.img && c.seguro).sort((a, b) => b.precio - a.precio).slice(0, 24).map(c => cromo([c], t, true).replace('class="falta"', '')).join('')}</div>`; };
