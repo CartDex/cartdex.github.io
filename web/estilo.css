@@ -301,6 +301,7 @@ nav [data-v=escanear]{order:2}nav #b-combate{order:1}nav #yo{order:3}
 @media (min-width:900px){.portada .arte{width:min(62%,680px)}}
 @media (min-width:900px){#v-perfil{max-width:1240px;margin-inline:auto}}
 /* ---------- Repaso ---------- */
+.lengua{margin-top:18px!important}
 #ajustes .tema>b{display:block;margin:0 4px 8px;font-size:.88rem;font-weight:650;color:var(--suave)}#ajustes h3{margin:20px 4px 8px;font-size:.88rem;font-weight:650;color:var(--suave)}
 .grupo{background:var(--panel);border-radius:var(--r);overflow:hidden}.grupo:not(:has(>:not([hidden],p))){display:none}h3:has(+.grupo:not(:has(>:not([hidden],p)))){display:none}
 #ajustes .grupo>.opc,#ajustes .grupo>.rapido{margin:0;border-radius:0;box-shadow:none;background:none;border-bottom:1px solid var(--linea)}#ajustes .grupo>:last-child{border-bottom:0}#ajustes .grupo>p{margin:0;padding:0 16px 12px}#ajustes .grupo>p:empty{display:none}#ajustes #privacidad:not([hidden]){display:block;margin:16px 4px 0}

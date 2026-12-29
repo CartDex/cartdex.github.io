@@ -96,7 +96,7 @@ export function iniciarMazos(a) {
       const del = mio.map(([n, k]) => [n, Math.min(k, r.tipo.get(n) || 0)]).filter(x => x[1]), otras = mio.map(([n, k]) => [n, k - Math.min(k, r.tipo.get(n) || 0)]).filter(x => x[1]), aun = [...r.aun]; actual.faltan = [...(tengo.has(l) ? [] : [[l, 1]]), ...aun];
       return `${portada(l, '', `<p class="cuenta"><span><b>${r.comun}</b> / 50 del mazo meta</span><span>${aun.length ? `Te falta: unos ${eur(coste(aun))}` : '¡Lo tienes entero!'}</span></p>${barra(r.comun, 50)}`)}
         ${selEstilo(estilo, true)}${avisoLegal()}${tengo.has(l) ? '' : `<p class="aviso">No tienes este líder. Cuesta unos ${eur(barata(l))}.</p>`}
-        <p class="suave">Con tus cartas, lo más parecido al mazo que elijas aquí:</p>${selBase(l, tengo, 'tienes')}${acciones(actual.faltan.length)}
+        <p class="suave">Con tus cartas, lo más parecido al mazo que elijas aquí:</p>${selBase(l, tengo, 'que tienes')}${acciones(actual.faltan.length)}
         <h3>Del mazo meta, ya tienes <small>${contar(new Map(del))}</small></h3>${del.length ? rejilla(del) : '<p class="suave">Ninguna todavía.</p>'}
         ${otras.length ? `<h3>Para completar, con lo que tienes <small>${contar(new Map(otras))}</small></h3><p class="suave">Ocupan el hueco de las que te faltan.</p>${rejilla(otras)}` : ''}
         ${aun.length ? `<h3>Consigue estas para tener el mazo meta <small>${contar(r.aun)} · unos ${eur(coste(aun))}</small></h3>${rejilla(aun, new Map())}` : ''}
@@ -129,7 +129,7 @@ export function iniciarMazos(a) {
     if (L) actual = { l: m.l, c: L, nombre: `${nombre(m.l)} ${b ? tituloDe(b).toLowerCase() : 'promedio'}`, faltan: [...(tengo.has(m.l) ? [] : [[m.l, 1]]), ...falta] };
     return `${portada(m.l, '', L ? `<p class="cuenta"><span><b>${n}</b> / 50 tienes</span><span>${actual.faltan.length ? `Te falta: unos ${eur(coste(actual.faltan))}` : '¡Lo puedes montar!'}</span></p>${barra(n, 50)}` : '')}
       <div class="panel"><p class="datos"><span><b>${dec(m.n / D.meta.total * 100, 1)} %</b>de uso</span><span><b>${dec(victorias(m))} %</b>victorias</span><span><b>${m.top}</b>veces top 8</span><span><b>${m.uno}</b>${m.uno === 1 ? 'victoria' : 'ganados'}</span></p></div>
-      ${L ? `<h3>Mazos de este líder</h3><p class="suave">En tenue, las cartas que no tienes.</p>${selBase(m.l, tengo, 'tienes')}
+      ${L ? `<h3>Mazos de este líder</h3><p class="suave">En tenue, las cartas que no tienes.</p>${selBase(m.l, tengo, 'que tienes')}
         <h3>${b ? tituloDe(b) : 'Mazo promedio'}, carta a carta</h3>${acciones(actual.faltan.length)}${rejilla(L, tengo)}${cruces(m.l)}${analisis(L)}${proba(L)}${mano(L)}` : '<p class="suave">Este líder se ha jugado, pero nadie ha publicado su lista de cartas.</p>'}
       <button class="opc" data-montar="${m.l}">${ico('mazos')}<span>Montar uno con mis cartas</span></button>`;
   }
@@ -171,7 +171,7 @@ export function iniciarMazos(a) {
     uso: (p, n, l) => `La llevan ${p} de cada 100 mazos de torneo con este líder (${dec(n, 1)} copias de media, ${l} listas)`, otro: (l, p) => `Muy jugada en torneos con ${nombre(l)} (${p} %)`, afin: t => `Encaja con el tipo «${t}» de tu líder`,
     nombre: () => 'está hecha para tu líder', atributo: t => `tiene el atributo ${t}, que piden otras cartas de tu mazo`, gira: () => 'gira personajes del rival para que tu líder los ataque', remata: () => 'remata personajes girados', otrolider: () => 'está hecha para otro líder', counter: () => 'counter 2000', quita: () => 'quita personajes al rival', busca: () => 'busca cartas en el mazo', roba: () => 'roba cartas', bloquea: () => 'bloquea ataques', rapida: () => 'ataca el turno que entra', defiende: () => 'sirve para defender',
     actual: () => 'Es la que se usa ahora con este líder', relevo: n => `Ahora se usa ${nombre(n)} ${n} en su lugar`,
-    ilegal: t => `No vale: ${t}`, copias: n => `Máximo ${plural(n, 'copia')}`, nadie: n => n === 1 ? 'No sale en la lista de torneo de este líder' : `No sale en ninguna de las ${n} listas de torneo de este líder`, pocos: p => `Solo la llevan ${p} de cada 100 mazos de torneo con este líder`, tipo: () => 'no comparte tipo con tu líder', sincounter: () => 'no tiene counter', basica: () => 'no tiene efecto', media: n => `en torneos llevan ${dec(n, 1)} copias de media`
+    ilegal: t => `No vale: ${t}`, copias: n => `Máximo ${plural(n, 'copia', 'copias')}`, nadie: n => n === 1 ? 'No sale en la lista de torneo de este líder' : `No sale en ninguna de las ${n} listas de torneo de este líder`, pocos: p => `Solo la llevan ${p} de cada 100 mazos de torneo con este líder`, tipo: () => 'no comparte tipo con tu líder', sincounter: () => 'no tiene counter', basica: () => 'no tiene efecto', media: n => `en torneos llevan ${dec(n, 1)} copias de media`
   };
   const motivos = l => { const t = l.map(([k, ...d]) => MOTIVO[k](...d)).join(', '); return esc(t.charAt(0).toUpperCase() + t.slice(1)); };
   // En qué colecciones sale, para saber qué sobre o mazo comprar

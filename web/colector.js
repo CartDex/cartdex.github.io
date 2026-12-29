@@ -3,7 +3,8 @@ import { lineasCM, aCSV, leerCSV, casar } from './listas.js';
 import { empaquetar, desempaquetar } from './juego.js';
 
 export const CASAS = ['PSA', 'BGS', 'CGC', 'SGC', 'TAG', 'ACE', 'Otra'];
-const NOMBRES = { BGS: 'Beckett (BGS)' }, nombreCasa = c => NOMBRES[c] || c;
+// Lo que se guarda no cambia con el idioma de la app; esto es solo cómo se enseña
+const NOMBRES = { BGS: 'Beckett (BGS)', Otra: 'Otra empresa', Auténtica: 'Auténtica (sin nota)' }, nombreCasa = c => NOMBRES[c] || c;
 export const NOTAS = ['10 Black Label', '10 Pristine', '10', '9.5', '9', '8.5', '8', '7.5', '7', '6.5', '6', '5.5', '5', '4.5', '4', '3.5', '3', '2.5', '2', '1.5', '1', 'Auténtica'];
 const CLASES = { s: 'Sobre', c: 'Caja', m: 'Mazo', o: 'Pack' }, HUECOS = 360, UID = /^[a-z0-9]{6,24}$/;
 // Notas que da cada empresa
@@ -98,7 +99,7 @@ export function iniciarColector(x) {
   }
 
   /* ---------- Cartas gradeadas ---------- */
-  const sello = v => `<span class="slab">${v.casa === 'BGS' ? 'Beckett' : v.casa === 'Otra' ? 'Nota' : esc(v.casa)} ${esc(v.nota.replace('.', ','))}</span>`;
+  const sello = v => `<span class="slab">${v.casa === 'BGS' ? 'Beckett' : v.casa === 'Otra' ? 'Nota' : esc(v.casa)} ${esc(nombreCasa(v.nota).replace('.', ','))}</span>`;
   function pintarGraduadas() {
     const l = [...x.mis().graduadas].sort((a, b) => valorG(b) - valorG(a)), con = l.filter(v => v.pagado != null), sin = l.filter(v => v.valor == null).length;
     $('#etiqueta').textContent = 'Tus cartas gradeadas'; $('#total').textContent = eur(suma(l, valorG)); $('#resumen').innerHTML = l.length ? `<span>${l.length} ${l.length === 1 ? 'carta' : 'cartas'}</span>${con.length ? `<span>${signo(suma(con, v => valorG(v) - v.pagado))} sobre lo pagado</span>` : ''}` : 'PSA, Beckett, CGC y otras, con su nota.';
@@ -114,7 +115,7 @@ export function iniciarColector(x) {
       <label class="ancho">Número de certificado<input name="cert" maxlength="20" autocomplete="off" pattern="[A-Za-z0-9\\-]*" title="Solo letras, números y guiones" placeholder="Opcional" value="${esc(v?.cert || '')}"></label></div>
       ${lotes.length ? `<label class="rapido"><span>Pasarla desde «${esc(lotes[0][0].nombre)}»<small>Quita una copia de ahí, para no contarla dos veces</small></span><input type="checkbox" name="pasa" role="switch" checked></label>` : ''}<p class="suave">Mira ventas recientes de esa nota para poner el valor. Si lo dejas vacío, cuenta el precio sin gradear.</p>
       <div class="acc varias"><button class="pri">${v ? 'Guardar cambios' : 'Añadir'}</button>${v ? '<button type="button" data-quitar>Quitar</button><button type="button" data-vercarta>Ver la carta</button>' : ''}${psa ? `<a class="btn" target="_blank" rel="noopener" href="https://www.psacard.com/cert/${v.cert}">Comprobar en PSA</a>` : ''}</div></form>`;
-    const f = ficha.querySelector('form'), notas = a => { const l = notasDe(f.casa.value); f.nota.innerHTML = op(l, l.includes(a) ? a : '10', y => y.replace('.', ',')); }; notas(v?.nota || '10'); for (const r of f.casa) r.onchange = () => notas(f.nota.value);
+    const f = ficha.querySelector('form'), notas = a => { const l = notasDe(f.casa.value); f.nota.innerHTML = op(l, l.includes(a) ? a : '10', y => nombreCasa(y).replace('.', ',')); }; notas(v?.nota || '10'); for (const r of f.casa) r.onchange = () => notas(f.nota.value);
     ficha.onclick = e => { if (e.target.closest('[data-vercarta]')) return x.abrirCarta(id); if (e.target.closest('[data-quitar]')) { m.graduadas = m.graduadas.filter(s => s !== v); ficha.close(); return guardar(`Gradeada quitada: ${nombre}`); } comunes(e); };
     f.onsubmit = e => {
       e.preventDefault(); const valor = leerEuros(f.valor); if (valor === undefined) return; const pagado = leerEuros(f.pagado); if (pagado === undefined) return; const d = { casa: f.casa.value, nota: f.nota.value, cert: f.cert.value.trim(), valor, pagado };

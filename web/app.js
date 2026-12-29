@@ -57,7 +57,7 @@ let setsJp = {};
 // Las cartas japonesas van siempre en japonés; las promos, que no dicen su idioma, según el que tengas elegido
 function segunIdioma() { for (const c of cartas) if (c.idioma !== 'EN') { const si = c.idioma === 'JP' || idiomaPref === 'JP'; c.nombre = si ? c.nomJp : c.en; c.jp = si ? c.imgJp : ''; } }
 const codigoSet = n => n.match(/^[A-Z]{2,4}\d+/)?.[0] || '';
-const nomSet = (n, idioma) => idioma === 'JP' && setsJp[codigoSet(n)] ? `${n.split(':')[0]}: ${setsJp[codigoSet(n)]}` : n;
+const nomSet = (n, idioma) => n === 'Promos y especiales' ? 'Promos, packs y premios' : idioma === 'JP' && setsJp[codigoSet(n)] ? `${n.split(':')[0]}: ${setsJp[codigoSet(n)]}` : n;
 const sinTildes = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\u3041-\u309c\u30a1-\u30fa\u30fc\u4e00-\u9fff]+/g, ' ').trim();
 
 /* ---------- Tus datos (en este dispositivo y, si se conecta, en su GitHub) ---------- */
@@ -202,7 +202,7 @@ function pintarAvisos() {
 const NOTIS = 'op-notis', notis = () => localStorage.getItem(NOTIS) === '1' && globalThis.Notification?.permission === 'granted';
 let copiado = '';
 async function dejarAvisos() {
-  if (!globalThis.caches || !porId.size) return; const l = notis() ? Object.entries(mis.alertas).map(([id, a]) => ({ id: Number(id), d: a.d, p: a.p, n: porId.get(Number(id))?.nombre || 'Una carta' })) : [], vistos = l.filter(a => cumplida([a.id, a])).map(a => a.id + a.d + a.p), t = JSON.stringify({ l, vistos });
+  if (!globalThis.caches || !porId.size) return; const l = notis() ? Object.entries(mis.alertas).map(([id, a]) => ({ id: Number(id), d: a.d, p: a.p, n: porId.get(Number(id))?.nombre || 'Una carta' })) : [], vistos = l.filter(a => cumplida([a.id, a])).map(a => a.id + a.d + a.p), t = JSON.stringify({ l, vistos, en: document.documentElement.lang === 'en' });
   if (t === copiado) return; copiado = t; try { const k = await caches.open('op-avisos'); l.length ? await k.put('./_avisos', new Response(t)) : await k.delete('./_avisos'); } catch { /* incógnito */ }
 }
 async function ponerNotis(si) {
@@ -876,11 +876,14 @@ const SECCION = { escanear: 'Escanear', coleccion: 'Colección', portafolio: 'Po
 let version = '?'; if (self.caches) caches.keys().then(k => { version = k.filter(x => /^op-\d+$/.test(x)).sort((a, b) => a.slice(3) - b.slice(3)).at(-1) || '?'; }).catch(() => {});
 const avisarFallo = iniciarFallo({ $, esc, avisar, contacto: config?.contacto, version: () => version, ficha, mostrar, comunes, donde: () => { if (!$('#combate').hidden) return 'Combate'; const v = document.querySelector('main>section:not([hidden])')?.id.slice(2); return v === 'otra' ? $('#otra-t').textContent : SECCION[v] || v; } });
 $('#b-fallo').onclick = () => { ajustes.close(); avisarFallo(); };
+// Idioma de la app: se guarda en el dispositivo y se vuelve a cargar
+const marcarLengua = () => document.querySelectorAll('[data-lengua]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lengua === document.documentElement.lang));
+marcarLengua(); document.addEventListener('click', e => { const l = e.target.closest?.('[data-lengua]')?.dataset.lengua; if (!l || l === document.documentElement.lang) return; localStorage.setItem('op-lengua', l); location.reload(); });
 $('#ayuda').onclick = () => { ajustes.close(); bienvenida(); };
 function bienvenida() {
   ficha.innerHTML = `<div class="cab"><h2>Bienvenido a Cart<span class="oro">Dex</span></h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>
-    <ul class="pasos"><li>${ico('escanear')}<span><b class="tx">Escanea tus cartas</b>La cámara lee el código. Con el modo rápido pasas muchas y las guardas al final.</span></li><li>${ico('coleccion')}<span><b class="tx">Completa colecciones</b>Las que te faltan salen en gris, con su precio.</span></li><li>${ico('grafica')}<span><b class="tx">Sigue su valor</b>Precios de Cardmarket cada día, ventas, repetidas y avisos.</span></li></ul>
-    <p class="suave">${cuenta ? 'Es gratis. Puedes mirar colecciones, precios y mazos de torneo sin cuenta; para guardar tus cartas, crea una cuenta con usuario y contraseña o entra con Google.' : 'Gratis y sin registro. Tus cartas se guardan en este dispositivo: en Ajustes puedes hacer una copia o sincronizarlas con otro.'}</p><div class="acc varias"><button class="pri" data-nuevo>Soy nuevo: guíame</button><button data-cerrar>Ya sé jugar</button></div>`;
+    <ul class="pasos"><li>${ico('escanear')}<span><b class="tx">Escanea tus cartas</b>La cámara reconoce la carta. Con el modo rápido pasas muchas y las guardas al final.</span></li><li>${ico('coleccion')}<span><b class="tx">Completa colecciones</b>Las que te faltan salen en gris, con su precio.</span></li><li>${ico('grafica')}<span><b class="tx">Sigue su valor</b>Precios de Cardmarket cada día, ventas, repetidas y avisos.</span></li></ul>
+    <p class="suave">${cuenta ? 'Es gratis. Puedes mirar colecciones, precios y mazos de torneo sin cuenta; para guardar tus cartas, crea una cuenta con usuario y contraseña o entra con Google.' : 'Gratis y sin registro. Tus cartas se guardan en este dispositivo: en Ajustes puedes hacer una copia o sincronizarlas con otro.'}</p><div class="acc varias"><button class="pri" data-nuevo>Soy nuevo: guíame</button><button data-cerrar>Ya sé jugar</button></div><div class="idioma lengua"><button data-lengua="es" lang="es">Español</button><button data-lengua="en" lang="en">English</button></div>`; marcarLengua();
   ficha.onclick = e => { if (e.target.closest('[data-nuevo]')) { ficha.close(); empezar.sencillo(true); return empezar.abrir(); } comunes(e); }; mostrar(); localStorage.setItem('op-visto', '1');
 }
 $('#orden').onchange = pintarPortafolio;

@@ -27,6 +27,8 @@ jobs:
       - continue-on-error: true
         timeout-minutes: 3
         run: python3 -m pip install -q pillow || true; python3 huellas.py historial/huellas.json 60
+      # La app en inglés sale de la española y de idiomas/en.json
+      - run: node idiomas/generar.mjs
       - uses: actions/upload-pages-artifact@v3
         with: { path: web }
       - id: p

@@ -9,8 +9,10 @@ export const lineasCM = l => l.map(([n, nombre, num]) => `${n}x ${nombre.replace
 /* ---------- Hoja de cálculo ---------- */
 const COLS = ['Portafolio', 'Clase', 'Código', 'Nombre', 'Colección', 'Idioma', 'Versión', 'Estado', 'Cantidad', 'Pagado por unidad (EUR)', 'Precio Cardmarket (EUR)', 'Total (EUR)', 'Cardmarket ID'];
 // Un texto que empiece por = + - @ se ejecutaría como fórmula en Excel
-const celda = v => { if (v == null) return ''; if (typeof v === 'number') return String(Math.round(v * 100) / 100).replace('.', ','); const t = /^[=+\-@\t\r]/.test(v) ? "'" + v : String(v); return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
-export const aCSV = filas => '\ufeff' + [COLS, ...filas].map(f => f.map(celda).join(';')).join('\r\n') + '\r\n';
+// En inglés, Excel separa con comas y usa el punto decimal
+const SEP = globalThis.document?.documentElement.lang === 'en' ? ',' : ';';
+const celda = v => { if (v == null) return ''; if (typeof v === 'number') return String(Math.round(v * 100) / 100).replace('.', ','); const t = /^[=+\-@\t\r]/.test(v) ? "'" + v : String(v); return /[";,\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+export const aCSV = filas => '\ufeff' + [COLS, ...filas].map(f => f.map(celda).join(SEP)).join('\r\n') + '\r\n';
 
 export function leerCSV(texto) {
   const t = texto.replace(/^\ufeff/, ''), linea = t.split(/\r?\n/, 1)[0], sep = [';', ',', '\t'].map(s => [linea.split(s).length, s]).sort((a, b) => b[0] - a[0])[0][1];
@@ -36,14 +38,14 @@ const TIPO = [[/manga/, 'manga'], [/super alt/, 'super'], [/\bsp\b|special card/
 // Pasa las filas a cartas del catálogo. cat = { id: n => carta, num: cod => [cartas], sello: id => producto }
 export function casar(filas, cat) {
   const cab = (filas[0] || []).map(plano), col = (...r) => { for (const x of r) { const i = cab.findIndex(c => x.test(c)); if (i >= 0) return i; } return -1; };
-  const C = { id: col(/^cardmarket id$/, /^id ?product$/), cod: col(/^codigo$/, /card number|^number$|^code$|card id|^collector number$/), nombre: col(/^nombre$/, /product name|card name|^name$/), set: col(/^coleccion$/, /^set/, /expansion|edition/), n: col(/^cantidad$/, /quantity|^qty$|^count$|^amount$/),
-    pago: col(/^pagado/, /average cost|purchase price|cost paid|price paid|price bought/), estado: col(/^estado$/, /condition/), idioma: col(/^idioma$/, /language/), version: col(/^version$/, /variance|variant|printing|finish/), nota: col(/^grade$|^grading$/), clase: col(/^clase$/), carp: col(/^portafolio$/) };
+  const C = { id: col(/^cardmarket id$/, /^id ?product$/), cod: col(/^codigo$/, /card number|^number$|^code$|card id|^collector number$/), nombre: col(/^nombre$/, /product name|card name|^name$/), set: col(/^coleccion$/, /^collection$/, /^set/, /expansion|edition/), n: col(/^cantidad$/, /quantity|^qty$|^count$|^amount$/),
+    pago: col(/^pagado/, /^paid/, /average cost|purchase price|cost paid|price paid|price bought/), estado: col(/^estado$/, /condition/), idioma: col(/^idioma$/, /language/), version: col(/^version$/, /variance|variant|printing|finish/), nota: col(/^grade$|^grading$/), clase: col(/^clase$/, /^class$/), carp: col(/^portafolio$/, /^portfolio$/) };
   const r = { cartas: [], sellado: [], dudosas: 0, fuera: [], graduadas: 0 }; if (C.cod < 0 && C.nombre < 0 && C.id < 0) return null;
   for (const f of filas.slice(1)) {
     const v = k => C[k] < 0 ? '' : String(f[C[k]] ?? '').replace(/^'(?=[=+\-@])/, '').trim(), n = Math.max(1, Math.min(9999, Math.floor(numero(v('n')) ?? 1))), pagado = C.pago < 0 ? null : numero(v('pago')) || null, id = Number(v('id')) || 0;
     if (numero(v('n')) === 0 && v('n')) continue; const base = { n, pagado, carp: v('carp') };
-    if (plano(v('clase')) === 'sellado') { const s = cat.sello(id); s ? r.sellado.push({ ...base, id }) : r.fuera.push(v('nombre')); continue; }
-    const g = v('nota'); if (/^gradu?e?ada$/.test(plano(v('clase'))) || g && !/^(ungraded|raw|none|sin graduar|-|0)?$/i.test(g)) { r.graduadas++; continue; }
+    if (/^(sellado|sealed)$/.test(plano(v('clase')))) { const s = cat.sello(id); s ? r.sellado.push({ ...base, id }) : r.fuera.push(v('nombre')); continue; }
+    const g = v('nota'); if (/^(gradu?e?ada$|graded)/.test(plano(v('clase'))) || g && !/^(ungraded|raw|none|sin graduar|-|0)?$/i.test(g)) { r.graduadas++; continue; }
     const directa = id && cat.id(id); if (directa) { r.cartas.push({ ...base, id, estado: estadoDe(v('estado')) }); continue; }
     const cod = codigoDe(v('cod')) || codigoDe(v('nombre')), l = cod ? cat.num(cod) || [] : []; if (!l.length) { r.fuera.push(v('nombre') || v('cod') || 'Fila sin nombre'); continue; }
     const texto = plano([v('nombre'), v('version')].join(' ')), jp = /japan|\bjp\b|\bja\b|japones/.test(plano(v('idioma') + ' ' + v('set'))) ? 'JP' : 'EN', tipo = TIPO.find(([x]) => x.test(texto))?.[1] || '', set = plano(v('set')), foil = /\bfoil\b|\bholo/.test(texto) && !/non ?foil/.test(texto);
