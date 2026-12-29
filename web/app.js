@@ -8,18 +8,20 @@ import { veredicto } from './inicio.js';
 import { iniciarSocial, ALIAS } from './social.js';
 import { iniciarNovedades } from './novedades.js';
 import { leerMesa } from './mesa.js';
+import { iniciarColector, leerSellado, leerGraduadas, leerArchivos } from './colector.js';
+import { pantallaCentrado } from './centrado.js';
 import { iniciarPerfil, leerPerfil } from './perfil.js';
 import { conectar, vuelta as vueltaGist, mezclar, iguales } from './sync.js';
 import config from './firebase-config.js';
 import { crearCuenta, REGLAS } from './cuenta.js';
 
-const $ = s => document.querySelector(s);
+const $ = s => document.querySelector(s), ficha = $('#ficha');
 const eur = n => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const ico = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const espera = ms => new Promise(r => setTimeout(r, ms));
 let idiomaPref = localStorage.getItem('op-idioma') || 'EN';
-let sellados = {}, porId = new Map(), porNum = new Map(), exps = [], cartas = [], fecha = '';
+let sellados = {}, productos = new Map(), porId = new Map(), porNum = new Map(), exps = [], cartas = [], fecha = '';
 
 /* ---------- Datos ---------- */
 const ACABADO = { N: 'Normal', F: 'Foil', G: 'Gold' };
@@ -44,6 +46,7 @@ function cargar(d) {
     c.nomJp = c.tipo === 'don' ? personaje.has(don) ? 'DON!! ' + personaje.get(don) : c.en : J.nombres[c.num] || c.en;
     c.imgJp = J.imgs[c.img] || ''; c.busca += ' ' + sinTildes(c.nomJp);
   }
+  productos = new Map((d.sell || []).map(([id, nombre, clase, idioma, set, precio, m7, img]) => [id, { id, nombre, clase, idioma, set, precio, m7, img, busca: sinTildes(`${nombre} ${set} ${{ s: 'sobre', c: 'caja', m: 'mazo', o: 'pack' }[clase]} ${idioma === 'JP' ? 'japones' : ''}`) }]));
   segunIdioma();
   porId = new Map(cartas.map(c => [c.id, c])); porNum = new Map();
   for (const c of cartas) if (c.num) porNum.set(c.num, [...(porNum.get(c.num) || []), c]);
@@ -80,7 +83,7 @@ function leerDatos(d) {
     .map(z => [z.m, { m: z.m, l: z.l, nombre: String(z.nombre || z.l).slice(0, 40), c: z.c.filter(x => COD.test(x?.[0]) && x[1] >= 1).slice(0, 50).map(x => [x[0], Math.min(50, Math.floor(x[1]))]), f: Number(z.f) || 0, ...(z.x && typeof z.x === 'object' && { x: Object.fromEntries(Object.entries(z.x).filter(([n, i]) => COD.test(n) && Number.isInteger(i)).slice(0, 51)) }) }])).values()];
   const partidas = [...new Map((Array.isArray(d?.partidas) ? d.partidas : []).filter(p => /^[a-z0-9]{6,24}$/.test(p?.v) && COD.test(p.l) && COD.test(p.r))
     .map(p => [p.v, { v: p.v, m: String(p.m || '').slice(0, 24), l: p.l, nombre: String(p.nombre || '').slice(0, 40), r: p.r, p: p.p === 1 || p.p === 2 ? p.p : 0, g: p.g ? 1 : 0, f: Number(p.f) || 0, nota: String(p.nota || '').slice(0, 200), ...(['p', 'f', 'n', 'd'].includes(p.o) && { o: p.o }) }])).values()];
-  return { carteras: l.length ? l : [nuevaCartera()], album: lista(d?.album, Number.isInteger), favs: lista(d?.favs, x => typeof x === 'string'), deseos: lista(d?.deseos, Number.isInteger), amigos: lista(d?.amigos, x => typeof x === 'string' && ALIAS.test(x)).slice(0, 100), hist, alertas, ventas, mazos, partidas, perfil: leerPerfil(d?.perfil) };
+  return { carteras: l.length ? l : [nuevaCartera()], album: lista(d?.album, Number.isInteger), favs: lista(d?.favs, x => typeof x === 'string'), deseos: lista(d?.deseos, Number.isInteger), amigos: lista(d?.amigos, x => typeof x === 'string' && ALIAS.test(x)).slice(0, 100), hist, alertas, ventas, mazos, partidas, sellado: leerSellado(d?.sellado), graduadas: leerGraduadas(d?.graduadas), archivos: leerArchivos(d?.archivos), perfil: leerPerfil(d?.perfil) };
 }
 // Lo guardado antes de que hubiera cuentas pasa a la primera cuenta que entre en este dispositivo
 const deAqui = () => { if (!libre()) return leerDatos(null); try { return leerDatos(JSON.parse(localStorage.getItem(CLAVE) ?? localStorage.getItem(SUELTOS) ?? localStorage.getItem(VIEJA))); } catch { return leerDatos(null); } };
@@ -89,9 +92,9 @@ let previo = JSON.stringify(mis); // lo último guardado
 let vista = 'todos', ultima = mis.carteras[0].id;
 const cartera = id => mis.carteras.find(c => c.id === id) || mis.carteras[0];
 const enCartera = id => mis.carteras.reduce((s, c) => s + c.cartas.reduce((t, x) => t + (x.id === id ? x.n : 0), 0), 0);
-const poseidas = () => new Set([...mis.album, ...mis.carteras.flatMap(c => c.cartas.map(x => x.id))]);
+const poseidas = () => new Set([...mis.album, ...mis.carteras.flatMap(c => c.cartas.map(x => x.id)), ...mis.graduadas.map(x => x.id)]);
 function escribir() { if (!libre()) return; previo = JSON.stringify(mis); try { localStorage.setItem(CLAVE, previo); } catch { alert('El navegador no deja guardar datos. ¿Estás en modo incógnito?'); } }
-const pintar = () => { dejarAvisos(); if (!$('#v-otra').hidden && paginaOtra === 'amigos') social?.pintar(); pintarPortafolio(); pintarColeccion(); mazos.pintar(); perfil.pintar(); };
+const pintar = () => { dejarAvisos(); if (!$('#v-otra').hidden && paginaOtra === 'amigos') social?.pintar(); if (!$('#v-otra').hidden && paginaOtra === 'archivador') colector.pintarArchivador(); pintarPortafolio(); pintarColeccion(); mazos.pintar(); perfil.pintar(); };
 // Añade un lote a un portafolio; si ya había uno igual, se suman
 function meter(k, y) {
   const x = k.cartas.find(m => m.id === y.id && m.estado === y.estado); if (!x) return k.cartas.push(y);
@@ -114,8 +117,8 @@ function avisar(texto, boton, alPulsar) {
 }
 // Apunta el valor total de hoy para la gráfica
 function anotar() {
-  const todas = mis.carteras.flatMap(c => c.cartas); if (!porId.size || !todas.length && !Object.keys(mis.hist).length) return false;
-  const h = new Date(), f = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`, v = Math.round(valorDe(todas) * 100) / 100;
+  const todas = mis.carteras.flatMap(c => c.cartas); if (!porId.size || !todas.length && !mis.sellado.length && !mis.graduadas.length && !Object.keys(mis.hist).length) return false;
+  const h = new Date(), f = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`, v = Math.round((valorDe(todas) + colector.total()) * 100) / 100;
   if (mis.hist[f] === v) return false; mis.hist[f] = v; return true;
 }
 
@@ -148,20 +151,20 @@ async function historia(id) {
   const d = await r.json(); return (d.p[n] || []).map((v, i) => [d.f[i], v / 100]).filter(x => x[1]);
 }
 const valorDe = l => l.reduce((s, x) => s + (porId.get(x.id)?.precio || 0) * x.n, 0);
-const LISTAS = { deseos: ['corazon', 'Deseos'], avisos: ['campana', 'Avisos'], cambios: ['cambio', 'Cambios'], ventas: ['venta', 'Ventas'] };
+const LISTAS = { deseos: ['corazon', 'Deseos'], avisos: ['campana', 'Avisos'], cambios: ['cambio', 'Cambios'], sellado: ['caja', 'Sellado'], graduadas: ['medalla', 'Graduadas'], ventas: ['venta', 'Ventas'] };
 const cumplida = ([id, a]) => { const p = porId.get(Number(id))?.precio; return !!p && (a.d === 'b' ? p <= a.p : p >= a.p); };
 const perdida = (x, extra = '') => `<div class="carta"><span class="sin"></span><span class="t"><b>${esc(x.nombre || x.id)}</b><small>Ya no aparece en Cardmarket</small></span>${extra}</div>`;
 function pintarPortafolio() {
   const lista = LISTAS[vista] && vista;
   if (vista !== 'todos' && !lista && !mis.carteras.some(c => c.id === vista)) vista = 'todos';
-  const todas = mis.carteras.flatMap(c => c.cartas), chip = (id, n, v) => `<button data-cartera="${id}" aria-pressed="${vista === id}">${esc(n)}<small>${v}</small></button>`;
-  $('#carteras').innerHTML = (mis.carteras.length > 1 ? chip('todos', 'Todos', eur(valorDe(todas))) : '') + mis.carteras.map(c => chip(c.id, c.nombre, eur(valorDe(c.cartas)))).join('') + `<button data-nueva>${ico('mas')}Nuevo</button>`;
-  if (mis.carteras.length === 1 && !lista) { vista = mis.carteras[0].id; $('#carteras').firstElementChild.setAttribute('aria-pressed', 'true'); }
-  const hechas = Object.entries(mis.alertas).filter(cumplida).length, cuentas = { deseos: mis.deseos.length, avisos: Object.keys(mis.alertas).length, cambios: sobrantes().length, ventas: mis.ventas.length };
+  const extra = colector.total(), aparte = mis.sellado.length + mis.graduadas.length > 0, todas = mis.carteras.flatMap(c => c.cartas), chip = (id, n, v) => `<button data-cartera="${id}" aria-pressed="${vista === id}">${esc(n)}<small>${v}</small></button>`;
+  $('#carteras').innerHTML = (mis.carteras.length > 1 || aparte ? chip('todos', 'Todos', eur(valorDe(todas) + extra)) : '') + mis.carteras.map(c => chip(c.id, c.nombre, eur(valorDe(c.cartas)))).join('') + `<button data-nueva>${ico('mas')}Nuevo</button>`;
+  if (mis.carteras.length === 1 && !aparte && !lista) { vista = mis.carteras[0].id; $('#carteras').firstElementChild.setAttribute('aria-pressed', 'true'); }
+  const hechas = Object.entries(mis.alertas).filter(cumplida).length, cuentas = { deseos: mis.deseos.length, avisos: Object.keys(mis.alertas).length, cambios: sobrantes().length, sellado: mis.sellado.length, graduadas: mis.graduadas.length, ventas: mis.ventas.length };
   $('#listas').innerHTML = Object.entries(LISTAS).map(([v, [i, t]]) => `<button data-cartera="${v}" aria-pressed="${vista === v}">${ico(i)}${t}<small>${v === 'avisos' && hechas ? `<b class="sube">${hechas} ✓</b>` : cuentas[v]}</small></button>`).join('');
   document.querySelector('nav [data-v=portafolio]').classList.toggle('punto', hechas > 0);
   $('#editar').hidden = vista === 'todos' || !!lista; $('#compartir').hidden = !!lista || !todas.length; $('#orden').hidden = $('#anadir').hidden = !!lista && lista !== 'deseos'; $('#grafica').hidden = !!lista;
-  if (lista && lista !== 'deseos') { $('#grafica').innerHTML = ''; return { avisos: pintarAvisos, cambios: pintarCambios, ventas: pintarVentas }[lista](); }
+  if (lista && lista !== 'deseos') { $('#grafica').innerHTML = ''; return { avisos: pintarAvisos, cambios: pintarCambios, sellado: colector.pintarSellado, graduadas: colector.pintarGraduadas, ventas: pintarVentas }[lista](); }
   const deseos = lista === 'deseos';
   $('#etiqueta').textContent = deseos ? 'Lo que costaría tu lista de deseos' : 'Valor según Cardmarket';
   $('#grafica').innerHTML = deseos ? '' : grafica();
@@ -173,15 +176,18 @@ function pintarPortafolio() {
   }
   const l = [...suma.values()].map(x => { const c = porId.get(x.id), p = c?.precio || 0; return { x, c, v: p * x.n, g: x.conPago ? p * x.conPago - x.coste : null }; });
   const con = l.filter(i => i.g != null), total = l.reduce((s, i) => s + i.v, 0), g = con.reduce((s, i) => s + i.g, 0), n = l.reduce((s, i) => s + i.x.n, 0);
-  $('#total').textContent = eur(total);
+  const todo = vista === 'todos' && aparte; $('#total').textContent = eur(total + (todo ? extra : 0));
   const s7 = l.filter(i => pct(i.c) != null).reduce((s, i) => s + (i.c.precio - i.c.m7) * i.x.n, 0);
-  $('#resumen').innerHTML = `<span>${n} ${n === 1 ? 'carta' : 'cartas'}</span>` + (n ? `<span>${signo(s7)} en 7 días</span>` : '') + (con.length ? `<span>${signo(g)} sobre lo pagado</span>` : '');
+  $('#resumen').innerHTML = `<span>${n} ${n === 1 ? 'carta' : 'cartas'}</span>` + (todo ? [['sellado', colector.sellado()], ['graduadas', colector.graduadas()]].filter(y => y[1]).map(([k, v]) => `<span>${eur(v)} en ${k}</span>`).join('') : '') + (n ? `<span>${signo(s7)} en 7 días</span>` : '') + (con.length ? `<span>${signo(g)} sobre lo pagado</span>` : '');
   const o = $('#orden').value;
   l.sort((a, b) => o === 'sube' ? (pct(b.c) ?? -1e9) - (pct(a.c) ?? -1e9) : o === 'baja' ? (pct(a.c) ?? 1e9) - (pct(b.c) ?? 1e9) : o === 'nombre' ? (a.c?.nombre || '').localeCompare(b.c?.nombre || '') : o === 'reciente' ? b.x.alta - a.x.alta : o === 'ganancia' ? (b.g ?? -1e12) - (a.g ?? -1e12) : b.v - a.v);
-  $('#lista').innerHTML = l.map(({ x, c, v, g }) => c
+  $('#lista').innerHTML = (deseos && l.length ? `<div class="acc ancha"><button data-col="cm">${ico('compartir')}Lista para Cardmarket</button></div>` : '') + (l.map(({ x, c, v, g }) => c
     ? fila(c, `${c.precio ? eur(v) : 'Sin precio'}${pct(c) == null ? '' : `<br><small>${signoPct(pct(c))}</small>`}${g == null ? '' : `<br><small>${signo(g)}</small>`}`, x.n > 1 || x.estados.size ? `<small>${[x.n > 1 && `${x.n} × ${eur(c.precio)}`, [...x.estados].join(', ')].filter(Boolean).join(' · ')}</small>` : '')
-    : perdida(x)).join('') || `<p class="suave">${deseos ? 'Abre cualquier carta y pulsa «La quiero» para apuntarla aquí.' : 'Aún no hay cartas aquí. Escanéalas o pulsa «Añadir carta» para buscarlas a mano.'}</p>`;
+    : perdida(x)).join('') || `<p class="suave">${deseos ? 'Abre cualquier carta y pulsa «La quiero» para apuntarla aquí.' : 'Aún no hay cartas aquí. Escanéalas o pulsa «Añadir carta» para buscarlas a mano.'}</p>`);
 }
+
+/* ---------- Sellado, graduadas y archivador ---------- */
+const colector = iniciarColector({ $, esc, ico, eur, img, foto, fila, signo, datos, etiqueta, avisar, guardar, sinTildes, meter, nuevaCartera, leerEuros, ficha, mostrar, comunes, abrirCarta: id => abrirCarta(id), albumes: i => albumes(i), poseidas, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, versiones: n => porNum.get(n), producto: id => productos.get(id), productos: () => [...productos.values()], idioma: () => idiomaPref, quien: libre, muro: () => muro('portafolio'), pagina: () => paginaOtra });
 
 /* ---------- Avisos de precio ---------- */
 function pintarAvisos() {
@@ -320,7 +326,7 @@ async function verCartera() {
     <div data-lista>${filas(l.slice(0, VER))}</div>${l.length > VER ? `<div class="acc"><button data-resto>Ver las ${l.length} cartas</button></div>` : ''}`;
   ficha.onclick = e => { const r = e.target.closest('[data-resto]'); if (r) { ficha.querySelector('[data-lista]').innerHTML = filas(l); return r.parentElement.remove(); } comunes(e); }; mostrar(); return true;
 }
-addEventListener('hashchange', verLista); addEventListener('hashchange', verCartera);
+addEventListener('hashchange', verLista); addEventListener('hashchange', verCartera); addEventListener('hashchange', () => { if (porId.size) colector.verArchivador(); });
 function formCartera(c) {
   ficha.innerHTML = `<div class="cab"><h2>${c ? 'Editar portafolio' : 'Nuevo portafolio'}</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>
     <form><div class="campos una"><label>Nombre<input name="nombre" maxlength="40" required autocomplete="off" placeholder="Por ejemplo: Para vender" value="${esc(c?.nombre || '')}"></label></div>
@@ -394,6 +400,7 @@ function coincide(a, texto) {
   return p.split(' ').every(x => todo.includes(x)) || junto(n).includes(junto(p));
 }
 const categorias = (l, act) => `<div class="tipos">${l.map(([v, t, h, tengo]) => `<button data-tipo="${v}" aria-pressed="${act === v}">${t} <small>${van(h, tengo, '/')}</small></button>`).join('')}</div>`;
+let faltanCM = [[], false];
 // Pantalla de detalle: grupos = [[título, huecos], ...]
 function detalle(titulo, grupos, tengo, especial, cabecera = '', extra = '', arte = null) {
   // Acabados que hay en lo que se está viendo; se puede ver solo uno
@@ -403,12 +410,13 @@ function detalle(titulo, grupos, tengo, especial, cabecera = '', extra = '', art
   if (act) grupos = grupos.map(([t, l]) => [t, l.filter(x => (x[0].ac || '?') === act)]);
   if (!libre()) filtro = 'todas';
   const h = grupos.flatMap(g => g[1]), tiene = l => l.some(c => tengo.has(c.id)), n = h.filter(tiene).length;
+  faltanCM = [h.filter(l => !tiene(l)).map(l => [1, l[0].id]), !!especial];
   const coste = h.filter(l => !tiene(l)).reduce((s, l) => { const p = l.map(c => c.precio).filter(Boolean); return s + (p.length ? Math.min(...p) : 0); }, 0);
   const ver = grupos.map(([t, l]) => [t, l, l.filter(x => filtro === 'todas' || tiene(x) === (filtro === 'tengo'))]).filter(g => g[2].length);
   return `<div class="portada${arte === null ? ' lisa' : ''}">${arte === null ? '' : `${arte}<div class="sup"><button class="redondo" data-volver aria-label="Volver">${ico('volver')}</button>${pulsa('idioma', [['EN', 'Inglés'], ['JP', 'Japonés']], idiomaPref)}${extra || '<span class="redondo"></span>'}</div>`}${rotulo(titulo, 'h2')}
     <p class="cuenta"><span><b>${n}</b> / ${h.length}</span><span>${n < h.length ? `Te faltan ${h.length - n} · unos ${eur(coste)}` : h.length ? '¡Completa!' : ''}</span></p>${barra(n, h.length)}</div>${cabecera}
     ${!libre() ? '' : pulsa('filtro', [['todas', 'Ambas'], ['faltan', 'Me faltan'], ['tengo', 'Tengo']], filtro)}
-    ${plegarTodo(ver.filter(g => g[0]).map(g => 'g:' + g[0]))}${ver.map(([t, todas, l]) => `${t ? titular('h3', 'g:' + t, t, `${van(todas, tengo, ' / ')}`) : ''}${t && plegadas.has('g:' + t) ? '' : `<div class="rejilla">${l.map(x => cromo(x, tengo, especial)).join('')}</div>`}`).join('')
+    ${libre() && n < h.length ? `<div class="acc"><button data-cm>${ico('compartir')}Lo que me falta, para Cardmarket</button></div>` : ''}${plegarTodo(ver.filter(g => g[0]).map(g => 'g:' + g[0]))}${ver.map(([t, todas, l]) => `${t ? titular('h3', 'g:' + t, t, `${van(todas, tengo, ' / ')}`) : ''}${t && plegadas.has('g:' + t) ? '' : `<div class="rejilla">${l.map(x => cromo(x, tengo, especial)).join('')}</div>`}`).join('')
       || `<p class="suave">${!h.length ? 'No hay cartas que coincidan.' : filtro === 'faltan' ? 'No te falta ninguna.' : 'Todavía no tienes ninguna.'}</p>`}`;
 }
 function pintarColeccion() {
@@ -450,6 +458,7 @@ function pintarColeccion() {
 $('#buscar-set').oninput = pintarColeccion;
 $('#v-coleccion').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset; let subir = false;
+  if ('cm' in d) return colector.paraCardmarket(faltanCM[0], { versiones: faltanCM[1] });
   if (d.fav) { mis.favs = mis.favs.includes(d.fav) ? mis.favs.filter(x => x !== d.fav) : [...mis.favs, d.fav]; return guardar(); }
   if (d.plegar || d.plegarTodas) {
     const l = d.plegar ? [d.plegar] : JSON.parse(d.plegarTodas), abrir = l.every(c => plegadas.has(c));
@@ -474,7 +483,6 @@ $('#v-coleccion').onclick = e => {
 };
 
 /* ---------- Ficha ---------- */
-const ficha = $('#ficha');
 function ponerIdioma(i) { idiomaPref = i; localStorage.setItem('op-idioma', i); segunIdioma(); pintarPortafolio(); pintarLote(); buscar(); idiomaMazos(); mazos.pintar(); }
 // La misma carta y versión en el otro idioma
 function gemela(c) {
@@ -507,13 +515,13 @@ function abrirCarta(id, idCartera, estado) {
   const k = cartera(idCartera || (vista !== 'todos' && !LISTAS[vista] && !$('#v-portafolio').hidden ? vista : dentro?.id || ultima));
   const lotes = k.cartas.filter(m => m.id === id), x = estado === null ? undefined : lotes.find(m => m.estado === estado) || lotes[0], alerta = mis.alertas[id];
   const v = n => n ? eur(n) : '—', total = enCartera(id), album = mis.album.includes(id);
-  const otra = gemela(c);
+  const otra = gemela(c), grad = mis.graduadas.filter(y => y.id === id);
   ficha.innerHTML = `<div class="cab"><h2>${esc(c.nombre)}<small class="suave">${[c.en !== c.nombre && c.en, c.num, etiqueta(c)].filter(Boolean).map(esc).join(' · ')}</small><small class="suave">${esc(nomSet(c.set, c.idioma))}</small></h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>
     <div class="det">${c.img ? `<div class="foto">${img(c, 200).replace('<img', '<img class="halo"')}${img(c, 400).replace('<img', `<img style="background:center/cover url(${esc(foto(c, 200)).replace(/[()]/g, '')})"`)}</div>` : '<span></span>'}<div>
     ${otra ? pulsa('gemela', [['EN', 'Inglés'], ['JP', 'Japonés']], c.idioma) : ''}<div class="linea-p"><div><p class="precio">${c.precio ? eur(c.precio) : 'Sin precio'}</p><small class="suave">Tendencia ${pct(c) == null ? '' : `${signoPct(pct(c))} en 7 días`}</small></div><button data-deseo data-privado aria-pressed="${mis.deseos.includes(id)}">${ico('corazon')}La quiero</button></div>
     <p class="vale v${veredicto(c)[0]}"><b>${veredicto(c)[1]}</b> ${veredicto(c)[2]}</p>
     <dl><div><dt>Desde</dt><dd>${v(c.low)}</dd></div><div><dt>7 días</dt><dd>${v(c.m7)}</dd></div><div><dt>30 días</dt><dd>${v(c.m30)}</dd></div></dl>
-    <p class="solo-mio tengo ${total || album ? 'sube' : 'suave'}">${total || album ? ico('ok') : ''}${total ? `La tienes (${total} en portafolios)` : album ? 'Registrada en tu colección' : 'Te falta en la colección'}</p>
+    <p class="solo-mio tengo ${total || album || grad.length ? 'sube' : 'suave'}">${total || album || grad.length ? ico('ok') : ''}${grad.length && !total ? 'La tienes graduada' : total ? `La tienes (${total} en portafolios)` : album ? 'Registrada en tu colección' : 'Te falta en la colección'}</p>
     ${hermanas(c).length > 1 ? `<div class="tipos" role="group" aria-label="Acabado">${hermanas(c).map(h => `<button data-hermana="${h.id}" aria-pressed="${h.id === id}">${esc(etiqueta(h))} <small>${h.precio ? eur(h.precio) : 'Sin precio'}</small></button>`).join('')}</div>` : ''}
     ${c.junto ? '<p class="aviso">Cardmarket da un solo precio para la normal y la foil de esta carta: la foil suele valer más.</p>' : ''}
     ${c.idioma === 'JP' && c.img && !c.jp ? '<p class="aviso">Imagen de la versión inglesa: la japonesa aún no está identificada.</p>' : ''}
@@ -524,7 +532,7 @@ function abrirCarta(id, idCartera, estado) {
     <label class="ancho">Estado<select name="estado">${Object.entries(ESTADOS).map(([e, t]) => `<option value="${e}"${(x?.estado || '') === e ? ' selected' : ''}>${e ? `${t} (${e})` : t}</option>`).join('')}</select></label>
     <label>Cantidad<input name="n" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="${x?.n || 1}"></label>
     <label>Pagado por carta (€)<input name="pagado" inputmode="decimal" placeholder="Opcional" value="${x?.pagado != null ? String(x.pagado).replace('.', ',') : ''}"></label></div>
-    <div class="acc varias"><button class="pri">${x ? 'Guardar cambios' : 'Añadir al portafolio'}</button>${x ? '<button type="button" data-vender>Vender</button><button type="button" data-quitar>Quitar</button>' : ''}</div></form>${total ? '' : `<div class="acc"><button data-album class="llano">${album ? 'Quitar de la colección' : 'Registrar solo en la colección'}</button></div>`}${total || album ? `<div class="acc"><button data-a-vitrina class="llano">${ico('imagen')}${perfil.enVitrina(id) ? 'Quitar de mi vitrina' : 'Poner en mi vitrina'}</button></div>` : ''}</div>
+    <div class="acc varias"><button class="pri">${x ? 'Guardar cambios' : 'Añadir al portafolio'}</button>${x ? '<button type="button" data-vender>Vender</button><button type="button" data-quitar>Quitar</button>' : ''}</div></form>${total ? '' : `<div class="acc"><button data-album class="llano">${album ? 'Quitar de la colección' : 'Registrar solo en la colección'}</button></div>`}${total || album ? `<div class="acc"><button data-a-vitrina class="llano">${ico('imagen')}${perfil.enVitrina(id) ? 'Quitar de mi vitrina' : 'Poner en mi vitrina'}</button></div>` : ''}<div class="acc">${grad.map(y => `<button data-graduada="${y.g}" class="llano">${colector.sello(y)} Ver</button>`).join('')}<button data-graduada="" class="llano">${ico('medalla')}Tengo una graduada</button></div></div>
     <details class="solo-mio"${alerta ? ' open' : ''}><summary>${ico('campana')}Avisarme del precio</summary><form id="f-alerta"><div class="campos"><label>Cuando<select name="d"><option value="b">baje de</option><option value="s"${alerta?.d === 's' ? ' selected' : ''}>suba de</option></select></label><label>Precio (€)<input name="p" inputmode="decimal" required value="${alerta ? String(alerta.p).replace('.', ',') : ''}"></label></div><div class="acc"><button>${alerta ? 'Cambiar aviso' : 'Crear aviso'}</button>${alerta ? '<button type="button" data-sin-alerta>Quitar aviso</button>' : ''}</div></form></details>
     <div class="acc"><a class="btn" target="_blank" rel="noopener" href="https://www.cardmarket.com/es/OnePiece/Products?idProduct=${Math.abs(c.id)}">Ver en Cardmarket</a>${porNum.get(c.num)?.length > 1 ? '<button data-otras>Otras versiones</button>' : ''}</div></div></div>`;
   const f = ficha.querySelector('.panel form');
@@ -535,6 +543,7 @@ function abrirCarta(id, idCartera, estado) {
     const lote = e.target.closest('[data-lote]'); if (lote) return abrirCarta(id, k.id, lote.dataset.lote);
     if (e.target.closest('[data-otro]')) return abrirCarta(id, k.id, null);
     if (e.target.closest('[data-a-vitrina]')) { perfil.alternar(id); return abrirCarta(id, k.id, x ? x.estado : undefined); }
+    const gr = e.target.closest('[data-graduada]'); if (gr) return colector.formGraduada(id, gr.dataset.graduada || undefined);
     if (e.target.closest('[data-vender]')) return formVenta(k, x, c);
     if (e.target.closest('[data-sin-alerta]')) { delete mis.alertas[id]; ficha.close(); return guardar(`Aviso de ${c.nombre} quitado`); }
     if (e.target.closest('[data-otras]')) return abrirNumero(c.num);
@@ -809,7 +818,7 @@ for (const s of ['#lista', '#resultados']) $(s).onclick = e => {
 $('#lista').onchange = e => { if ('notis' in e.target.dataset) return ponerNotis(e.target.checked); const m = e.target.dataset.marca; if (!m) return; e.target.checked ? fuera.delete(m) : fuera.add(m); const s = aCompartir(); for (const b of document.querySelectorAll('[data-compartir]')) b.disabled = !(s.t.length + s.b.length); };
 const ajustes = $('#ajustes');
 /* ---------- Mazos ---------- */
-const mazos = iniciarMazos({ $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, preferida, ficha, mostrar, comunes, irA, libre, muro: () => muro('mazos'), pedirCuenta: () => pedirCuenta(), lector, porNum: () => porNum, mis: () => mis, carta: id => porId.get(id), versiones: n => porNum.get(n), idioma: () => idiomaPref,
+const mazos = iniciarMazos({ $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, preferida, paraCardmarket: (l, o) => colector.paraCardmarket(l, o), ficha, mostrar, comunes, irA, libre, muro: () => muro('mazos'), pedirCuenta: () => pedirCuenta(), lector, porNum: () => porNum, mis: () => mis, carta: id => porId.get(id), versiones: n => porNum.get(n), idioma: () => idiomaPref,
   masBarata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), m = l.filter(c => c.idioma === idiomaPref), x = (m.length ? m : l).sort((a, b) => a.precio - b.precio)[0]; return x ? x.id : porNum.has(n) ? preferida(n) : null; } });
 /* ---------- Combate ---------- */
 const combate = iniciarCombate({ $, esc, ico, avisar, foto, libre, datos: () => mazos.datos(), mis: () => mis, cuenta: () => cuenta, carta: (n, id) => { const c = id && porId.get(id); return c?.num === n && c.img ? c : porNum.has(n) ? porId.get(preferida(n)) : null; },
@@ -838,7 +847,9 @@ let paginaOtra = '', volverA = 'portafolio';
 const social = cuenta ? iniciarSocial({ $, esc, ico, eur, avisar, guardar, fila, ficha, mostrar, comunes, cuenta, perfil, mis: () => mis, carta: id => porId.get(id), quien: () => cuenta.quien, hay: () => porId.size > 0, muro: () => muro('portafolio'),
   mias: () => { const m = new Map(mis.album.map(i => [i, 1])), n = new Map(); for (const y of mis.carteras.flatMap(k => k.cartas)) n.set(y.id, (n.get(y.id) || 0) + y.n); for (const [i, k] of n) m.set(i, k); return m; } }) : null;
 const novedades = iniciarNovedades({ $, esc, ico, eur, signo, signoPct, fila, carta: id => porId.get(id), mis: () => mis, idioma: () => idiomaPref === 'JP' ? 'JP' : 'EN', quien: libre, muro: () => muro('portafolio'), pagina: () => paginaOtra, nombre: n => porId.get(preferida(n))?.nombre || n });
-const OTRAS = { amigos: ['Amigos', c => { c.id = 'amigos'; social.pintar(); }], semana: ['Tu semana', c => novedades.resumen(c)], calendario: ['Calendario', c => novedades.calendario(c)] };
+const OTRAS = { amigos: ['Amigos', c => { c.id = 'amigos'; social.pintar(); }], semana: ['Tu semana', c => novedades.resumen(c)], calendario: ['Calendario', c => novedades.calendario(c)], archivador: ['Archivador', () => colector.pintarArchivador()], centrado: ['Medir centrado', c => pantallaCentrado(c, { esc, ico, avisar, detectar: detectarCarta })] };
+// Esquinas de la carta en una foto (de 0 a 1), si se reconoce
+async function detectarCarta(lz) { const ve = await preparaOjo(), im = reducida(lz, 180); for (const g of [0, 90, -90, 180]) { const r = await ve(im, g * RADIO, { min: .45, giros: [0, -.12, .12] }); if (posible(r)) return r.q; } return null; }
 function abrirOtra(k) { const v = document.querySelector('main>section:not([hidden])')?.id.slice(2); if (v !== 'otra') volverA = v || 'portafolio'; paginaOtra = k; irA('otra'); $('#otra-t').textContent = OTRAS[k][0]; $('#otra').innerHTML = '<div><p class="suave">Cargando…</p></div>'; OTRAS[k][1]($('#otra').firstElementChild); }
 if (!social) for (const b of document.querySelectorAll('[data-otra=amigos]')) b.hidden = true;
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-otra]'); if (b) return abrirOtra(b.dataset.otra); if (e.target.closest?.('#v-otra [data-volver]')) return irA(volverA); const c = e.target.closest?.('#v-otra .carta[data-id]'); if (c) abrirCarta(Number(c.dataset.id)); });
@@ -884,12 +895,15 @@ $('#importar').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const d = JSON.parse(await f.text()), l = leerDatos(d), n = l.carteras.reduce((s, c) => s + c.cartas.length, 0) + l.album.length;
-    if (!n && !l.favs.length && !l.deseos.length && !l.ventas.length && !l.mazos.length && !l.partidas.length) throw 0;
-    for (const c of ['favs', 'deseos', 'ventas', 'alertas', 'hist', 'mazos', 'partidas', 'amigos']) if (!Array.isArray(d) && !d[c] || Array.isArray(d)) l[c] = mis[c]; // copias anteriores a esa función
+    if (!n && !l.favs.length && !l.deseos.length && !l.ventas.length && !l.mazos.length && !l.partidas.length && !l.sellado.length && !l.graduadas.length && !l.archivos.length) throw 0;
+    for (const c of ['favs', 'deseos', 'ventas', 'alertas', 'hist', 'mazos', 'partidas', 'amigos', 'sellado', 'graduadas', 'archivos']) if (!Array.isArray(d) && !d[c] || Array.isArray(d)) l[c] = mis[c]; // copias anteriores a esa función
     ajustes.close();
     if (!poseidas().size && !mis.favs.length || confirm(`Se sustituirán todos tus portafolios y tu colección por los de la copia (${n} cartas distintas)${sinc ? ', también en tus otros dispositivos' : ''}. ¿Seguir?`)) { mis = l; vista = 'todos'; ultima = mis.carteras[0].id; guardar('Copia restaurada'); }
   } catch { alert('Ese archivo no es una copia válida del portafolio.'); }
 };
+
+$('#a-csv').onclick = () => { if (!libre()) { ajustes.close(); return pedirCuenta(); } colector.exportar(); };
+$('#de-csv').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; ajustes.close(); if (!libre()) return pedirCuenta(); colector.importar(f); };
 
 /* ---------- Sincronización ---------- */
 let SINC = cuenta ? 'op-nube-' + (cuenta.quien?.uid || '') : 'op-sync';
@@ -1064,6 +1078,7 @@ sinc = leerSinc(); if (anotar()) escribir();
 pintar(); pintarSinc(); pintarLote(); sincronizar();
 if (location.hash.startsWith('#mazo=') && porId.size) mazos.desdeEnlace();
 else if (location.hash.startsWith('#cartera=')) verCartera();
+else if (location.hash.startsWith('#archivador=') && porId.size) colector.verArchivador();
 else if (location.hash.startsWith('#perfil=')) perfil.desdeEnlace();
 else if (location.hash.startsWith('#sala=')) { const x = location.hash.slice(6); history.replaceState(null, '', location.pathname); combate.abrir(x); }
 else if (location.hash === '#combate') { history.replaceState(null, '', location.pathname); combate.abrir(); }
@@ -1078,7 +1093,7 @@ else if (!social?.desdeEnlace() && !verLista()) {
 }
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'lector.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'lector.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); huellas().then(h => { huella = h; }, () => {});
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();

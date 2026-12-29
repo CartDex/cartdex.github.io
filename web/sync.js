@@ -3,6 +3,7 @@
 const API = 'https://api.github.com', ARCHIVO = 'portafolio-onepiece.json';
 
 /* ---------- Mezcla (sin red) ---------- */
+const APARTE = [['s', 'sellado', 'id'], ['g', 'graduadas', 'g'], ['a', 'archivos', 'a']];
 export function aplanar(d) {
   const m = new Map();
   for (const c of d?.carteras || []) { m.set('c|' + c.id, c.nombre); for (const x of c.cartas) m.set(`k|${c.id}|${x.id}|${x.estado || ''}`, JSON.stringify([x.n, x.pagado, x.alta, x.nombre])); }
@@ -12,6 +13,7 @@ export function aplanar(d) {
   for (const v of d?.ventas || []) m.set('v|' + v.v, JSON.stringify(v));
   for (const z of d?.mazos || []) m.set('m|' + z.m, JSON.stringify(z));
   for (const p of d?.partidas || []) m.set('p|' + p.v, JSON.stringify(p));
+  for (const [t, l, i] of APARTE) for (const o of d?.[l] || []) m.set(`${t}|${o[i]}`, JSON.stringify(o));
   for (const [q, v] of Object.entries(d?.perfil || {})) if (v && v.length !== 0 && !(q === 'color' && v === 'mar')) m.set('y|' + q, JSON.stringify(v));
   return m;
 }
@@ -29,7 +31,7 @@ export function mezclar(base, local, remoto) {
     if (L !== R && B === undefined && L !== undefined && R !== undefined && k[0] === 'k' && JSON.parse(R)[0] > JSON.parse(L)[0]) v = R;
     if (v !== undefined) m.set(k, v);
   }
-  const d = { carteras: [], album: [], favs: [], deseos: [], amigos: [], hist: {}, alertas: {}, ventas: [], mazos: [], partidas: [], perfil: {} }, por = new Map();
+  const d = { carteras: [], album: [], favs: [], deseos: [], amigos: [], hist: {}, alertas: {}, ventas: [], mazos: [], partidas: [], sellado: [], graduadas: [], archivos: [], perfil: {} }, por = new Map();
   const cartera = id => { if (!por.has(id)) { const c = { id, nombre: m.get('c|' + id) ?? l.get('c|' + id) ?? r.get('c|' + id), cartas: [] }; por.set(id, c); d.carteras.push(c); } return por.get(id); };
   for (const [k, v] of m) {
     const i = k.indexOf('|'), t = k.slice(0, i), x = k.slice(i + 1);
@@ -40,6 +42,7 @@ export function mezclar(base, local, remoto) {
     else if (t === 'v') d.ventas.push(JSON.parse(v));
     else if (t === 'm') d.mazos.push(JSON.parse(v));
     else if (t === 'y') d.perfil[x] = JSON.parse(v);
+    else if (APARTE.some(q => q[0] === t)) d[APARTE.find(q => q[0] === t)[1]].push(JSON.parse(v));
     else if (t === 'p') d.partidas.push(JSON.parse(v));
     else d[t].push(t === 'favs' || t === 'amigos' ? x : Number(x));
   }

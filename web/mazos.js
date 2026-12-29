@@ -111,7 +111,7 @@ export function iniciarMazos(a) {
       <p class="suave">Es una propuesta automática: mira colores, tipos, curva, counters y lo que se juega en torneos. No sustituye a probarlo.</p>`;
   }
   const selEstilo = (e, hay) => pulsa('estilo', [...(hay ? [['meta', 'Meta']] : []), ...Object.entries(ESTILOS).map(([k, v]) => [k, v[0]])], e);
-  const acciones = faltan => `<div class="acc varias"><button class="pri" data-guardar>${ico('ok')}Guardar mazo</button><button data-copiar>Copiar lista</button>${faltan ? `<button data-deseos>${ico('corazon')}A deseos</button>` : ''}</div>`;
+  const acciones = faltan => `<div class="acc varias"><button class="pri" data-guardar>${ico('ok')}Guardar mazo</button><button data-copiar>Copiar lista</button><button data-hoja>Hoja de torneo</button>${faltan ? `<button data-cm>Para Cardmarket</button>` : ''}${faltan ? `<button data-deseos>${ico('corazon')}A deseos</button>` : ''}</div>`;
 
   /* ---------- De torneo ---------- */
   const victorias = m => m.g + m.p ? m.g / (m.g + m.p) * 100 : 0;
@@ -143,7 +143,7 @@ export function iniciarMazos(a) {
     actual = { l: m.l, c: m.c, nombre: m.nombre, faltan: [...(tengo.has(m.l) ? [] : [[m.l, 1]]), ...falta] };
     return `${portada(m.l, '', `<p class="cuenta"><span><b>${n}</b> / ${contar(new Map(m.c))} tienes</span><span>${actual.faltan.length ? `Te falta: unos ${eur(coste(actual.faltan))}` : '¡Lo puedes montar!'}</span></p>${barra(n, 50)}`)}
       <h3>${esc(m.nombre)}</h3>${e.length ? `<p class="aviso">No es legal en Estándar: ${e.slice(0, 6).map(x => `${esc(x[0])} (${x[1]})`).join(', ')}${e.length > 6 ? '…' : ''}</p>` : ''}
-      <div class="acc varias"><button data-exportar>${ico('bajar')}Exportar</button>${actual.faltan.length ? `<button data-deseos>${ico('corazon')}A deseos</button>` : ''}<button data-nombre>${ico('editar')}Nombre</button><button data-borrar>Borrar</button></div>
+      <div class="acc varias"><button data-exportar>${ico('bajar')}Exportar</button><button data-hoja>Hoja de torneo</button>${actual.faltan.length ? '<button data-cm>Para Cardmarket</button>' : ''}${actual.faltan.length ? `<button data-deseos>${ico('corazon')}A deseos</button>` : ''}<button data-nombre>${ico('editar')}Nombre</button><button data-borrar>Borrar</button></div>
       ${consejos(m, tengo)}${editor(m, tengo)}${comparacion(m, tengo)}${cruces(m.l)}${analisis(m.c)}${proba(m.c)}${mano(m.c)}`;
   }
   /* ---------- Comparar con los mazos de torneo del mismo líder ---------- */
@@ -248,6 +248,18 @@ export function iniciarMazos(a) {
     };
     ver(); mostrar();
   }
+  /* ---------- Hoja de mazo para torneos ---------- */
+  function formHoja() {
+    const G = [['Personajes', 'C'], ['Eventos', 'E'], ['Escenarios', 'S']], l = [...actual.c].sort(orden), tot = contar(new Map(l)), mal = errores(D, actual.l, actual.c), fin = c => { const x = muestra(c); return x?.en || x?.nombre || c; };
+    ficha.innerHTML = `${cab('Hoja de mazo')}${tot !== 50 || mal.length ? `<p class="aviso">${tot !== 50 ? `El mazo tiene ${tot} cartas y hacen falta 50. ` : ''}${mal.length ? 'Hay cartas que no son legales en Estándar.' : ''}</p>` : ''}<form><div class="campos"><label class="ancho">Nombre<input name="quien" maxlength="60" autocomplete="name" placeholder="Puedes dejarlo en blanco"></label><label>ID de jugador (BANDAI TCG+)<input name="num" maxlength="20" autocomplete="off"></label><label>Fecha<input name="fecha" type="date"></label><label class="ancho">Torneo<input name="torneo" maxlength="60" autocomplete="off"></label></div><p class="suave">Lo que dejes vacío sale con una línea para escribirlo a mano. Tus datos no se guardan. No es el formulario oficial: pregunta en la tienda si aceptan esta hoja.</p><div class="acc"><button class="pri">Imprimir o guardar en PDF</button></div></form>`;
+    ficha.onclick = comunes; mostrar();
+    ficha.querySelector('form').onsubmit = e => {
+      e.preventDefault(); const f = e.target, dato = (t, v) => `<p><b>${t}</b><span>${esc(v)}</span></p>`, h = document.createElement('div'), fe = f.fecha.value;
+      const filas = q => q.map(([n, k]) => `<tr><td>${k}</td><td>${n}</td><td>${esc(fin(n))}</td><td></td></tr>`).join('');
+      h.id = 'hoja-t'; h.innerHTML = `<h1>Lista de mazo · One Piece Card Game</h1><div class="dat">${dato('Nombre', f.quien.value)}${dato('ID de jugador', f.num.value)}${dato('Torneo', f.torneo.value)}${dato('Fecha', fe ? fe.split('-').reverse().join('/') : '')}</div><table><thead><tr><th>N.º</th><th>Código</th><th>Carta</th><th>Revisión</th></tr></thead><tbody><tr class="g"><td colspan="4">Líder</td></tr>${filas([[actual.l, 1]])}${G.map(([t, c]) => [t, l.filter(([n]) => D.cartas[n]?.[1] === c)]).filter(g => g[1].length).map(([t, q]) => `<tr class="g"><td colspan="4">${t} (${contar(new Map(q))})</td></tr>${filas(q)}`).join('')}${(o => o.length ? `<tr class="g"><td colspan="4">Otras (${contar(new Map(o))})</td></tr>${filas(o)}` : '')(l.filter(([n]) => !G.some(g => g[1] === D.cartas[n]?.[1])))}</tbody></table><p class="tot"><b>Total: ${tot} cartas y 1 líder</b></p><p class="tot">Hecha con ${location.host} · Hoja no oficial</p>`;
+      document.getElementById('hoja-t')?.remove(); document.body.append(h); ficha.close(); const quita = () => h.remove(); addEventListener('afterprint', quita, { once: true }); setTimeout(() => print(), 60);
+    };
+  }
   function nuevo(l, c, titulo) {
     const mis = a.mis(), m = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); let n = titulo.slice(0, 40), i = 2; while (mis.mazos.some(x => x.nombre === n)) n = `${titulo.slice(0, 36)} ${i++}`;
     mis.mazos.push({ m, l, nombre: n, c: [...c].sort(orden), f: Date.now() }); return m;
@@ -316,6 +328,8 @@ export function iniciarMazos(a) {
     if (d.mazo) return entrar(() => { est.guardado = d.mazo; });
     if (d.meta) return entrar(() => { est.modo = 'meta'; est.lider = d.meta; est.lista = 0; });
     if (d.montar) return entrar(() => { est.modo = 'mios'; est.pedido = true; est.compra = null; est.lider = d.montar; });
+    if ('hoja' in d) return formHoja();
+    if ('cm' in d) return a.paraCardmarket(actual.faltan.map(([n, k]) => [k, a.preferida(n)]), { titulo: 'Lo que te falta, para Cardmarket' });
     if ('robar' in d) { est.mano = robar(actual.c); const y = scrollY; pintar(); return scrollTo(0, y); }
     const mis = a.mis();
     if ('guardar' in d) {

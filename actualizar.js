@@ -84,7 +84,8 @@ async function leerTCG() {
         const oro = /\(gold\)/i.test(x.name) && g.abbreviation !== 'OP-PR', a = acabados.get(x.productId) || {};
         return (oro ? ['G'] : Object.keys(a).length ? Object.keys(a) : ['']).map(f => ({ id: x.productId, pack: /pack|promo/i.test(x.name), tema: temaDon(x.name.replace(/\((gold|alternate art|special foil|manga)\)/gi, '')), ac: f, p: a[f] ?? usd.get(x.productId) ?? 0 }));
       });
-      porGrupo.set(g.groupId, { g, cartas, dones, porNum: agrupar(cartas, c => c.num) });
+      const cajas = p.results.filter(x => !/^DON!! Card(?! Pack)/.test(x.name) && !x.extendedData?.some(e => e.name === 'Number')).map(x => ({ id: x.productId, nombre: x.name }));
+      porGrupo.set(g.groupId, { g, cartas, dones, cajas, porNum: agrupar(cartas, c => c.num) });
     }
   }));
   fs.writeFileSync(path.join(RAIZ, '.productos.json'), JSON.stringify(productos)); // para mazos.js
@@ -120,8 +121,21 @@ function clasificar({ nombre, rareza }) {
   return [n.includes('reprint') ? 'Reimpresión' : '', ''];
 }
 
+/* ---------- Producto sellado ---------- */
+const CLASES = { 'One Piece Booster': 's', 'One Piece Booster Boxes': 'c', 'One Piece Preconstructed Decks': 'm', 'One Piece Promo Products': 'o' };
+// Las mismas palabras en las dos webs, sin las que solo usa una. Si dos productos quedan iguales, no se pone imagen
+const palabras = n => n.toLowerCase().replace(/\((non-english|japanese|asia[^)]*)\)/g, '').replace(/\(12x booster box\)/, '').replace(/&/g, ' and ').replace(/starter deck \d+/, 'starter deck').replace(/volume|vol\./g, 'vol').replace(/^(extra|premium) booster:?\s*(one piece )?(?=\S*[a-z])/, '').replace(/500 years into/, '500 years in')
+  .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(w => w && !['pack', 'the', 'and', 'one', 'piece', 'card', 'game', 'set'].includes(w)).sort().join(' ');
+function sellado(prod, precio, tcg, exps) {
+  const im = new Map(); for (const s of tcg.values()) for (const c of s.cajas) { const k = palabras(c.nombre); im.set(k, im.has(k) ? 0 : c.id); }
+  return prod.products.filter(p => CLASES[p.categoryName]).map(p => {
+    const g = precio.get(p.idProduct) || {}, m = p.name.match(/\s*\((Non-English|Japanese|Asia[^)]*)\)/i), e = exps.get(p.idExpansion);
+    return [p.idProduct, p.name.replace(m?.[0] || '\0', '').replace(/""/g, '"').trim(), CLASES[p.categoryName], m ? /^asia/i.test(m[1]) ? 'Asia' : 'JP' : 'EN', e && e.nombre !== 'Promos y especiales' ? e.nombre.split(':')[0] : '', g.trend || g.avg30 || g.low || 0, g.avg7 || 0, im.get(palabras(p.name)) || 0];
+  });
+}
+
 export async function actualizar() {
-  const [prod, guia, tcg] = await Promise.all([json(CM + '/productList/products_singles_18.json'), json(CM + '/priceGuide/price_guide_18.json'), leerTCG()]);
+  const [prod, cajas, guia, tcg] = await Promise.all([json(CM + '/productList/products_singles_18.json'), json(CM + '/productList/products_nonsingles_18.json').catch(() => ({ products: [] })), json(CM + '/priceGuide/price_guide_18.json'), leerTCG()]);
   const precio = new Map(guia.priceGuides.map(g => [g.idProduct, g]));
   const cartas = prod.products.map(p => {
     const g = precio.get(p.idProduct) || {};
@@ -197,6 +211,8 @@ export async function actualizar() {
     fecha: guia.createdAt, jp,
     // Mazos de inicio, sobres y cajas de la guía «Empezar»: producto -> precio
     sellados: Object.fromEntries(SELLADOS.map(i => [i, precio.get(i)]).filter(([, g]) => g).map(([i, g]) => [i, g.trend || g.avg30 || g.low || 0])),
+    // Cajas, sobres y mazos: id, nombre, clase, idioma, código de la colección, tendencia, media 7d, imagen
+    sell: sellado(cajas, precio, tcg, exps),
     exps: lista.map(e => [e.nombre, e.idioma]),
     // id, número, nombre, expansión, tendencia, desde, media 7d, media 30d, imagen, imagen segura, versión, tipo de especial, acabado (N normal, F foil, G gold, FN las dos juntas)
     cartas: cartas.map(c => [c.id, c.num, c.nombre, idx.get(c.exp), c.g.trend || 0, c.g.low || 0, c.g.avg7 || 0, c.g.avg30 || 0, c.img || 0, c.seguro || 0, c.et || c.v || '', c.tipo || '', c.ac || ''])
