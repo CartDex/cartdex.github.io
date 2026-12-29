@@ -304,6 +304,7 @@ nav [data-v=escanear]{order:2}nav #b-combate{order:1}nav #yo{order:3}
 .lengua{margin-top:18px!important}
 #ajustes .tema>b{display:block;margin:0 4px 8px;font-size:.88rem;font-weight:650;color:var(--suave)}#ajustes h3{margin:20px 4px 8px;font-size:.88rem;font-weight:650;color:var(--suave)}
 .grupo{background:var(--panel);border-radius:var(--r);overflow:hidden}.grupo:not(:has(>:not([hidden],p))){display:none}h3:has(+.grupo:not(:has(>:not([hidden],p)))){display:none}
+#b-vincular small{display:block;margin-top:2px;color:var(--suave);font-size:.82rem;font-weight:500;overflow-wrap:anywhere}#b-vincular>span{text-align:left;min-width:0}.correo{overflow-wrap:anywhere}
 #ajustes .grupo>.opc,#ajustes .grupo>.rapido{margin:0;border-radius:0;box-shadow:none;background:none;border-bottom:1px solid var(--linea)}#ajustes .grupo>:last-child{border-bottom:0}#ajustes .grupo>p{margin:0;padding:0 16px 12px}#ajustes .grupo>p:empty{display:none}#ajustes #privacidad:not([hidden]){display:block;margin:16px 4px 0}
 .set::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,var(--panel) 22%,color-mix(in srgb,var(--panel) 62%,transparent) 58%,transparent 88%)}
 .set b{text-wrap:balance}

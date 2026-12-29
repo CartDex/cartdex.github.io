@@ -924,7 +924,7 @@ const leerSinc = () => { try { const s = JSON.parse(localStorage.getItem(SINC));
 const releer = () => { try { const d = localStorage.getItem(CLAVE); if (d && d !== JSON.stringify(mis)) { mis = leerDatos(JSON.parse(d)); previo = JSON.stringify(mis); return true; } } catch {} return false; };
 function pintarSinc() {
   if (cuenta) {
-    const q = cuenta.quien; $('#sinc').textContent = q ? q.usuario || q.correo || q.nombre || 'Mi cuenta' : 'Entrar'; $('#salir').hidden = $('#borrar-cuenta').hidden = $('#b-usuario').hidden = !q; $('#b-vincular').hidden = q?.google !== false; $('#usuario-t').textContent = q?.usuario ? 'Cambiar contraseña' : 'Crear usuario y contraseña';
+    const q = cuenta.quien; $('#sinc').textContent = q ? q.usuario || q.correo || q.nombre || 'Mi cuenta' : 'Entrar'; $('#salir').hidden = $('#borrar-cuenta').hidden = $('#b-usuario').hidden = !q; $('#b-vincular').hidden = !q; $('#vincular-t').textContent = q?.google ? 'Correo vinculado' : 'Vincular correo electrónico'; $('#vincular-c').textContent = q?.google ? q.correo : 'Para no perder la cuenta si olvidas la contraseña'; $('#usuario-t').textContent = q?.usuario ? 'Cambiar contraseña' : 'Crear usuario y contraseña';
     $('#exportar').hidden = $('#importar').parentElement.hidden = !q; $('#sinc-estado').textContent = !q ? 'Para guardar tus cartas y tenerlas en todos tus dispositivos.' : aviso || (sinc?.hora ? `Guardado en la nube: ${new Date(sinc.hora).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}` : 'Guardando en la nube…'); return;
   }
   $('#sinc').textContent = sinc ? 'Sincronización activada' : 'Sincronizar móvil y ordenador';
@@ -1010,7 +1010,22 @@ function alCambiarCuenta(q) {
   if (q) { if (acceso.open) acceso.close(); avisar(`Hola${q.nombre || q.usuario ? ', ' + (q.nombre.split(' ')[0] || q.usuario) : ''}. Tus cartas se guardan en tu cuenta`); const f = luego; luego = null; f?.(); sincronizar().finally(() => { if (!f && cuenta.quien?.uid === q.uid && !cuenta.quien.usuario && !localStorage.getItem('op-usuario-visto') && !document.querySelector('dialog[open]')) formUsuario(true); }); }
 }
 // Usuario y contraseña de esta cuenta, para entrar sin pasar por Google
-async function vincular() { try { await cuenta.vincular(); pintarSinc(); pintar(); avisar('Google vinculado. Ya puedes entrar también con Google'); } catch (e) { if (!e.nada) avisar(e.message); } }
+async function vincular() { try { await cuenta.vincular(); pintarSinc(); pintar(); if (ficha.open && ficha.querySelector('[data-enlaza]')) ficha.close(); avisar(`Correo vinculado: ${cuenta.quien.correo}`); } catch (e) { if (!e.nada) avisar(e.message); } }
+// Correo de la cuenta: verlo, vincularlo o quitarlo. Pasa por Google, que comprueba que es de esa persona
+function formCorreo() {
+  const q = cuenta.quien; if (!q) return;
+  ficha.innerHTML = `<div class="cab"><h2>Correo electrónico</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>` + (q.google
+    ? `<p>Tu correo vinculado es <b class="correo">${esc(q.correo)}</b>.</p><p class="suave">Con él puedes pulsar «Entrar con Google» y, si olvidas la contraseña, poner otra en Ajustes.</p>` + (q.usuario
+      ? `<form><h3>Cambiar o quitar el correo</h3><p class="suave">Para usar otro, primero quita este y después vincula el nuevo. No se pierde ninguna carta.</p><div class="campos una"><label>Contraseña de CartDex<input name="actual" type="password" maxlength="100" required autocomplete="current-password"></label></div><p class="baja" role="alert" hidden></p><div class="acc"><button>Quitar este correo</button></div></form>`
+      : '<p class="suave">Ahora solo puedes entrar con este correo. Para poder cambiarlo, crea antes tu usuario y contraseña.</p><div class="acc"><button class="pri" data-crea>Crear usuario y contraseña</button></div>')
+    : `<p>Es opcional. Si olvidas la contraseña, podrás entrar con tu correo y poner otra. Tu usuario y tus cartas siguen igual.</p><div class="acc"><button class="pri" data-enlaza>Vincular con Google</button></div><p class="suave">Se abre una ventana de Google para comprobar que el correo es tuyo. Sirve Gmail o cualquier correo que uses como cuenta de Google.</p>`);
+  ficha.onclick = e => { if (e.target.closest('[data-enlaza]')) return vincular(); if (e.target.closest('[data-crea]')) return formUsuario(); comunes(e); };
+  const f = ficha.querySelector('form'); if (f) f.onsubmit = async e => {
+    e.preventDefault(); const p = f.querySelector('[role=alert]'), b = f.querySelector('button'); p.hidden = true; b.disabled = true;
+    try { await cuenta.desvincular(f.actual.value); pintarSinc(); pintar(); formCorreo(); avisar('Correo quitado. Ahora entras con tu usuario y contraseña'); } catch (e) { if (!e.nada) { p.textContent = e.message + '.'; p.hidden = false; } } finally { b.disabled = false; }
+  };
+  if (!ficha.open) ficha.showModal();
+}
 function formUsuario(nuevo = false) {
   const q = cuenta.quien, ya = q.usuario, pide = ya && q.google === false; localStorage.setItem('op-usuario-visto', '1');
   ficha.innerHTML = `<div class="cab"><h2>${ya ? 'Cambiar contraseña' : 'Crea tu usuario'}</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>
@@ -1019,7 +1034,7 @@ function formUsuario(nuevo = false) {
       ${pide ? '<label>Contraseña actual<input name="actual" type="password" maxlength="100" required autocomplete="current-password"></label>' : ''}<label>Contraseña nueva<input name="clave" type="password" maxlength="100" required autocomplete="new-password"></label></div><ul class="reglas"></ul>
     <label class="ver"><input type="checkbox" data-ver> Ver contraseña</label><p class="baja" role="alert" hidden></p>
     <div class="acc"><button class="pri">${ya ? 'Cambiar contraseña' : 'Crear usuario'}</button>${nuevo ? '<button type="button" data-cerrar>Ahora no</button>' : ''}</div></form>
-    <p class="suave">${ya ? '' : 'El usuario no se puede cambiar después. '}No uses la contraseña de tu correo. ${pide ? 'Si la olvidas no podremos recuperarla, salvo que vincules Google.' : 'Si la olvidas, entra con Google y pon otra aquí.'}</p>`;
+    <p class="suave">${ya ? '' : 'El usuario no se puede cambiar después. '}No uses la contraseña de tu correo. ${pide ? 'Si la olvidas no podremos recuperarla, salvo que vincules un correo.' : 'Si la olvidas, entra con Google y pon otra aquí.'}</p>`;
   ficha.onclick = comunes; const f = ficha.querySelector('form'), p = f.querySelector('[role=alert]'), b = f.querySelector('.pri');
   f.querySelector('[data-ver]').onchange = e => { f.clave.type = e.target.checked ? 'text' : 'password'; };
   f.onsubmit = async e => {
@@ -1047,7 +1062,7 @@ if (cuenta) {
     e.preventDefault(); const f = e.target, b = f.querySelector('.pri'); $('#acceso-error').hidden = true; b.disabled = true;
     try { await cuenta.registrar(f.usuario.value, f.clave.value); f.reset(); f.clave.type = 'password'; avisar(`Cuenta creada. Tu usuario es ${cuenta.quien.usuario}`); if (localStorage.getItem('op-no-recordar') !== '1') recordar(cuenta.quien.usuario); } catch (e) { errorAcceso(e); } finally { b.disabled = false; }
   };
-  $('#b-vincular').onclick = vincular;
+  $('#b-vincular').onclick = () => { ajustes.close(); formCorreo(); };
   $('#f-usuario').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = f.querySelector('button'); $('#acceso-error').hidden = true; b.disabled = true;
     try { const u = f.usuario.value, si = f.recordar.checked; await cuenta.entrarUsuario(u, f.clave.value); recordar(si && u); si ? localStorage.removeItem('op-no-recordar') : localStorage.setItem('op-no-recordar', '1'); f.reset(); } catch (e) { errorAcceso(e); } finally { b.disabled = false; }

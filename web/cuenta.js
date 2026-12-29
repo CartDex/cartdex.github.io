@@ -60,12 +60,18 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
   // Antes de algo delicado hay que demostrar quién eres: con Google si está vinculado y, si no, con la contraseña
   const confirmar = async (U, u, actual) => {
     if (deGoogle(u)) return U.reauthenticateWithPopup(u, google(U));
-    try { await U.reauthenticateWithCredential(u, U.EmailAuthProvider.credential(u.email, actual || '')); } catch (e) { if (['auth/invalid-credential', 'auth/wrong-password', 'auth/missing-password'].includes(e?.code)) throw new Error('La contraseña actual no es correcta'); throw e; }
+    try { await U.reauthenticateWithCredential(u, U.EmailAuthProvider.credential(deClave(u)?.email || u.email, actual || '')); } catch (e) { if (['auth/invalid-credential', 'auth/wrong-password', 'auth/missing-password'].includes(e?.code)) throw new Error('La contraseña actual no es correcta'); throw e; }
   };
   c.vincular = async () => {
     const { U, auth } = await c.preparar(), u = auth.currentUser; if (!u) throw new Error('Vuelve a entrar en tu cuenta');
     try { await U.linkWithPopup(u, google(U)); poner(auth.currentUser); }
     catch (e) { if (['auth/credential-already-in-use', 'auth/email-already-in-use'].includes(e?.code)) throw new Error('Esa cuenta de Google ya se usa en otra cuenta de CartDex'); throw traducir(e); }
+  };
+  // Quita el correo. Hay que poner la contraseña: sin el correo será la única forma de entrar
+  c.desvincular = async actual => {
+    const { U, auth } = await c.preparar(), u = auth.currentUser; if (!u) throw new Error('Vuelve a entrar en tu cuenta'); if (!deClave(u)) throw new Error('Antes crea tu usuario y contraseña');
+    try { await U.reauthenticateWithCredential(u, U.EmailAuthProvider.credential(deClave(u).email, actual || '')); await U.unlink(u, 'google.com'); await u.reload(); poner(auth.currentUser); }
+    catch (e) { if (['auth/invalid-credential', 'auth/wrong-password', 'auth/missing-password'].includes(e?.code)) throw new Error('La contraseña no es correcta'); throw traducir(e); }
   };
   // Crea el usuario de una cuenta abierta con Google o, si ya lo tiene, le cambia la contraseña
   c.ponerClave = async (nombre, clave, actual) => {

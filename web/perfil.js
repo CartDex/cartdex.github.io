@@ -68,7 +68,7 @@ export function iniciarPerfil(x) {
       ${v.lider ? `<h2 class="sub">Mazo favorito</h2><div class="panel fav-mazo">${l ? `<span class="cara">${img(l, 200)}</span>` : ''}<span><b>${esc(v.lider[1])}</b><small class="suave">${esc([l?.nombre, v.lider[0]].filter(Boolean).join(' · '))}</small></span></div>` : ''}
       </div></div>
       <h2 class="sub">Logros <small>${v.logros.length} / ${Object.keys(LOGROS).length}</small></h2><ul class="logros">${Object.entries(LOGROS).filter(([k]) => mio || v.logros.includes(k)).map(([k, [i, t, q]]) => `<li${v.logros.includes(k) ? '' : ' class="no"'}>${ico(i)}<span><b>${t}</b><small>${q}</small></span></li>`).join('')}</ul>
-      ${mio && x.quien()?.google === false ? `<h2 class="sub">Tu cuenta</h2><div class="panel vinculo"><span><b>Vincula Google</b><small class="suave">Es opcional. Sirve para entrar más rápido y para no perder la cuenta si olvidas la contraseña.</small></span><button data-vincular>Vincular</button></div>` : ''}`;
+      ${mio && x.quien()?.google === false ? `<h2 class="sub">Tu cuenta</h2><div class="panel vinculo"><span><b>Vincula tu correo</b><small class="suave">Es opcional. Se hace con Google y sirve para no perder la cuenta si olvidas la contraseña.</small></span><button data-vincular>Vincular</button></div>` : ''}`;
   }
   // Aviso cuando se consigue algo nuevo. La primera vez en un dispositivo solo se apunta lo que ya hay
   function premios(d) {
