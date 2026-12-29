@@ -42,6 +42,7 @@ export function reparteCaja(b, azar = Math.random) {
 
 // Sobres oficiales, en web/sobre. Si sale una colección y aún no está el suyo, se dibuja uno con su mejor carta
 const CON_FOTO = new Set('EB01 EB02 EB03 EB05 EB06 OP01 OP02 OP03 OP04 OP05 OP06 OP07 OP08 OP09 OP10 OP11 OP12 OP13 OP14 OP15 OP16 OP17 OP18 OP19'.split(' '));
+const CON_CAJA = new Set('EB01 EB05 OP02 OP03 OP04 OP05 OP06 OP07 OP08 OP09 OP10 OP11 OP12 OP13 OP14 OP15 OP16 OP17 OP18'.split(' ')); // cajas oficiales, sobre/caja-*
 const foto = c => CON_FOTO.has(c.split('-')[0]) ? `sobre/${c.split('-')[0]}.webp` : '';
 
 export function iniciarSobres(a) {
@@ -83,6 +84,9 @@ export function iniciarSobres(a) {
   const avance = c => { const l = Object.values(bolsa(c)).flat(); return [l.filter(y => S['c' + y.id]).length, l.length]; };
   const falta = () => { const ms = (S.t || 0) + HORAS * (quedan(S, Date.now()) + 1) - Date.now(), h = Math.ceil(ms / 36e5); return h > 1 ? `Otro dentro de ${h} horas` : 'Otro en menos de una hora'; };
 
+  // En la caja: qué sobres quedan y cómo de buenos han sido los abiertos
+  const tira = () => ap.caja ? `<div class="so-tira24"><b>Sobre ${ap.p + 1} de ${ap.sobres.length}</b><span aria-hidden="true">${ap.sobres.map((s, i) => `<i class="${i < ap.p ? `ya r${nivel(s.at(-1))}` : i === ap.p ? 'es' : ''}"></i>`).join('')}</span></div>` : '';
+  const sello = c => nivel(c) >= 3 ? `<span class="so-sello r${nivel(c)}" aria-hidden="true">${CAT[cat(c)]}</span>` : '';
   const rotulo = c => `<b>${esc(c.nombre)}</b><small><span class="so-rar r${nivel(c)}">${CAT[cat(c)]}</span>${ap.nuevas.has(c.id) ? ' <span class="so-nueva">¡Nueva!</span>' : ''}</small>`;
   const elegida = () => { const [y, z] = avance(cod); return `<b class="so-cod">${esc(cod)}</b><h2>${corto(sets.find(x => x[0] === cod)[1])}</h2><span class="so-barra" style="--p:${(y / z * 100).toFixed(1)}%"></span><small>${y} de ${z} cartas en tu álbum del simulador</small>`; };
 
@@ -99,19 +103,20 @@ export function iniciarSobres(a) {
         <p class="so-nota">Consigue un sobre extra al día con el reto diario y otro ganando una partida en Combate. Los sobres nunca se compran.</p></div>`;
     },
     anillo: () => `<div class="so-escena"><h2>Elige tu sobre</h2><p class="so-nota">Gíralos y toca el que quieras. Todos tienen la misma suerte.</p><div class="so-anillo"><div class="so-rueda">${Array.from({ length: 8 }, (_, i) => `<button data-sobre="${i}" aria-label="Sobre ${i + 1}" style="--n:${i}">${sobre(cod)}</button>`).join('')}</div></div><button class="pri" data-s="este">Me quedo este</button></div>`,
-    sobre() { const m = nivel(ap.l.at(-1)); return `<div class="so-escena so-tension${m >= 6 ? ' t3' : m >= 4 ? ' t2' : m >= 3 ? ' t1' : ''}"><div class="so-rayos" aria-hidden="true"></div><div class="so-abre"><div class="so-salen">${DORSO.repeat(4)}</div><div class="so-cuerpo">${sobre(ap.cod)}</div><div class="so-tapa">${sobre(ap.cod)}</div><i class="so-corte"></i></div><p class="so-nota">Desliza el dedo por el sobre para rasgarlo</p><button class="pri" data-s="rasga">Rasgar</button></div>`; },
+    caja24: () => `<div class="so-escena so-e24"><div class="so-rayos" aria-hidden="true"></div><h2>Tu caja de ${esc(ap.cod)}</h2><button class="so-caja" data-s="destapa" aria-label="Abrir la caja"><span class="so-dentro" aria-hidden="true">${Array.from({ length: 8 }, (_, i) => `<span style="--n:${i - 3.5};--k:${i}">${sobre(ap.cod)}</span>`).join('')}</span>${CON_CAJA.has(ap.cod.split('-')[0]) ? `<img class="so-cajon" src="sobre/caja-${ap.cod.split('-')[0]}.webp" alt="" draggable="false">` : `<span class="so-frente" style="--im:${foto(ap.cod) ? `url(${foto(ap.cod)})` : 'none'}"><b>${esc(ap.cod)}</b><small>24 sobres</small></span><span class="so-tapon" style="--im:${foto(ap.cod) ? `url(${foto(ap.cod)})` : 'none'}"></span>`}</button><p class="so-nota">Toca la caja para destaparla</p></div>`,
+    sobre() { const m = nivel(ap.l.at(-1)); return `<div class="so-escena so-tension${m >= 6 ? ' t3' : m >= 4 ? ' t2' : m >= 3 ? ' t1' : ''}"><div class="so-rayos" aria-hidden="true"></div>${tira()}<div class="so-abre"><i class="so-luz" aria-hidden="true"></i><div class="so-salen">${DORSO.repeat(4)}</div><div class="so-cuerpo">${sobre(ap.cod)}</div><div class="so-tapa">${sobre(ap.cod)}</div><i class="so-corte"></i></div><p class="so-nota">Desliza el dedo por el sobre para rasgarlo</p><button class="pri" data-s="rasga">Rasgar</button>${ap.caja ? '<button class="llano" data-s="todas">Saltar al resumen</button>' : ''}</div>`; },
     cartas() {
       const c = ap.l[ap.i], q = ap.l.length - ap.i - 1, ult = !q, m = nivel(c), tapada = ult && !ap.girada;
-      return `<div class="so-escena so-toca${ult && ap.girada && m >= 5 ? ' gran' : ''}" data-s="sigue"><div class="so-rayos" aria-hidden="true"></div><div class="so-puntos" role="img" aria-label="${ap.i + 1} de ${ap.l.length}">${ap.l.map((x, i) => `<i class="${i < ap.i ? 'ya' : i === ap.i ? 'es' : ''}"></i>`).join('')}</div>
+      return `<div class="so-escena so-toca${ult && ap.girada && m >= 5 ? ' gran' : ''}" data-s="sigue"><div class="so-rayos" aria-hidden="true"></div>${tira()}<div class="so-puntos" role="img" aria-label="${ap.i + 1} de ${ap.l.length}">${ap.l.map((x, i) => `<i class="${i < ap.i ? 'ya' : i === ap.i ? 'es' : ''}"></i>`).join('')}</div>
         <div class="so-monton">${'<span class="so-pila"></span>'.repeat(Math.min(3, q))}<button class="so-viva${ult ? ` ult n${m}${ap.girada ? ' girada' : ''}` : ''}" aria-label="${tapada ? 'Girar la última carta' : `${esc(c.nombre)}. Siguiente`}">${ult ? `<span class="so-gira">${DORSO}${carta(c, 1000)}</span>` : carta(c, 1000)}</button></div>
-        <p class="so-nombre">${tapada ? '<b>La última…</b><small>Toca para girarla</small>' : rotulo(c)}</p><button class="llano" data-s="todas">Ver todas</button></div>`;
+        <p class="so-nombre">${tapada ? '<b>La última…</b><small>Toca para girarla</small>' : rotulo(c)}</p>${ult && ap.girada && ap.caja ? `<button class="pri" data-s="otro">${ap.p === ap.sobres.length - 1 ? 'Ver el resumen' : 'Siguiente sobre'}</button>` : `<span class="so-saltos"><button class="llano" data-s="salta">Saltar</button><button class="llano" data-s="todas">${ap.caja ? 'Ver el resumen' : 'Ver todas'}</button></span>`}</div>`;
     },
     fin() {
-      const { l, coste, caja: k } = ap, v = suma(l), orden = [...l].sort((x, y) => nivel(y) - nivel(x) || (y.precio || 0) - (x.precio || 0)), ver = k ? orden.filter(c => nivel(c) >= 2) : orden;
+      const { coste, caja: k } = ap, l = ap.todas || ap.l, v = suma(l), orden = [...l].sort((x, y) => nivel(y) - nivel(x) || (y.precio || 0) - (x.precio || 0)), ver = k ? orden.filter(c => nivel(c) >= 2) : orden;
       const top = orden[0];
-      return `<div class="so-pag so-fin"><h1>${k ? 'Tu caja del simulador' : 'Tu sobre del simulador'}</h1><button class="so-estrella" data-carta="${top.id}"><span class="so-halo" aria-hidden="true"></span>${carta(top, 1000)}<span>${rotulo(top)}</span></button><div class="so-cuentas"><span><small>En la vida real valdrían</small><b>${eur(v)}</b></span><span><small>${k ? 'La caja cuesta' : 'El sobre cuesta'}</small><b>${coste ? eur(coste) : 'Sin precio'}</b></span></div>
+      return `<div class="so-pag so-fin"><h1>${k ? 'Tu caja del simulador' : 'Tu sobre del simulador'}</h1><button class="so-estrella" data-carta="${top.id}"><span class="so-halo" aria-hidden="true"></span>${carta(top, 1000)}<span>${rotulo(top)}</span></button><div class="so-cuentas"><span><small>En la vida real valdrían</small><b data-cuenta="${v}">${eur(v)}</b></span><span><small>${k ? 'La caja cuesta' : 'El sobre cuesta'}</small><b>${coste ? eur(coste) : 'Sin precio'}</b></span></div>
         ${coste ? `<p class="so-nota">${v >= coste ? 'Esta vez habría salido a cuenta. No es lo normal.' : `Habrías perdido ${eur(coste - v)}. Es lo más habitual al abrir ${k ? 'cajas' : 'sobres'}.`}</p>` : ''}${k ? `<p class="so-nota">Las mejores de ${l.length} cartas. El resto también está en tu álbum.</p>` : ''}
-        <div class="so-rej">${ver.filter(c => c !== top).map(c => `<button data-carta="${c.id}">${carta(c)}<small>${ap.nuevas.has(c.id) ? '<b>Nueva</b> ' : ''}${c.precio ? eur(c.precio) : ''}</small></button>`).join('')}</div>
+        <div class="so-rej">${ver.filter(c => c !== top).map((c, i) => `<button style="--n:${Math.min(i, 24)}" data-carta="${c.id}">${carta(c)}<small>${ap.nuevas.has(c.id) ? '<b>Nueva</b> ' : ''}${c.precio ? eur(c.precio) : ''}</small></button>`).join('')}</div>
         <div class="so-acc">${!k && total() ? '<button class="pri" data-s="anillo">Abrir otro</button>' : ''}<button data-s="comparte">${ico('compartir')}Compartir la mejor</button><button data-s="inicio">Volver</button></div></div>`;
     },
     album() {
@@ -131,7 +136,11 @@ export function iniciarSobres(a) {
     },
     ciegas: () => `<div class="so-escena"><h2>${ap.sale == null ? 'Elige una' : '¡Para tu álbum!'}</h2><p class="so-nota">Del sobre de @${esc(ap.de)}</p><div class="so-cinco">${ap.l.map((c, i) => `<button data-ciega="${i}" class="so-viva${ap.ver || ap.sale === i ? ' girada' : ''}${ap.sale === i ? ' mia' : ''}" aria-label="${ap.ver || ap.sale === i ? esc(c.nombre) : `Carta ${i + 1}`}"${ap.sale == null ? '' : ' disabled'}><span class="so-gira">${DORSO}${carta(c)}</span></button>`).join('')}</div>${ap.ver ? '<button class="pri" data-s="inicio">Volver</button>' : ''}</div>`
   };
-  function pintar() { if (!dentro) return; const y = caja.dataset.p === pagina ? caja.scrollTop : 0; caja.dataset.p = pagina; caja.innerHTML = fondo() + arriba() + P[pagina](); caja.scrollTop = y; if (pagina === 'inicio') carrusel(); if (pagina === 'anillo') gira(0); if (pagina === 'sobre') rasgable(); }
+  function pintar() { if (!dentro) return; const y = caja.dataset.p === pagina ? caja.scrollTop : 0; caja.dataset.p = pagina; caja.innerHTML = fondo() + arriba() + P[pagina](); caja.scrollTop = y; if (pagina === 'inicio') carrusel(); if (pagina === 'anillo') { gira(0); caja.querySelector('.so-rueda').classList.add('entra'); suena('robar', 4, .09); } if (pagina === 'sobre') rasgable(); if (pagina === 'fin') cuenta(); }
+  // El valor sube contando
+  // Como en Combate: aquí la animación es el juego, así que solo se quita desde sus ajustes
+  const quieto = { get matches() { return localStorage.getItem('op-animaciones') === '0'; } };
+  function cuenta() { const b = caja.querySelector('[data-cuenta]'), v = Number(b.dataset.cuenta), t0 = performance.now(); if (quieto.matches || ap.contado) return; ap.contado = true; const paso = t => { if (!b.isConnected) return; const k = Math.min(1, Math.max(0, (t - t0) / 1100)); b.textContent = eur(v * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(paso); }; requestAnimationFrame(paso); }
   // Los sobres pasan en abanico: el del centro es el elegido
   const alCentro = (f, b) => b.offsetLeft - (f.clientWidth - b.offsetWidth) / 2;
   function carrusel() {
@@ -145,8 +154,10 @@ export function iniciarSobres(a) {
 
   /* ---------- Elegir, rasgar y pasar cartas ---------- */
   let ang = 0, arrastre = null;
-  function gira(g) { ang = g; caja.querySelector('.so-rueda')?.style.setProperty('--g', g + 'deg'); }
-  const delante = () => ((Math.round(-ang / 45) % 8) + 8) % 8;
+  const delante = () => ((Math.round(-ang / 45) % 8) + 8) % 8; let alFrente = -1;
+  function gira(g) { ang = g; const r = caja.querySelector('.so-rueda'); if (!r) return; r.style.setProperty('--g', g + 'deg'); const n = delante(); [...r.children].forEach((b, i) => b.classList.toggle('frente', i === n)); if (arrastre && n !== alFrente) suena('tic'); alFrente = n; }
+  // El sobre elegido se adelanta y los demás se apartan, antes de pasar a rasgarlo
+  function toma() { const r = caja.querySelector('.so-rueda'), v = vez; if (!r || r.classList.contains('tomado')) return; if (!total()) return ve('inicio'); gira(-45 * Math.round(-ang / 45)); r.classList.add('tomado'); caja.querySelector('.so-escena').classList.add('ya'); suena('turno'); try { navigator.vibrate?.(25); } catch { /* no vibra */ } setTimeout(() => { if (v === vez && dentro) empieza(); }, quieto.matches ? 50 : 850); }
   caja.addEventListener('pointerdown', e => { if (pagina === 'anillo' && e.target.closest('.so-anillo')) arrastre = { x: e.clientX, g: ang, m: 0 }; });
   caja.addEventListener('pointermove', e => {
     if (arrastre) { arrastre.m = Math.max(arrastre.m, Math.abs(e.clientX - arrastre.x)); gira(arrastre.g + (e.clientX - arrastre.x) * .3); }
@@ -165,17 +176,24 @@ export function iniciarSobres(a) {
     const lista = cargadas(l, 1000); ap = { l, cod, coste, nuevas, lista, i: 0, girada: false }; ve('sobre'); if (nivel(l.at(-1)) >= 4) suena('trigger');
   }
   function rasgable() { const s = caja.querySelector('.so-abre'); let x0 = null; s.onpointerdown = e => { x0 = e.clientX; try { s.setPointerCapture(e.pointerId); } catch { /* da igual */ } }; s.onpointermove = e => { if (x0 == null) return; const p = Math.min(1, Math.abs(e.clientX - x0) / (s.clientWidth * .55)); s.style.setProperty('--ras', p); if (p === 1) { x0 = null; rasga(); } }; s.onpointerup = s.onpointercancel = () => { x0 = null; s.style.setProperty('--ras', 0); }; }
-  async function rasga() { const v = vez, s = caja.querySelector('.so-abre'); if (!s || s.classList.contains('roto')) return; sensor(); s.classList.add('roto'); suena('ataque'); try { navigator.vibrate?.(40); } catch { /* no vibra */ } await Promise.all([new Promise(r => setTimeout(r, 1250)), ap.lista]); if (v === vez && dentro) ve('cartas'); }
+  async function rasga() { const v = vez, s = caja.querySelector('.so-abre'); if (!s || s.classList.contains('roto')) return; sensor(); s.classList.add('roto'); suena('ataque'); try { navigator.vibrate?.(40); } catch { /* no vibra */ } s.insertAdjacentHTML('beforeend', chispas(nivel(ap.l.at(-1)) >= 4 ? 34 : 16)); caja.querySelector('.so-escena').classList.add('ya'); if (ap.caja && ap.p < ap.sobres.length - 1) ap.luego = cargadas(ap.sobres[ap.p + 1], 1000); await Promise.all([new Promise(r => setTimeout(r, 1250)), ap.lista]); if (v === vez && dentro) ve('cartas'); }
   function sigue() {
-    const ult = ap.i === ap.l.length - 1; if (!ult) { const v = caja.querySelector('.so-viva'), z = v.getBoundingClientRect(), g = v.cloneNode(true); ap.i++; suena('carta'); pintar(); g.className = 'so-viva so-vuela'; g.style.cssText = `left:${z.left}px;top:${z.top}px;width:${z.width}px`; g.tabIndex = -1; caja.append(g); setTimeout(() => g.remove(), 380); return; } if (ap.girada) return ve('fin');
+    const ult = ap.i === ap.l.length - 1; if (!ult) { const v = caja.querySelector('.so-viva'), z = v.getBoundingClientRect(), g = v.cloneNode(true); ap.i++; suena('carta'); pintar(); g.className = 'so-viva so-vuela'; g.style.cssText = `left:${z.left}px;top:${z.top}px;width:${z.width}px`; g.tabIndex = -1; caja.append(g); setTimeout(() => g.remove(), 380); return; } if (ap.girada) return ap.caja ? siguiente() : ve('fin');
     const m = nivel(ap.l[ap.i]), b = caja.querySelector('.so-viva'); if (b.classList.contains('girada')) return; b.classList.add('girada'); suena(m >= 5 ? 'gana' : m >= 3 ? 'trigger' : 'carta'); if (m >= 5) caja.querySelector('.so-escena').classList.add('gran'); if (m >= 4) try { navigator.vibrate?.(m >= 5 ? [60, 40, 60, 40, 200] : 80); } catch { /* no vibra */ }
-    const v = vez; setTimeout(() => { if (v !== vez || !dentro || pagina !== 'cartas') return; ap.girada = true; const c = ap.l[ap.i]; caja.querySelector('.so-nombre').innerHTML = rotulo(c); if (nivel(c) >= 4) b.insertAdjacentHTML('afterend', chispas(nivel(c) >= 5 ? 46 : 26)); b.setAttribute('aria-label', `${c.nombre}. Ver todas`); }, 650);
+    const v = vez; setTimeout(() => { if (v !== vez || !dentro || pagina !== 'cartas') return; ap.girada = true; const c = ap.l[ap.i]; caja.querySelector('.so-nombre').innerHTML = rotulo(c); const sal = caja.querySelector('.so-saltos'); if (ap.caja && sal) sal.outerHTML = `<button class="pri" data-s="otro">${ap.p === ap.sobres.length - 1 ? 'Ver el resumen' : 'Siguiente sobre'}</button>`; b.insertAdjacentHTML('beforeend', sello(c)); if (nivel(c) >= 3) b.insertAdjacentHTML('afterend', chispas(nivel(c) >= 5 ? 60 : nivel(c) >= 4 ? 34 : 18)); b.setAttribute('aria-label', `${c.nombre}. Continuar`); }, 650);
   }
+  // La caja semanal: sale la caja, se destapa y los 24 sobres se abren uno a uno. Todo queda guardado desde el principio
   function abreCaja() {
-    carga(); if (!hayCaja()) return; const coste = precio(cod, 'c'), l = [], nuevas = new Set(), b = bolsa(cod); S.b = semana(hoy());
-    for (const s of reparteCaja(b)) { for (const c of s) if (!S['c' + c.id]) nuevas.add(c.id); apunta(s, cod, coste / 24); l.push(...s); } guarda(); ap = { l, cod, coste, nuevas, caja: true };
-    const v = ++vez; pagina = 'fin'; caja.innerHTML = `${fondo()}${arriba()}<div class="so-escena"><h2>Abriendo 24 sobres…</h2><div class="so-24" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<span style="--n:${i}">${sobre(cod)}</span>`).join('')}</div></div>`; suena('robar', 10, .16); setTimeout(() => { if (v === vez && dentro) { suena('gana'); pintar(); } }, 2300);
+    carga(); if (!hayCaja()) return; const coste = precio(cod, 'c'), nuevas = new Set(), sobres = reparteCaja(bolsa(cod)); S.b = semana(hoy());
+    for (const s of sobres) { for (const c of s) if (!S['c' + c.id]) nuevas.add(c.id); apunta(s, cod, coste / 24); } guarda();
+    ap = { l: sobres[0], sobres, todas: sobres.flat(), p: 0, cod, coste, nuevas, caja: true, i: 0, girada: false }; ap.lista = cargadas(ap.l, 1000); ve('caja24'); suena('robar');
   }
+  function destapa() { const v = vez, c = caja.querySelector('.so-caja'); if (!c || c.classList.contains('abierta')) return; sensor(); c.classList.add('abierta'); caja.querySelector('.so-escena').classList.add('ya'); suena('ataque'); suena('robar', 8, .1, .45); setTimeout(() => { if (v === vez && dentro) ve('sobre'); }, quieto.matches ? 300 : 2300); }
+  function siguiente() {
+    if (ap.p >= ap.sobres.length - 1) return ve('fin'); ap.l = ap.sobres[++ap.p]; ap.i = 0; ap.girada = false; ap.lista = ap.luego || cargadas(ap.l, 1000); ap.luego = null; ve('sobre'); suena(nivel(ap.l.at(-1)) >= 4 ? 'trigger' : 'robar');
+  }
+  // Saltar: va directo a la última carta si es buena; si no, al sobre siguiente
+  function salta() { if (ap.i < ap.l.length - 1 && nivel(ap.l.at(-1)) >= 2) { ap.i = ap.l.length - 1; ap.girada = false; suena('carta'); return ve('cartas'); } return ap.caja ? siguiente() : ve('fin'); }
   /* ---------- Carta suelta y amigos ---------- */
   function verCarta(id) {
     const c = a.carta(id), n = S['c' + id] || 0, k = cat(c), cs = c.set.split(':')[0], pts = S['p:' + cs] || 0, F = a.ficha;
@@ -195,23 +213,23 @@ export function iniciarSobres(a) {
     carga(); if (ap.sale != null || S.k === hoy()) return; const c = ap.l[i]; ap.sale = i; S.k = hoy(); S['c' + c.id] = (S['c' + c.id] || 0) + 1; if ((c.precio || 0) > (a.carta(S.mc)?.precio || 0)) S.mc = c.id; guarda(); const b = caja.querySelectorAll('.so-cinco .so-viva'); b[i].classList.add('girada', 'mia'); b.forEach(x => { x.disabled = true; }); suena(nivel(c) >= 4 ? 'gana' : 'trigger');
     const v = vez; setTimeout(() => { if (v !== vez || !dentro) return; b.forEach(x => x.classList.add('girada')); setTimeout(() => { if (v === vez && dentro) { ap.ver = true; pintar(); } }, 700); }, 1300);
   }
-  const comparte = () => { const c = ap.l.reduce((x, y) => nivel(y) > nivel(x) || nivel(y) === nivel(x) && (y.precio || 0) > (x.precio || 0) ? y : x); a.postal({ antes: 'Me ha tocado en el simulador', grande: c.nombre, debajo: `${c.num} · ${CAT[cat(c)]} · No es una carta real`, cartas: [c], sim: true }); };
+  const comparte = () => { const c = (ap.todas || ap.l).reduce((x, y) => nivel(y) > nivel(x) || nivel(y) === nivel(x) && (y.precio || 0) > (x.precio || 0) ? y : x); a.postal({ antes: 'Me ha tocado en el simulador', grande: c.nombre, debajo: `${c.num} · ${CAT[cat(c)]} · No es una carta real`, cartas: [c], sim: true }); };
 
   caja.addEventListener('change', e => { if (e.target.id === 'so-set') { cod = e.target.value; localStorage.setItem('op-sim-set', cod); pintar(); } });
   caja.addEventListener('click', e => {
     const b = e.target.closest('button,[data-s]'); if (!b || b.disabled) return; despierta(); const d = b.dataset;
     if (d.set) { if (d.set === cod) return total() ? ve('anillo') : undefined; const f = caja.querySelector('.so-fila'); return f.scrollTo({ left: alCentro(f, b), behavior: 'smooth' }); } if (d.carta) return verCarta(Number(d.carta)); if (d.amigo) return ciegas(Number(d.amigo)); if (d.ciega) return elige(Number(d.ciega));
-    if (d.sobre) { if (Date.now() - movido < 250) return; let dif = (-45 * d.sobre - ang) % 360; if (dif > 180) dif -= 360; if (dif < -180) dif += 360; return Number(d.sobre) === delante() ? empieza() : gira(ang + dif); }
+    if (d.sobre) { if (Date.now() - movido < 250) return; let dif = (-45 * d.sobre - ang) % 360; if (dif > 180) dif -= 360; if (dif < -180) dif += 360; return Number(d.sobre) === delante() ? toma() : gira(ang + dif); }
     const s = d.s || e.target.closest('[data-s]')?.dataset.s; if (!s) return;
     if (s === 'salir') return history.state?.sobres ? history.back() : cerrar(); if (s === 'sonido') { cambiaSonido(); b.outerHTML = `<button data-s="sonido" aria-label="${conSonido() ? 'Quitar el sonido' : 'Poner el sonido'}">${ico(conSonido() ? 'sonido' : 'mudo')}</button>`; return; }
-    if (s === 'entrar') return a.pedirCuenta(() => { carga(); pintar(); buscaAmigos(); }); if (s === 'este') return empieza(); if (s === 'rasga') return rasga(); if (s === 'sigue') return sigue(); if (s === 'todas') return ve('fin'); if (s === 'caja') return abreCaja(); if (s === 'comparte') return comparte();
-    if (s === 'amigos') { ve('amigos'); return buscaAmigos(); } if (s === 'inicio') { carga(); recoge(); } if (s === 'anillo' && !total()) return ve('inicio'); ve(s);
+    if (s === 'entrar') return a.pedirCuenta(() => { carga(); pintar(); buscaAmigos(); }); if (s === 'este') return toma(); if (s === 'destapa') return destapa(); if (s === 'otro') return siguiente(); if (s === 'salta') return salta(); if (s === 'rasga') return rasga(); if (s === 'sigue') return sigue(); if (s === 'todas') return ve('fin'); if (s === 'caja') return abreCaja(); if (s === 'comparte') return comparte();
+    if (s === 'inicio' && ap?.caja && pagina !== 'fin' && ['caja24', 'sobre', 'cartas'].includes(pagina)) avisar('El resto de la caja ya está en tu álbum del simulador'); if (s === 'amigos') { ve('amigos'); return buscaAmigos(); } if (s === 'inicio') { carga(); recoge(); } if (s === 'anillo' && !total()) return ve('inicio'); ve(s);
   });
   caja.addEventListener('keydown', e => { if (pagina === 'anillo' && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); gira(ang + (e.key === 'ArrowLeft' ? 45 : -45)); } });
 
   /* ---------- Entrar y salir ---------- */
   async function abrir() {
-    if (dentro) return; dentro = true; history.pushState({ sobres: 1 }, '', location.pathname + '#sobres'); caja.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('en-sobres')));
+    if (dentro) return; dentro = true; document.documentElement.classList.toggle('anima', !quieto.matches); history.pushState({ sobres: 1 }, '', location.pathname + '#sobres'); caja.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('en-sobres')));
     pagina = 'inicio'; caja.innerHTML = `${arriba()}<p class="so-carga">Preparando los sobres…</p>`;
     try {
       rar = (await a.datos()).rar; if (!rar || !a.cartas().length) throw 0;
@@ -221,7 +239,7 @@ export function iniciarSobres(a) {
     if (!dentro) return; carga(); recoge(); pintar();
     if (!localStorage.getItem('op-sim-visto')) { a.ficha.innerHTML = `<div class="cab"><h2>Esto es un juego</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><p>Las cartas que saques aquí <b>no son reales</b>, no se añaden a tu colección y no suman nada a lo que vale.</p><p>Tienes 2 sobres al día y una caja a la semana. Todo es gratis y nunca se podrá pagar por abrir más.</p><div class="acc"><button class="pri" data-cerrar>Entendido</button></div>`; a.ficha.onclick = a.comunes; a.mostrar(); localStorage.setItem('op-sim-visto', '1'); }
   }
-  function cerrar() { dentro = false; vez++; removeEventListener('deviceorientation', alInclinar); mira = false; document.documentElement.classList.remove('en-sobres'); setTimeout(() => { if (!dentro) { caja.hidden = true; caja.innerHTML = ''; } }, 420); }
+  function cerrar() { dentro = false; vez++; removeEventListener('deviceorientation', alInclinar); mira = false; document.documentElement.classList.remove('en-sobres', 'anima'); setTimeout(() => { if (!dentro) { caja.hidden = true; caja.innerHTML = ''; } }, 420); }
   addEventListener('popstate', () => { if (dentro && !history.state?.sobres) cerrar(); });
   return {
     abrir,

@@ -778,10 +778,11 @@ async function disparar() {
 function sinLeer(l) { preguntar(l); $('#estado').textContent = l.length ? 'No estoy seguro. ¿Es una de estas?' : 'No reconozco la carta. Acércala, evita los reflejos y repite la foto, o escribe el código abajo.'; }
 // Todas las cartas de la foto: { v: [varias] }, o lo que diga identifica si solo hay una
 async function todasEn(lz) {
-  const ve = await preparaOjo(), hay = await ve(reducida(lz, 320), 0, { cuenta: true }); let l = null;
+  const ve = await preparaOjo(), hay = await ve(reducida(lz, 450), 0, { cuenta: true }); let l = null;
   if (hay > 1) { l = await mirarHoja(lz); if (l.length > 1) return { v: l }; }
-  const r = await identifica(lz); if (r.n) return r;
-  l ||= await mirarHoja(lz); return l.filter(o => o.ok).length > 1 ? { v: l } : l.length === 1 && l[0].ok ? { n: l[0].num || l[0].l[0][0], q: l[0].q } : r;
+  // Si la carta leída ocupa poco, puede que haya más alrededor
+  const r = await identifica(lz); if (r.n && r.q && ocupa(r, lz) > .45) return r;
+  l ||= await mirarHoja(lz); return l.filter(o => o.ok).length > 1 ? { v: l } : !r.n && l.length === 1 && l[0].ok ? { n: l[0].num || l[0].l[0][0], q: l[0].q } : r;
 }
 // La carta recortada de la foto, para enseñar cuál es la dudosa
 function recorta(lz, q) { const xs = [0, 2, 4, 6].map(i => q[i] * lz.width), ys = [1, 3, 5, 7].map(i => q[i] * lz.height), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y, c = document.createElement('canvas'); c.width = 78; c.height = 105; c.getContext('2d').drawImage(lz, x, y, w, h, 0, 0, 78, 105); return c.toDataURL('image/jpeg', .75); }
