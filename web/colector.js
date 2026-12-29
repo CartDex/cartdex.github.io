@@ -16,7 +16,7 @@ const eu = v => Number.isFinite(v) && v >= 0 ? v : null, lista = v => Array.isAr
 export const leerSellado = d => unicos(lista(d).filter(v => Number.isInteger(v?.id) && v.n >= 1).map(v => ({ id: v.id, n: Math.min(9999, Math.floor(v.n)), pagado: eu(v.pagado), alta: Number(v.alta) || 0, nombre: String(v.nombre || '').slice(0, 120) })), 'id');
 export const leerGraduadas = d => unicos(lista(d).filter(v => UID.test(v?.g) && Number.isInteger(v.id)).map(v => ({ g: v.g, id: v.id, casa: CASAS.includes(v.casa) ? v.casa : 'Otra', nota: NOTAS.includes(v.nota) ? v.nota : '10', cert: String(v.cert || '').replace(/[^\w-]/g, '').slice(0, 20), valor: eu(v.valor), pagado: eu(v.pagado), alta: Number(v.alta) || 0, nombre: String(v.nombre || '').slice(0, 120) })), 'g');
 const recorta = h => { let n = h.length; while (n && !h[n - 1]) n--; return h.slice(0, n); };
-export const leerArchivos = d => unicos(lista(d).filter(v => UID.test(v?.a)).map(v => ({ a: v.a, nombre: String(v.nombre || 'Archivador').slice(0, 40), h: recorta(lista(v.h).slice(0, HUECOS).map(i => Number.isInteger(i) ? i : 0)), f: Number(v.f) || 0 })), 'a').slice(0, 60);
+export const leerArchivos = d => unicos(lista(d).filter(v => UID.test(v?.a)).map(v => ({ a: v.a, nombre: String(v.nombre || 'Archivador').slice(0, 40), h: recorta(lista(v.h).slice(0, HUECOS).map(i => Number.isInteger(i) ? i : 0)), f: Number(v.f) || 0 })), 'a').slice(0, 200);
 
 export function iniciarColector(x) {
   const { $, esc, ico, eur, img, fila, signo, avisar, guardar, ficha, mostrar, comunes, leerEuros } = x;
@@ -132,24 +132,41 @@ export function iniciarColector(x) {
   const valorA = (h, t) => h.reduce((s, i) => s + (i && t.has(i) ? x.carta(i)?.precio || 0 : 0), 0);
   function pintarArchivador() {
     const c = $('#otra').firstElementChild; if (!c) return; if (!x.quien()) { c.innerHTML = x.muro(); return; }
-    const l = x.mis().archivos, t = x.poseidas(), a = l.find(y => y.a === abierto); c.className = 'archivador';
+    const l = sueltos(), t = x.poseidas(), a = l.find(y => y.a === abierto); c.className = 'archivador';
     if (!a) {
-      abierto = sel = null; c.innerHTML = `<p class="suave">Ordena tus cartas como en una carpeta de 9 huecos por página. No cambia tu portafolio.</p><div class="acc"><button class="pri" data-arch="nuevo">${ico('mas')}Nuevo archivador</button></div><div class="tapas">${[...l].sort((p, q) => q.f - p.f).map(y => { const n = y.h.filter(Boolean); return `<button data-abre="${y.a}"><span class="mini">${Array.from({ length: 9 }, (_, i) => { const k = y.h[i] && x.carta(y.h[i]); return `<i>${k?.img ? img(k, 200) : ''}</i>`; }).join('')}</span><b>${esc(y.nombre)}</b><small>${n.length} ${n.length === 1 ? 'carta' : 'cartas'} · ${eur(valorA(n, t))}</small></button>`; }).join('')}</div>`;
+      abierto = sel = null; c.innerHTML = `<p class="suave">Aquí siguen los archivadores que hiciste antes. Ahora cada portafolio se puede ver como carpeta desde Portafolio → Carpeta.</p><div class="tapas">${[...l].sort((p, q) => q.f - p.f).map(y => { const n = y.h.filter(Boolean); return `<button data-abre="${y.a}"><span class="mini">${Array.from({ length: 9 }, (_, i) => { const k = y.h[i] && x.carta(y.h[i]); return `<i>${k?.img ? img(k, 200) : ''}</i>`; }).join('')}</span><b>${esc(y.nombre)}</b><small>${n.length} ${n.length === 1 ? 'carta' : 'cartas'} · ${eur(valorA(n, t))}</small></button>`; }).join('')}</div>`;
     } else {
       const n = a.h.filter(Boolean), tiene = n.filter(i => t.has(i)).length, id = sel != null && a.h[sel];
       c.innerHTML = `<div class="arch-cab"><div><h2>${esc(a.nombre)}</h2><small class="suave">${tiene === n.length ? `${n.length} ${n.length === 1 ? 'carta' : 'cartas'}` : `${tiene} de ${n.length} cartas`} · ${eur(valorA(a.h, t))}</small></div><button data-arch="todos">Todos</button></div>${hojas(a.h, t, true)}
         ${id ? `<div class="arch-sel" role="status"><p>Toca otro hueco para mover <b>${esc(x.carta(id)?.nombre || 'esta carta')}</b> ahí.</p><div class="acc"><button data-arch="ver">Ver</button><button data-arch="cambia">Cambiar</button><button data-arch="quita">Quitar</button><button data-arch="suelta">Cancelar</button></div></div>` : `<div class="acc varias"><button data-arch="varias" class="pri">${ico('mas')}Añadir cartas</button><button data-arch="enlace">Compartir</button><button data-arch="imagen">Imagen</button><button data-arch="nombre">Nombre</button><button data-arch="borra">Borrar</button></div>`}`;
     }
   }
-  function nuevoArchivador() {
-    const sets = x.albumes(x.idioma()).filter(s => s.base.length <= HUECOS), ks = x.mis().carteras.filter(k => k.cartas.length);
-    ficha.innerHTML = `${cab('Nuevo archivador')}<form><div class="campos una"><label>Nombre<input name="nombre" maxlength="40" required autocomplete="off" placeholder="Por ejemplo: Mis Luffy"></label><label>Empezar con<select name="de"><option value="">Páginas vacías</option><option value="top">Mis cartas más valiosas</option>${ks.map(k => `<option value="k:${k.id}">Portafolio: ${esc(k.nombre)}</option>`).join('')}<optgroup label="Una colección entera">${sets.map(s => `<option value="s:${esc(s.nombre)}">${esc(s.titulo)}</option>`).join('')}</optgroup></select></label></div><p class="suave">Con una colección entera, las que te faltan salen en gris.</p><div class="acc"><button class="pri">Crear archivador</button></div></form>`;
-    const f = ficha.querySelector('form'); ficha.onclick = comunes; mostrar(); f.nombre.focus();
-    f.onsubmit = e => {
-      e.preventDefault(); const nombre = f.nombre.value.trim(); if (!nombre) return; const de = f.de.value, m = x.mis(), t = x.poseidas(), orden = l => [...new Set(l)].map(x.carta).filter(Boolean).sort((a, b) => b.precio - a.precio).map(c => c.id); if (m.archivos.length >= 60) return avisar('Ya tienes 60 archivadores');
-      const h = de === 'top' ? orden([...t]).slice(0, 27) : de[0] === 'k' ? orden(m.carteras.find(k => k.id === de.slice(2)).cartas.map(y => y.id)) : de[0] === 's' ? sets.find(s => s.nombre === de.slice(2)).base.map(l => (l.find(c => t.has(c.id)) || l[0]).id) : [];
-      const a = { a: uid(), nombre, h: h.slice(0, HUECOS), f: Date.now() }; m.archivos.push(a); abierto = a.a; hoja = 0; sel = null; ficha.close(); guardar(h.length > HUECOS ? `Archivador creado con las primeras ${HUECOS} cartas` : 'Archivador creado'); pintarArchivador();
-    };
+  /* ---------- Carpeta: un portafolio en páginas de 9 huecos ---------- */
+  // El orden que elige cada uno se guarda en `archivos`, con el mismo identificador que el portafolio
+  const C = { k: '', hoja: 0, sel: null, mover: false, h: [], cartera: null }, ordenDe = k => k && x.mis().archivos.find(y => y.a === k.id), sueltos = () => x.mis().archivos.filter(y => !x.mis().carteras.some(k => k.id === y.a));
+  function colocar(k, ids) { // lo guardado manda; las cartas nuevas van al final y las que ya no están dejan su hueco
+    const g = ordenDe(k); if (!g) return [...ids]; const hay = new Set(ids), h = recorta(g.h.map(i => hay.has(i) ? i : 0)), ya = new Set(h); return [...h, ...ids.filter(i => !ya.has(i))];
+  }
+  function carpeta(caja, k, ids, copias, nota = '') { // con nota: solo las cartas filtradas, que no se pueden mover
+    const id = k?.id || ''; if (C.k !== id) Object.assign(C, { k: id, hoja: 0, sel: null, mover: false }); C.cartera = k; C.h = nota ? [...ids] : colocar(k, ids); if (nota) { C.mover = false; C.sel = null; } if (C.sel != null && !C.h[C.sel]) C.sel = null;
+    const puede = k && !nota && UID.test(k.id), n = paso(), P = Math.max(1, Math.ceil(C.h.length / 9)) + (C.mover && C.h.length && C.h.length % 9 === 0 ? 1 : 0), viejos = sueltos().length; C.hoja = Math.max(0, Math.min(C.hoja, P - 1)); C.hoja -= C.hoja % n;
+    const celda = q => { const i = C.h[q], c = i && x.carta(i), m = copias.get(i) || 1; return `<button ${C.mover ? `data-cq="${q}" aria-pressed="${C.sel === q}"${C.sel == null && !i ? ' disabled' : ''}` : c ? `data-id="${i}"` : 'disabled'} class="bolsillo" aria-label="${esc(c ? c.nombre + (m > 1 ? `, ${m} copias` : '') : i ? 'Carta desconocida' : 'Hueco vacío')}">${c ? c.img ? img(c, 200) : `<span class="vacia">${esc(c.nombre)}</span>` : i ? '<span class="vacia">?</span>' : ''}${c && m > 1 ? `<b class="copias">×${m}</b>` : ''}</button>`; };
+    caja.innerHTML = `<div class="carpeta">${nota}${C.mover ? `<p class="suave" role="status">${C.sel == null ? 'Toca la carta que quieras mover.' : `Ahora toca el hueco donde va <b>${esc(x.carta(C.h[C.sel])?.nombre || 'la carta')}</b>.`}</p>` : ''}<div class="arch">${Array.from({ length: Math.min(n, P - C.hoja) }, (_, p) => `<div class="hoja-a">${Array.from({ length: 9 }, (_, q) => celda((C.hoja + p) * 9 + q)).join('')}</div>`).join('')}</div>
+      ${P > n ? `<div class="pasa"><button class="redondo" data-cp="-1" aria-label="Página anterior"${C.hoja ? '' : ' disabled'}>${ico('volver')}</button><span>${n > 1 && C.hoja + 1 < P ? `Páginas ${C.hoja + 1} y ${C.hoja + 2}` : `Página ${C.hoja + 1}`} de ${P}</span><button class="redondo gira" data-cp="1" aria-label="Página siguiente"${C.hoja + n < P ? '' : ' disabled'}>${ico('volver')}</button></div>` : ''}
+      <div class="acc">${C.mover ? '<button class="pri" data-ca="listo">Listo</button>' : puede ? `<button data-ca="mover">${ico('cambio')}Mover cartas</button>` : ''}${puede && ordenDe(k) ? '<button data-ca="auto">Ordenar solo</button>' : ''}</div>${!k ? '<p class="suave">Para colocar las cartas a tu gusto, abre uno de tus portafolios.</p>' : ''}${viejos ? `<div class="acc"><button data-otra="archivador">${ico('archivador')}Tus archivadores de antes (${viejos})</button></div>` : ''}</div>`;
+  }
+  function tocarCarpeta(e) { // true si el toque era de la carpeta
+    const b = e.target.closest('.carpeta button'); if (!b) return false; const d = b.dataset, m = x.mis(), k = C.cartera;
+    if (d.cp) { C.hoja += Number(d.cp) * paso(); x.repinta(); return true; }
+    if (d.cq) {
+      const q = Number(d.cq); if (C.sel == null) C.sel = C.h[q] ? q : null; else if (C.sel === q) C.sel = null;
+      else if (Math.max(q, C.sel) >= HUECOS) { C.sel = null; avisar(`Solo se pueden mover las primeras ${HUECOS} cartas`); }
+      else { while (C.h.length <= q) C.h.push(0); [C.h[C.sel], C.h[q]] = [C.h[q], C.h[C.sel]]; C.sel = null; const h = recorta(C.h.slice(0, HUECOS)), g = ordenDe(k); if (g) Object.assign(g, { h, f: Date.now() }); else m.archivos.push({ a: k.id, nombre: k.nombre, h, f: Date.now() }); guardar(); return true; }
+      x.repinta(); return true;
+    }
+    if (d.ca === 'auto') { if (confirm('¿Quitar tu orden? Las cartas volverán a colocarse solas.')) { m.archivos = m.archivos.filter(y => y.a !== k.id); C.sel = null; C.mover = false; guardar('Las cartas se ordenan solas'); } return true; }
+    if (d.ca) { C.mover = d.ca === 'mover'; C.sel = null; x.repinta(); return true; }
+    return false;
   }
   function ponEn(k) { // elegir carta para un hueco
     const a = x.mis().archivos.find(y => y.a === abierto); elegir({ titulo: 'Elige una carta', pista: 'Nombre o código', busca: buscaCarta(mias), filas: filaCarta, luego: id => { while (a.h.length <= k) a.h.push(0); a.h[k] = id; a.f = Date.now(); sel = null; ficha.close(); guardar(); pintarArchivador(); } });
@@ -160,19 +177,19 @@ export function iniciarColector(x) {
     const antes = ficha.onclick; ficha.onclick = e => { if (!e.target.closest('[data-mete]')) return antes(e); let k = 0; let fuera = 0; for (const id of marcas) { while (a.h[k]) k++; if (k >= HUECOS) { fuera++; continue; } while (a.h.length <= k) a.h.push(0); a.h[k] = id; } a.f = Date.now(); ficha.close(); guardar(fuera ? `No caben ${fuera}: el máximo son ${HUECOS}` : `${marcas.size} ${marcas.size === 1 ? 'carta añadida' : 'cartas añadidas'}`); pintarArchivador(); };
   }
   async function compartirArch(a) {
-    const l = a.h.map((id, i) => [id, i + 1, '']).filter(y => y[0]); if (!l.length) return avisar('Este archivador está vacío'); let url; try { url = `${location.origin}${location.pathname}#archivador=${await empaquetar(a.nombre, l)}`; } catch { return avisar('Este navegador no permite crear el enlace'); }
+    const l = a.h.map((id, i) => [id, i + 1, '']).filter(y => y[0]); if (!l.length) return avisar('Esta carpeta está vacía'); let url; try { url = `${location.origin}${location.pathname}#archivador=${await empaquetar(a.nombre, l)}`; } catch { return avisar('Este navegador no permite crear el enlace'); }
     try { if (navigator.share && !grande.matches) await navigator.share({ title: `${a.nombre} en CartDex`, url }); else { await navigator.clipboard.writeText(url); avisar('Enlace copiado: es una foto de cómo está hoy'); } } catch (e) { if (e.name !== 'AbortError') prompt('Copia el enlace:', url); }
   }
-  async function imagenArch(a) {
+  async function imagenArch(a, hoja) {
     avisar('Preparando la imagen…'); const ids = Array.from({ length: 9 }, (_, i) => a.h[hoja * 9 + i]), w = 320, h = Math.round(w * 88 / 63), s = 20, z = document.createElement('canvas'), g = z.getContext('2d'); z.width = w * 3 + s * 4; z.height = h * 3 + s * 4 + 110; g.fillStyle = '#0d1b2a'; g.fillRect(0, 0, z.width, z.height);
     const f = await Promise.all(ids.map(id => { const c = id && x.carta(id); return !c?.img ? null : new Promise(r => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(i); i.onerror = () => r(null); setTimeout(() => r(null), 12000); i.src = x.foto(c, 400) + (c.jp ? '&c' : '?c'); }); }));
     g.fillStyle = '#f4ead5'; g.font = '700 42px system-ui,sans-serif'; g.fillText(a.nombre, s, 66, z.width - s * 2); ids.forEach((id, i) => { const X = s + i % 3 * (w + s), Y = 100 + Math.floor(i / 3) * (h + s); g.fillStyle = '#1a2e44'; g.fillRect(X, Y, w, h); if (f[i]) g.drawImage(f[i], X, Y, w, h); }); g.fillStyle = '#a9b8c6'; g.font = '400 20px system-ui,sans-serif'; g.fillText(`${location.host} · Página ${hoja + 1}`, s, z.height - 12);
-    z.toBlob(async b => { if (!b) return avisar('No se ha podido crear la imagen'); const F = new File([b], 'cartdex-archivador.png', { type: 'image/png' }); if (!grande.matches && navigator.canShare?.({ files: [F] })) try { return await navigator.share({ files: [F] }); } catch (e) { if (e.name === 'AbortError') return; } bajar(b, F.name); avisar('Imagen guardada'); }, 'image/png');
+    z.toBlob(async b => { if (!b) return avisar('No se ha podido crear la imagen'); const F = new File([b], 'cartdex-carpeta.png', { type: 'image/png' }); if (!grande.matches && navigator.canShare?.({ files: [F] })) try { return await navigator.share({ files: [F] }); } catch (e) { if (e.name === 'AbortError') return; } bajar(b, F.name); avisar('Imagen guardada'); }, 'image/png');
   }
   async function verArchivador() { // el de otra persona, por enlace
     if (!location.hash.startsWith('#archivador=')) return false; const q = location.hash.slice(12); history.replaceState(null, '', location.pathname); let d; try { d = await desempaquetar(q); } catch { avisar('Ese enlace está cortado o no se puede leer'); return true; }
-    const h = []; for (const [id, p] of d.l) if (p <= HUECOS && x.carta(id)) h[p - 1] = id; for (let i = 0; i < h.length; i++) h[i] ||= 0; if (!h.length) { avisar('Ese archivador está vacío'); return true; } hoja = 0;
-    const ver = () => { ficha.innerHTML = `${cab(esc(d.nombre || 'Archivador'), `Archivador compartido${d.f ? ' el ' + new Date(d.f + 'T12:00').toLocaleDateString('es-ES') : ''} · solo lectura`)}<div class="archivador">${hojas(h, null, false)}</div>`; };
+    const h = []; for (const [id, p] of d.l) if (p <= HUECOS && x.carta(id)) h[p - 1] = id; for (let i = 0; i < h.length; i++) h[i] ||= 0; if (!h.length) { avisar('Esa carpeta está vacía'); return true; } hoja = 0;
+    const ver = () => { ficha.innerHTML = `${cab(esc(d.nombre || 'Archivador'), `Carpeta compartida${d.f ? ' el ' + new Date(d.f + 'T12:00').toLocaleDateString('es-ES') : ''} · solo lectura`)}<div class="archivador">${hojas(h, null, false)}</div>`; };
     ver(); ficha.onclick = e => { const b = e.target.closest('[data-hoja]'); if (b) { hoja += Number(b.dataset.hoja) * paso(); return ver(); } comunes(e); }; mostrar(); return true;
   }
   $('#otra').addEventListener('click', e => {
@@ -181,9 +198,9 @@ export function iniciarColector(x) {
     if (d.hoja) { hoja += Number(d.hoja) * paso(); return pintarArchivador(); }
     if (d.hueco) { const k = Number(d.hueco); if (sel == null) { if (!a.h[k]) return ponEn(k); sel = k; } else if (sel === k) sel = null; else { while (a.h.length <= k) a.h.push(0); [a.h[sel], a.h[k]] = [a.h[k], a.h[sel]]; a.h = recorta(a.h); a.f = Date.now(); sel = null; guardar(); } return pintarArchivador(); }
     switch (d.arch) {
-      case 'nuevo': return nuevoArchivador(); case 'todos': abierto = null; return pintarArchivador(); case 'suelta': sel = null; return pintarArchivador();
+      case 'todos': abierto = null; return pintarArchivador(); case 'suelta': sel = null; return pintarArchivador();
       case 'ver': return x.abrirCarta(a.h[sel]); case 'cambia': return ponEn(sel); case 'quita': a.h[sel] = 0; a.h = recorta(a.h); a.f = Date.now(); sel = null; guardar('Quitada del archivador'); return pintarArchivador();
-      case 'varias': return ponVarias(); case 'enlace': return compartirArch(a); case 'imagen': return imagenArch(a);
+      case 'varias': return ponVarias(); case 'enlace': return compartirArch(a); case 'imagen': return imagenArch(a, hoja);
       case 'nombre': { const n = prompt('Nombre del archivador:', a.nombre)?.trim().slice(0, 40); if (n) { a.nombre = n; a.f = Date.now(); guardar(); pintarArchivador(); } return; }
       case 'borra': m.archivos = m.archivos.filter(y => y !== a); abierto = null; guardar(`Archivador borrado: ${a.nombre}`); return pintarArchivador();
     }
@@ -223,5 +240,5 @@ export function iniciarColector(x) {
   }
 
   $('#lista').addEventListener('click', e => { const b = e.target.closest('[data-col],[data-sello],[data-grad]'); if (!b) return; const d = b.dataset; if (d.col === 'sellado') nuevoSellado(); else if (d.col === 'graduada') nuevaGraduada(); else if (d.col === 'cm') paraCardmarket(x.mis().deseos.map(i => [1, i]), { versiones: true }); else if (d.sello) formSellado(Number(d.sello)); else { const v = x.mis().graduadas.find(y => y.g === d.grad); if (v) formGraduada(v.id, v.g); } });
-  return { total, tienda, refresca, sellado: () => suma(x.mis().sellado, valorS), graduadas: () => suma(x.mis().graduadas, valorG), pintarSellado, pintarGraduadas, formGraduada, sello, pintarArchivador, verArchivador, paraCardmarket, exportar, importar, cambiaCuenta: () => { abierto = sel = null; } };
+  return { total, tienda, refresca, sellado: () => suma(x.mis().sellado, valorS), graduadas: () => suma(x.mis().graduadas, valorG), pintarSellado, pintarGraduadas, formGraduada, sello, pintarArchivador, verArchivador, carpeta, tocarCarpeta, conOrden: k => !!ordenDe(k), enlaceCarpeta: nombre => compartirArch({ nombre, h: C.h.slice(0, HUECOS) }), imagenCarpeta: nombre => imagenArch({ nombre, h: C.h }, C.hoja), paraCardmarket, exportar, importar, cambiaCuenta: () => { abierto = sel = null; C.k = '-'; } };
 }

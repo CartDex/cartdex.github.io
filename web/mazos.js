@@ -24,7 +24,7 @@ export function iniciarMazos(a) {
     const ya = new Set(mis.carteras.flatMap(k => k.cartas.map(x => x.id))); for (const id of mis.album) if (!ya.has(id)) sumar(id, 1);
     return m;
   }
-  const muestra = n => a.versiones(n) ? a.carta(a.preferida(n)) : null, nombre = n => (muestra(n)?.nombre || n);
+  let arte = {}; const muestra = n => a.carta(arte[n])?.num === n ? a.carta(arte[n]) : a.versiones(n) ? a.carta(a.preferida(n)) : null, nombre = n => (muestra(n)?.nombre || n);
   // La versión más barata: para jugar sirve cualquiera
   const precios = new Map();
   const barata = n => { const k = a.idioma() + n; if (!precios.has(k)) { const l = (a.versiones(n) || []).filter(c => c.precio > 0), mio = l.filter(c => c.idioma === a.idioma()); precios.set(k, Math.min(...(mio.length ? mio : l).map(c => c.precio))); } const p = precios.get(k); return Number.isFinite(p) ? p : 0; };
@@ -134,16 +134,17 @@ export function iniciarMazos(a) {
       <button class="opc" data-montar="${m.l}">${ico('mazos')}<span>Montar uno con mis cartas</span></button>`;
   }
   /* ---------- Guardados ---------- */
+  const enCombate = () => { try { return JSON.parse(localStorage.getItem('op-combate'))?.m; } catch { return ''; } };
   function vistaGuardados(tengo) {
     const l = a.mis().mazos.filter(m => D.cartas[m.l]);
-    return `<div class="acc"><button class="pri" data-importar>${ico('subir')}Importar un mazo</button><label class="btn">${ico('camara')}Leer de una foto<input type="file" accept="image/*" data-foto hidden></label></div>` + (l.length ? `<div class="hojas">${[...l].sort((x, y) => y.f - x.f).map(m => { const n = cubrir(m.c, tengo), e = errores(D, m.l, m.c).length; return fila(m.l, `${n}<small>de ${contar(new Map(m.c))}</small>`, `<small>${e ? '<span class="baja">Ya no es legal en Estándar</span>' : n === 50 && tengo.has(m.l) ? '<span class="sube">Lo tienes entero</span>' : 'Te faltan cartas'}</small>${barra(n, 50)}`).replace(`data-lider="${m.l}"`, `data-mazo="${m.m}"`).replace(/<b>.*?<\/b>/, `<b>${esc(m.nombre)}</b>`); }).join('')}</div>` : '<p class="suave">Todavía no tienes mazos. Importa el tuyo y te digo cómo mejorarlo, o guarda uno de «Con mis cartas» o «De torneo».</p>');
+    return `<div class="acc"><button class="pri" data-importar>${ico('subir')}Importar un mazo</button><label class="btn">${ico('camara')}Leer de una foto<input type="file" accept="image/*" data-foto hidden></label></div>${l.length ? '<p class="suave">Son los mismos mazos que en Combate: solo tienes que hacerlos una vez.</p>' : ''}` + (l.length ? `<div class="hojas">${[...l].sort((x, y) => y.f - x.f).map(m => { const n = cubrir(m.c, tengo), e = errores(D, m.l, m.c).length; return fila(m.l, `${n}<small>de ${contar(new Map(m.c))}</small>`, `<small>${enCombate() === m.m ? 'Equipado en Combate · ' : ''}${e ? '<span class="baja">Ya no es legal en Estándar</span>' : n === 50 && tengo.has(m.l) ? '<span class="sube">Lo tienes entero</span>' : 'Te faltan cartas'}</small>${barra(n, 50)}`).replace(`data-lider="${m.l}"`, `data-mazo="${m.m}"`).replace(/<b>.*?<\/b>/, `<b>${esc(m.nombre)}</b>`); }).join('')}</div>` : '<p class="suave">Todavía no tienes mazos. Importa el tuyo y te digo cómo mejorarlo, o guarda uno de «Con mis cartas» o «De torneo».</p>');
   }
   function detalleGuardado(tengo) {
     const m = a.mis().mazos.find(x => x.m === est.guardado), n = cubrir(m.c, tengo), falta = m.c.map(([c, k]) => [c, k - Math.min(k, tengo.get(c) || 0)]).filter(x => x[1]), e = errores(D, m.l, m.c);
     actual = { l: m.l, c: m.c, nombre: m.nombre, faltan: [...(tengo.has(m.l) ? [] : [[m.l, 1]]), ...falta] };
     return `${portada(m.l, '', `<p class="cuenta"><span><b>${n}</b> / ${contar(new Map(m.c))} tienes</span><span>${actual.faltan.length ? `Te falta: unos ${eur(coste(actual.faltan))}` : '¡Lo puedes montar!'}</span></p>${barra(n, 50)}`)}
       <h3>${esc(m.nombre)}</h3>${e.length ? `<p class="aviso">No es legal en Estándar: ${e.slice(0, 6).map(x => `${esc(x[0])} (${x[1]})`).join(', ')}${e.length > 6 ? '…' : ''}</p>` : ''}
-      <div class="acc varias"><button data-exportar>${ico('bajar')}Exportar</button><button data-hoja>Hoja de torneo</button>${actual.faltan.length ? '<button data-cm>Para Cardmarket</button>' : ''}${actual.faltan.length ? `<button data-deseos>${ico('corazon')}A deseos</button>` : ''}<button data-nombre>${ico('editar')}Nombre</button><button data-borrar>Borrar</button></div>
+      <div class="acc"><button class="pri" data-jugar>${ico('combate')}Jugar en Combate</button></div><div class="acc varias"><button data-exportar>${ico('bajar')}Exportar</button><button data-hoja>Hoja de torneo</button>${actual.faltan.length ? '<button data-cm>Para Cardmarket</button>' : ''}${actual.faltan.length ? `<button data-deseos>${ico('corazon')}A deseos</button>` : ''}<button data-nombre>${ico('editar')}Nombre</button><button data-borrar>Borrar</button></div>
       ${consejos(m, tengo)}${editor(m, tengo)}${comparacion(m, tengo)}${cruces(m.l)}${analisis(m.c)}${proba(m.c)}${mano(m.c)}`;
   }
   /* ---------- Comparar con los mazos de torneo del mismo líder ---------- */
@@ -287,6 +288,7 @@ export function iniciarMazos(a) {
     if ($('#v-mazos').hidden) return;
     if (!D) { caja.innerHTML = fallo ? '<p class="suave">No se han podido cargar los mazos. Comprueba la conexión.</p><button data-reintentar>Reintentar</button>' : '<p class="suave">Cargando mazos…</p>'; if (!fallo) cargando ||= cargar(); return; }
     if (est.guardado && !a.mis().mazos.some(m => m.m === est.guardado)) est.guardado = null;
+    arte = a.mis().mazos.find(m => m.m === est.guardado)?.x || {};
     if (est.lider && est.modo === 'meta' && !D.meta?.mazos.some(m => m.l === est.lider)) est.lider = null;
     if (est.modo !== 'compras') est.compra = null; if (esSencillo() && ['cambia', 'diario'].includes(est.modo)) est.modo = 'mios';
     // Lo que depende de tus cartas o se guarda pide cuenta; el meta se ve sin ella
@@ -345,6 +347,7 @@ export function iniciarMazos(a) {
       mis.deseos.push(...l); return guardar(`${plural(l.length, 'carta')} en tu lista de deseos`);
     }
     const g = mis.mazos.find(m => m.m === est.guardado); if (!g) return;
+    if ('jugar' in d) { const k = contar(new Map(g.c)); return k === 50 ? a.jugarCon(g.m) : avisar(`Para jugar hacen falta 50 cartas y este mazo lleva ${k}`); }
     if ('exportar' in d) return formExportar(g);
     if (d.cambia || d.quita || d.mas || d.menos) return quieto(() => {
       const x = (d.cambia || d.quita || '').split('|'), ch = d.cambia ? { quita: x[0] ? [x[0], Number(x[2])] : null, pon: [x[1], Number(x[2])] } : d.quita ? { quita: [x[0], Number(x[1])], pon: null } : d.mas ? { quita: null, pon: [d.mas, 1] } : { quita: [d.menos, 1], pon: null };

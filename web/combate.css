@@ -141,3 +141,4 @@
 .cz-frases{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .cz-boca{position:fixed;z-index:60;transform:translate(-50%,-50%);padding:9px 18px;border-radius:18px;background:#fff;color:#14263d;font:700 1.05rem/1.3 Archivo,sans-serif;box-shadow:0 8px 26px #000a;pointer-events:none;animation:cz-boca 3.2s both}@keyframes cz-boca{0%{opacity:0;scale:.6}7%,90%{opacity:1;scale:1}100%{opacity:0}}
 @media (max-width:1099px){.cz-guia.baja{top:auto;bottom:calc(150px + env(safe-area-inset-bottom))}.cz-guia.baja ul{display:none}}.cz-medias .cz-lider{width:46px;height:46px;border-radius:50%;overflow:hidden;flex:none}.cz-medias .cz-lider img{width:100%;height:auto;display:block}
+.cz-mazo small.cz-ojo{color:#ffd27a;white-space:normal}

@@ -402,3 +402,8 @@ img.rota{opacity:0}#por-curva{display:grid;gap:8px}#por-curva p{display:flex;ali
 @media (min-width:900px) and (max-width:1439px){nav{padding-left:186px}}
 @media (min-width:900px) and (max-width:1239px){nav{padding-left:178px;gap:2px}nav button{padding:0 10px}nav button:not(#yo *)>svg{display:none}}
 @media (min-width:900px) and (max-width:999px){nav{padding-left:142px}nav .marca small{display:none}}
+/* ---------- Portafolio como carpeta ---------- */
+#vista-p{margin:0 0 12px}#vista-p[hidden]{display:none}.carpeta{max-width:900px;margin:0 auto}.carpeta>p.suave{margin:6px 0 12px;text-align:center}.bolsillo{position:relative}.bolsillo .copias{position:absolute;right:4px;bottom:4px;padding:2px 7px;border-radius:9px;background:#0d1b2ae0;color:#fff;font-size:.78rem;line-height:1.3}.carpeta .pasa .redondo{background:var(--panel)}
+@media (min-width:900px){#vista-p{max-width:280px;margin-left:auto}}
+/* ---------- Buscar y filtrar cartas ---------- */
+.filtro{margin:0 0 12px}.filtro[hidden],.f-panel[hidden],.f-nota[hidden]{display:none}.f-fila{display:flex;gap:8px;align-items:center}.f-fila .lupa{flex:1;min-width:0;margin:0!important}.f-fila [data-fabre]{display:flex;align-items:center;gap:8px;flex:none;background:var(--panel);box-shadow:var(--sombra)}.f-fila [data-fabre].hay{color:var(--acento);font-weight:700}.f-panel{margin-top:10px;display:grid;gap:10px}.f-panel .tipos{margin:0}.f-panel select{flex:1;min-width:0}#lista>p.f-nota,.carpeta>p.f-nota,.f-nota{padding:4px 6px 10px;text-align:left;margin:0}
