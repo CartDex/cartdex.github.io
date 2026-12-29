@@ -317,3 +317,4 @@ nav [data-v=escanear]{order:2}nav #b-combate{order:1}nav #yo{order:3}
 #album>.todas:has(+h2){margin:10px 0 -65px auto;position:relative;z-index:1;padding-right:40px}#album>.todas+h2{margin-top:18px}
 }
 @media (max-width:899px) and (max-height:740px){#v-escanear .abanico{display:none}}
+#ayudas{position:absolute;inset:auto 12px 12px;display:flex;gap:10px;align-items:center;z-index:2}#ayudas[hidden],#ayudas [hidden]{display:none}#ayudas button{min-height:40px;padding:6px 14px;font-size:.88rem;background:#0b2238c9;color:#fff;border:0}#ayudas button[aria-pressed=true]{background:#f8bd35;color:#1b2a3a}#ayudas label{display:flex;align-items:center;gap:8px;flex:1;margin:0;padding:0 14px;min-height:40px;border-radius:14px;background:#0b2238c9;color:#fff;font-size:.88rem}#ayudas input{flex:1;min-width:0;padding:0;border:0;background:none;box-shadow:none;min-height:0;accent-color:#f8bd35}#b-fallo{display:block;margin:0 auto}#b-fallo[hidden]{display:none}

@@ -79,7 +79,7 @@ function leerDatos(d) {
   const COD = /^([A-Z]{2,3}\d\d|P)-\d{3}$/, mazos = [...new Map((Array.isArray(d?.mazos) ? d.mazos : []).filter(z => /^[a-z0-9]{6,24}$/.test(z?.m) && COD.test(z.l) && Array.isArray(z.c))
     .map(z => [z.m, { m: z.m, l: z.l, nombre: String(z.nombre || z.l).slice(0, 40), c: z.c.filter(x => COD.test(x?.[0]) && x[1] >= 1).slice(0, 50).map(x => [x[0], Math.min(50, Math.floor(x[1]))]), f: Number(z.f) || 0, ...(z.x && typeof z.x === 'object' && { x: Object.fromEntries(Object.entries(z.x).filter(([n, i]) => COD.test(n) && Number.isInteger(i)).slice(0, 51)) }) }])).values()];
   const partidas = [...new Map((Array.isArray(d?.partidas) ? d.partidas : []).filter(p => /^[a-z0-9]{6,24}$/.test(p?.v) && COD.test(p.l) && COD.test(p.r))
-    .map(p => [p.v, { v: p.v, m: String(p.m || '').slice(0, 24), l: p.l, nombre: String(p.nombre || '').slice(0, 40), r: p.r, p: p.p === 1 || p.p === 2 ? p.p : 0, g: p.g ? 1 : 0, f: Number(p.f) || 0, nota: String(p.nota || '').slice(0, 200) }])).values()];
+    .map(p => [p.v, { v: p.v, m: String(p.m || '').slice(0, 24), l: p.l, nombre: String(p.nombre || '').slice(0, 40), r: p.r, p: p.p === 1 || p.p === 2 ? p.p : 0, g: p.g ? 1 : 0, f: Number(p.f) || 0, nota: String(p.nota || '').slice(0, 200), ...(['p', 'f', 'n', 'd'].includes(p.o) && { o: p.o }) }])).values()];
   return { carteras: l.length ? l : [nuevaCartera()], album: lista(d?.album, Number.isInteger), favs: lista(d?.favs, x => typeof x === 'string'), deseos: lista(d?.deseos, Number.isInteger), amigos: lista(d?.amigos, x => typeof x === 'string' && ALIAS.test(x)).slice(0, 100), hist, alertas, ventas, mazos, partidas, perfil: leerPerfil(d?.perfil) };
 }
 // Lo guardado antes de que hubiera cuentas pasa a la primera cuenta que entre en este dispositivo
@@ -662,6 +662,7 @@ $('#rapido').onchange = () => { localStorage.setItem('op-rapido', rapido() ? '1'
 /* ---------- Cámara ---------- */
 const video = $('#video'); let flujo = null, vuelta = 0;
 // Lo que se ve en pantalla, entero, en píxeles reales del vídeo (object-fit: cover)
+const trozo = document.createElement('canvas'), recorte = (lz, k) => { trozo.width = Math.round(lz.width * k); trozo.height = Math.round(lz.height * k); trozo.getContext('2d', { willReadFrequently: true }).drawImage(lz, -lz.width * (1 - k) / 2, -lz.height * (1 - k) / 2); return trozo; };
 const toma = document.createElement('canvas'), fctx = toma.getContext('2d', { willReadFrequently: true });
 function fotograma() {
   const v = video.getBoundingClientRect(), k = Math.max(v.width / video.videoWidth, v.height / video.videoHeight), w = v.width / k, h = v.height / k;
@@ -691,6 +692,19 @@ $('#camara').onchange = e => {
   localStorage.setItem(CAMARA, JSON.stringify({ id: o.value, label: o.text }));
   apagar(); encender();
 };
+// Linterna y zoom, si la cámara los tiene, y guardar lo que ve cuando no reconoce una carta
+function ayudas(t) {
+  const c = t.getCapabilities?.() || {}, luz = $('#b-luz'), z = $('#zoom'); $('#ayudas').hidden = $('#b-fallo').hidden = false; luz.hidden = !c.torch; luz.setAttribute('aria-pressed', 'false');
+  luz.onclick = () => { const si = luz.getAttribute('aria-pressed') !== 'true'; t.applyConstraints({ advanced: [{ torch: si }] }).then(() => luz.setAttribute('aria-pressed', String(si))).catch(() => avisar('Esta cámara no deja encender la linterna')); };
+  const hay = c.zoom?.max > c.zoom?.min; z.parentElement.hidden = !hay; if (hay) { z.min = c.zoom.min; z.max = Math.min(c.zoom.max, c.zoom.min * 5); z.step = c.zoom.step || .1; z.value = t.getSettings().zoom || c.zoom.min; z.oninput = () => t.applyConstraints({ advanced: [{ zoom: Number(z.value) }] }).catch(() => {}); }
+}
+$('#b-fallo').onclick = () => {
+  if (!flujo || !video.videoWidth) return; fotograma().toBlob(async b => {
+    const f = new File([b], `cartdex-no-lee-${Date.now()}.jpg`, { type: 'image/jpeg' });
+    if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer:coarse)').matches) return navigator.share({ files: [f] }).catch(() => {});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5e3); avisar('Foto guardada en tus descargas');
+  }, 'image/jpeg', .9);
+};
 async function encender() {
   if (!navigator.mediaDevices?.getUserMedia) { $('#estado').textContent = 'La cámara en directo necesita una dirección https. Usa «Hacer o elegir foto».'; return; }
   const yo = ++vuelta;
@@ -699,17 +713,19 @@ async function encender() {
     if (yo !== vuelta) return f.getTracks().forEach(t => t.stop());
     flujo = f; video.srcObject = f; await video.play(); $('#inicio').hidden = true; $('#v-escanear').classList.add('viendo'); $('#estado').textContent = 'Preparando el lector…';
     await pintarCamaras(f).catch(() => {});
-    f.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+    f.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); ayudas(f.getVideoTracks()[0]);
     lector().catch(() => {}); await preparaOjo(); $('#estado').textContent = 'Enseña la carta entera. Da igual dónde esté.';
   } catch (e) { if (yo !== vuelta) return; apagar(); $('#estado').textContent = e.name === 'NotAllowedError' ? 'Has bloqueado la cámara. Permítela en los ajustes del navegador o usa una foto.' : `No se pudo abrir la cámara (${e.message}). Usa una foto.`; return; }
   const ve = await preparaOjo();
   // Cada fotograma mira toda la imagen con una inclinación; si ya se ha visto una carta, basta con seguirla
-  const GIROS = [0, 12, -12, 0, 25, -25, 0, 180]; let n = 0, pista = null, ultimo = null, veces = 0, vacias = 0, dudosas = 0, antes = '';
+  const GIROS = [0, 12, -12, 0, 25, -25, 0, 180]; let n = 0, pruebas = [], pista = null, ultimo = null, veces = 0, vacias = 0, dudosas = 0, antes = '';
   while (yo === vuelta && flujo) {
-    if (ficha.open || !video.videoWidth || !$('#v-escanear') || $('#v-escanear').hidden) { ultimo = pista = null; marcar(null); await espera(250); continue; }
+    if (ficha.open || !video.videoWidth || !$('#v-escanear') || $('#v-escanear').hidden) { ultimo = pista = null; pruebas = []; marcar(null); await espera(250); continue; }
     try {
       const lz = fotograma(); if (lz.width < 60) { await espera(250); continue; }
       const im = reducida(lz, 180); let r = pista ? await ve(im, 0, { pista, giros: [0] }) : null; if (!posible(r)) r = await ve(im, GIROS[n++ % GIROS.length] * RADIO, { min: .45, giros: [0, -.12, .12] });
+      // Si no aparece, puede estar lejos: se amplía el centro de la imagen
+      if (!posible(r) && vacias > 2 && n % 2 === 0) { const z = await ve(reducida(recorte(lz, .6), 180), 0, { min: .45, giros: [0, -.12, .12] }); if (posible(z)) r = { ...z, q: z.q.map(v => .2 + v * .6) }; }
       if (yo !== vuelta) return;
       let c = null;
       if (segura(r)) c = r.l[0][0];
@@ -717,10 +733,12 @@ async function encender() {
         // La ilustración no basta: decide el código impreso
         const leido = posible(r) ? await leerCodigo(lz, r.q) : n % 4 === 1 ? await leerCodigo(lz, centrada(lz, [.95, .85, .75][(n >> 2) % 3])) : null; if (yo !== vuelta) return;
         if (leido) { c = leido; if (r?.l.slice(0, 12).some(x => x[0] === leido)) { veces = Math.max(veces, 1); ultimo = leido; } }
+        // Varias miradas seguidas que coinciden valen tanto como una muy clara
+        if (!c && posible(r)) { pruebas.push([r.l[0][0], r.l[0][1], r.l[0][1] - (r.l[1]?.[1] ?? 0)]); if (pruebas.length > 6) pruebas.shift(); const m = pruebas.filter(x => x[0] === r.l[0][0]), media = i => m.reduce((s, x) => s + x[i], 0) / m.length; if (m.length >= 4 && media(1) >= .67 && media(2) >= .1) { c = ultimo = m[0][0]; veces = 1; } }
       }
       const fuerte = posible(r) && (c || r.l[0][1] >= .7); pista = fuerte ? r.q : null; marcar(fuerte ? r.q : null, c);
       if (c) {
-        vacias = dudosas = 0; veces = c === ultimo ? veces + 1 : 1; ultimo = c; // dos veces la misma = fiable
+        vacias = dudosas = 0; pruebas = []; veces = c === ultimo ? veces + 1 : 1; ultimo = c; // dos veces la misma = fiable
         if (veces >= 2 && !ficha.open) { if (c !== antes) preguntar([]); antes = c; leida(c); ultimo = null; veces = 0; if (rapido()) await espera(500); }
       } else {
         ultimo = null; veces = 0; vacias++;
@@ -733,7 +751,7 @@ async function encender() {
 }
 // Carta recta en el centro que ocupa k de la imagen, para las pocas que no tienen ilustración en el catálogo
 function centrada(lz, k) { const h = Math.min(lz.height, lz.width * 88 / 63) * k, w = h * 63 / 88, a = (1 - w / lz.width) / 2, b = (1 - h / lz.height) / 2; return [a, b, 1 - a, b, 1 - a, 1 - b, a, 1 - b]; }
-function apagar() { vuelta++; $('#v-escanear').classList.remove('viendo'); flujo?.getTracks().forEach(t => t.stop()); flujo = null; video.srcObject = null; $('#inicio').hidden = false; marcar(null); }
+function apagar() { vuelta++; $('#ayudas').hidden = $('#b-fallo').hidden = true; $('#v-escanear').classList.remove('viendo'); flujo?.getTracks().forEach(t => t.stop()); flujo = null; video.srcObject = null; $('#inicio').hidden = false; marcar(null); }
 
 $('#foto').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -802,6 +820,8 @@ const combate = iniciarCombate({ $, esc, ico, avisar, foto, libre, datos: () => 
   // Las ilustraciones distintas de una carta: primero la normal. Todas hacen lo mismo
   artes: n => { const v = c => c.idioma === idiomaPref ? 0 : c.idioma ? 2 : 1, ya = new Set(), rara = ['', 'foil', 'otras', 'alt', 'lider', 'sp', 'tr', 'wanted', 'oro', 'manga', 'super'], l = (porNum.get(n) || []).filter(c => c.img && c.id > 0).sort((x, y) => v(x) - v(y)).filter(c => !ya.has(c.img) && ya.add(c.img)); return l.map(c => ({ id: c.id, tipo: c.tipo, nombre: c.tipo && c.version ? c.version : !c.idioma ? 'Promo' : /^V\.\d|^$/.test(c.version) ? 'Normal' : c.version, set: codigoSet(c.set) || 'Promo' })).sort((x, y) => (x.nombre === 'Promo') - (y.nombre === 'Promo') || rara.indexOf(x.tipo) - rara.indexOf(y.tipo)); },
   guardarMazo: z => { let g = z.m && mis.mazos.find(m => m.m === z.m); if (!g) { let n = z.nombre.slice(0, 40), i = 2; while (mis.mazos.some(m => m.nombre === n)) n = `${z.nombre.slice(0, 36)} ${i++}`; g = { m: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), nombre: n }; mis.mazos.push(g); } else g.nombre = z.nombre.slice(0, 40); Object.assign(g, { l: z.l, c: z.c, x: z.x || {}, f: Date.now() }); guardar('Mazo guardado'); return g.m; },
+  // Partida del combate al diario. Devuelve si se ha podido apuntar
+  apuntar: p => { if (!libre()) return false; const m = mis.mazos.find(z => z.m === p.m); mis.partidas.push({ v: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), m: m ? m.m : 'l' + p.l.toLowerCase().replace(/\W/g, ''), l: p.l, nombre: String(p.nombre || '').slice(0, 40), r: p.r, p: p.p, g: p.g, f: Date.now(), nota: '', o: p.o }); guardar(); return true; },
   borrarMazo: id => { mis.mazos = mis.mazos.filter(m => m.m !== id); guardar('Mazo borrado'); }, apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '', pedirCuenta: (crear, luego) => pedirCuenta(luego, crear) });
 $('#b-combate').onclick = () => { if (flujo) apagar(); combate.abrir(); };
 /* ---------- Guía para empezar ---------- */
@@ -1058,7 +1078,7 @@ else if (!social?.desdeEnlace() && !verLista()) {
 }
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'lector.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'simulador.js', 'motor.js', 'rival.js', 'sala.js', 'mesa.js', 'combate.js', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'lector.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); huellas().then(h => { huella = h; }, () => {});
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();

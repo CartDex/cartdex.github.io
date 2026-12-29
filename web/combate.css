@@ -133,3 +133,4 @@
 .cz-sube{position:fixed;left:0;top:0;z-index:62;pointer-events:none;font-size:1.9rem;font-weight:800;color:#6df0a0;text-shadow:0 2px 0 #04101c,0 0 14px #04101c}.cz-sube.malo{color:#ff8a76}.cz-vc.grande{z-index:61}.cz-vc.grande>div{box-shadow:0 0 0 2px #5cc8f5,0 24px 70px #000d}
 .cz-trg>img,.cz-grande img{aspect-ratio:5/7;background:center/cover var(--dorso,#123a66)}.cz-mesa,.cz-medio{min-width:0;max-width:100%}.cz-medio b{min-width:0;flex:0 1 auto}.cz-medio :is(em,.cz-paso){flex:none}
 @media (max-width:480px){.cz-medio b{font-size:.72rem}}
+.cz-son{display:grid;place-items:center}.cz-arriba .cz-son{width:104px;justify-items:end;background:none;border:0}.cz-nivel{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:14px;background:#0004}#combate .cz-nivel button{min-height:40px;padding:4px;border:0;border-radius:10px;background:none;color:#fff}#combate .cz-nivel button[aria-pressed=true]{background:#fff;color:#12354f;font-weight:700}

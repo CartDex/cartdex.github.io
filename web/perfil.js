@@ -34,7 +34,7 @@ export function iniciarPerfil(x) {
   function datos() {
     const m = x.mis(), t = poseidas(), mias = [...t].map(carta).filter(Boolean), suma = m.carteras.flatMap(c => c.cartas), copias = suma.reduce((s, y) => s + y.n, 0), en = new Set(suma.map(y => y.id)), van = new Map(), hechos = [];
     let pct = 0; for (const a of sets()) { const n = progreso(a.base, t); van.set(a.id, [n, progreso(a.esp, t)]); if (n === a.base.length) hechos.push(a.id); pct = Math.max(pct, n / a.base.length * 100); }
-    const d = { cartas: copias + [...t].filter(i => !en.has(i)).length, distintas: mias.length, valor: suma.reduce((s, y) => s + (carta(y.id)?.precio || 0) * y.n, 0), mejor: mias.reduce((s, c) => Math.max(s, c.precio || 0), 0), tipos: new Set(mias.map(c => c.tipo)), pct, sets: hechos, van, mazos: m.mazos.length, partidas: m.partidas.length, ganadas: m.partidas.filter(p => p.g).length };
+    const d = { cartas: copias + [...t].filter(i => !en.has(i)).length, distintas: mias.length, valor: suma.reduce((s, y) => s + (carta(y.id)?.precio || 0) * y.n, 0), mejor: mias.reduce((s, c) => Math.max(s, c.precio || 0), 0), tipos: new Set(mias.map(c => c.tipo)), pct, sets: hechos, van, mazos: m.mazos.length, partidas: m.partidas.length, ganadas: m.partidas.filter(p => p.g && p.o !== 'f').length };
     d.logros = Object.keys(LOGROS).filter(k => LOGROS[k][3](d)); d.titulos = titulos(sets(), d);
     d.puntos = d.distintas + d.logros.length * 25 + hechos.reduce((s, i) => s + (/-(ST|SD|LT)/.test(i) ? 25 : 150), 0); return d;
   }

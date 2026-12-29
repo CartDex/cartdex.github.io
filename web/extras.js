@@ -44,7 +44,7 @@ export function iniciarExtras(x) {
   /* ---------- Cruces ---------- */
   function cruces(l) {
     const m = conMeta(); if (!m) return '<h3>Contra quién gana</h3><p class="suave">Cargando…</p>'; if (m.fallo) return '';
-    const r = rivales(m, D(), l), con = r.filter(y => y.n), mio = a.mis().partidas.filter(p => p.l === l); if (!con.length && !mio.length) return '<h3>Contra quién gana</h3><p class="suave">Este líder no ha jugado contra los más usados en los torneos de este formato.</p>';
+    const r = rivales(m, D(), l), con = r.filter(y => y.n), mio = a.mis().partidas.filter(p => p.l === l && !esIA(p)); if (!con.length && !mio.length) return '<h3>Contra quién gana</h3><p class="suave">Este líder no ha jugado contra los más usados en los torneos de este formato.</p>';
     return `<h3>Contra quién gana</h3><p class="suave">Partidas reales de torneo contra los líderes más jugados. Toca uno para ver cómo jugarle.</p><div class="panel cruces">${r.map(y => {
       const p = mio.filter(q => q.r === y.l), abierto = est.rivalVer === y.l, t = abierto && retrato(D(), y.l);
       return `<button data-rivalver="${y.l}" aria-expanded="${abierto}">${mini(y.l)}<span><b>${esc(nombre(y.l))}</b><small>${y.l} · ${dec(y.uso, 1)} % de uso${p.length ? ` · tú ${p.filter(q => q.g).length} de ${p.length}` : ''}</small></span><span class="der">${pct(y.g, y.n)}<small>${y.n ? `${plural(y.n, 'partida')}${y.n < 20 ? ', pocas' : ''}` : 'sin datos'}</small></span></button>${t ? `<div class="consejo"><ul class="avisos">${t.f.map(z => `<li>${z}</li>`).join('')}</ul><p class="suave">Sus cartas más grandes:</p><div class="cinco-r">${t.clave.map(n => cromo(n)).join('')}</div></div>` : ''}`; }).join('')}</div>`;
@@ -61,13 +61,14 @@ export function iniciarExtras(x) {
   }
 
   /* ---------- Diario ---------- */
+  const esIA = p => !!p.o && p.o !== 'p';
   function vistaDiario() {
-    const l = [...a.mis().partidas].sort((p, q) => q.f - p.f), c = cuentas(l), cel = (t, y) => `<span>${pct(y.g, y.n)}${t}<small>${y.g} de ${y.n}</small></span>`;
+    const todas = [...a.mis().partidas].sort((p, q) => q.f - p.f), F = { t: ['Todas', () => true], p: ['Con personas', p => !esIA(p)], ia: ['Contra la IA', esIA] }, fil = F[est.conQuien] && todas.some(F[est.conQuien][1]) ? est.conQuien : 't', l = todas.filter(F[fil][1]), hayIA = todas.some(esIA), c = cuentas(l), cel = (t, y) => `<span>${pct(y.g, y.n)}${t}<small>${y.g} de ${y.n}</small></span>`;
     const tabla = (t, f, quien) => `<section><h3>${t}</h3><div class="panel cruces">${f.slice(0, 12).map(([k, y, ps]) => { const [li, no] = quien(k, ps); return `<div>${mini(li)}<span><b>${esc(no)}</b><small>${li}</small></span><span class="der">${pct(y.g, y.n)}<small>${y.g} de ${y.n}</small></span></div>`; }).join('')}</div></section>`;
     const mz = new Map(a.mis().mazos.map(m => [m.m, m.nombre]));
-    return `<div class="acc"><button class="pri" data-partida>${ico('mas')}Apuntar partida</button></div>${l.length ? `<div class="panel"><p class="datos">${cel('en total', c.todo)}${cel('empezando', c.primero)}${cel('segundo', c.segundo)}</p></div>
+    return `<div class="acc"><button class="pri" data-partida>${ico('mas')}Apuntar partida</button></div>${hayIA ? `<div class="tipos">${Object.entries(F).filter(([, [, f]]) => todas.some(f)).map(([k, [t]]) => `<button data-conquien="${k}" aria-pressed="${k === fil}">${t}</button>`).join('')}</div>` : ''}${l.length ? `<div class="panel"><p class="datos">${cel('en total', c.todo)}${cel('empezando', c.primero)}${cel('segundo', c.segundo)}</p></div>
       <div class="dobles">${tabla('Con cada mazo', c.mazos, (k, ps) => [ps[0].l, mz.get(k) || ps[0].nombre || nombre(ps[0].l)])}${tabla('Contra cada rival', c.rivales, k => [k, nombre(k)])}</div>${l.length < 20 ? '<p class="suave">Con menos de 20 partidas el porcentaje cambia mucho de una a otra.</p>' : ''}
-      <h3>Partidas <small>${l.length}</small></h3><div class="panel cruces">${l.slice(0, est.todasP ? 9999 : 15).map(p => `<div>${mini(p.r)}<span><b><span class="${p.g ? 'sube' : 'baja'}">${p.g ? 'Ganada' : 'Perdida'}</span> contra ${esc(nombre(p.r))}</b><small>${esc(mz.get(p.m) || p.nombre || nombre(p.l))} · ${new Date(p.f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${p.p ? ` · ${p.p === 1 ? 'empezando' : 'segundo'}` : ''}</small>${p.nota ? `<small>${esc(p.nota)}</small>` : ''}</span><button class="llano" data-borrap="${p.v}" aria-label="Borrar esta partida">${ico('cerrar')}</button></div>`).join('')}</div>${l.length > 15 && !est.todasP ? '<div class="acc"><button data-todasp>Ver todas</button></div>' : ''}` : '<p class="suave">Apunta tus partidas, en mesa o en el simulador, y verás con qué mazo ganas más, contra quién pierdes y si te va mejor empezando.</p>'}`;
+      <h3>Partidas <small>${l.length}</small></h3><div class="panel cruces">${l.slice(0, est.todasP ? 9999 : 15).map(p => `<div>${mini(p.r)}<span><b><span class="${p.g ? 'sube' : 'baja'}">${p.g ? 'Ganada' : 'Perdida'}</span> contra ${esc(nombre(p.r))}</b><small>${esc(mz.get(p.m) || p.nombre || nombre(p.l))} · ${new Date(p.f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${p.p ? ` · ${p.p === 1 ? 'empezando' : 'segundo'}` : ''}${p.o ? ` · ${{ p: 'partida privada', f: 'IA fácil', n: 'IA normal', d: 'IA difícil' }[p.o]}` : ''}</small>${p.nota ? `<small>${esc(p.nota)}</small>` : ''}</span><button class="llano" data-borrap="${p.v}" aria-label="Borrar esta partida">${ico('cerrar')}</button></div>`).join('')}</div>${l.length > 15 && !est.todasP ? '<div class="acc"><button data-todasp>Ver todas</button></div>' : ''}` : '<p class="suave">Las partidas de Combate se apuntan solas. Añade también las que juegues en mesa y verás con qué mazo ganas más, contra quién pierdes y si te va mejor empezando.</p>'}`;
   }
   function formPartida() {
     const mis = a.mis(), ult = [...mis.partidas].sort((p, q) => q.f - p.f)[0], R = D().cartas, lid = [...new Set([...(D().meta?.mazos || []).map(m => m.l), ...Object.keys(R).filter(n => R[n][1] === 'L')])].filter(n => R[n] && muestra(n)), op = (l, s) => l.map(([v, t]) => `<option value="${esc(v)}" ${v === s ? 'selected' : ''}>${esc(t)}</option>`).join('');
@@ -165,6 +166,7 @@ export function iniciarExtras(x) {
     if (d.primero) { quieto(() => { est.primero = d.primero === '1'; pinta(); }); return true; }
     if ('partida' in d) { formPartida(); return true; }
     if ('todasp' in d) { quieto(() => { est.todasP = true; pinta(); }); return true; }
+    if (d.conquien) { quieto(() => { est.conQuien = d.conquien; pinta(); }); return true; }
     if (d.borrap) { const m = a.mis(); quieto(() => { m.partidas = m.partidas.filter(p => p.v !== d.borrap); guardar('Partida borrada'); }); return true; }
     return false;
   }

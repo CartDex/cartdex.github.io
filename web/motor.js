@@ -256,10 +256,11 @@ export class Partida {
     const p = this.j[l]; const act = this.enMesa(l).flatMap(c => this.ef(c)[3].flatMap((a, i) => a.k.includes('act') && a.l.length && this.disponible(c, a, i) ? [[c.u, i, `${dilo(a.c)}${a.c && a.l.length ? ' → ' : ''}${dilo(a.l)}`]] : []));
     return { k: 'turno', jugar: p.mano.filter(c => this.jugable(c)).map(c => c.u), act, atacar: Object.fromEntries([p.lider, ...p.campo].map(c => [c.u, this.objetivos(c).map(x => x.u)]).filter(x => x[1].length)), don: p.donA };
   }
-  async juegaTurno() {
-    const l = this.activo, p = this.j[l]; this.turno++; this.fase = 'refresco'; p.no = {}; this.limpia(m => m.d === 'i' && m.q === l);
+  // sigue: el turno ya está empezado (lo usa la IA para probar jugadas en una copia)
+  async juegaTurno(sigue) {
+    const l = this.activo, p = this.j[l]; if (!sigue) { this.turno++; this.fase = 'refresco'; p.no = {}; this.limpia(m => m.d === 'i' && m.q === l);
     for (const c of this.enMesa(l)) { p.donA += c.don; c.don = 0; if (c.dormida) c.dormida = 0; else c.g = 0; } { const q = Math.min(p.donG, p.donDor); p.donA += p.donG - q; p.donG = q; p.donDor = 0; } this.di(`Turno ${this.turno}: ${p.nombre}`, l); if (this.max && this.turno > this.max) this.acaba(this.j[0].vida.length >= this.j[1].vida.length ? 0 : 1, 'turnos');
-    for (const c of this.enMesa(l)) await this.lanza(c, 'inicio', { pregunta: true }); if (this.turno > 1) this.roba(l, 1); this.masDon(l, this.turno === 1 ? 1 : 2); this.fase = 'principal'; if (p.donGira) { const k = Math.min(p.donGira, p.donA); p.donA -= k; p.donG += k; p.donGira = 0; if (k) this.di(`gira ${k} DON!!`, l); } await this.vacia(); await this.cambia();
+    for (const c of this.enMesa(l)) await this.lanza(c, 'inicio', { pregunta: true }); if (this.turno > 1) this.roba(l, 1); this.masDon(l, this.turno === 1 ? 1 : 2); this.fase = 'principal'; if (p.donGira) { const k = Math.min(p.donGira, p.donA); p.donA -= k; p.donG += k; p.donGira = 0; if (k) this.di(`gira ${k} DON!!`, l); } await this.vacia(); await this.cambia(); }
     for (let i = 0; i < 500; i++) {
       const r = await this.pide(l, () => this.acciones(l), (x, a) => x && (x.t === 'fin' || x.t === 'jugar' && a.jugar.includes(x.u) || x.t === 'act' && a.act.some(y => y[0] === x.u && y[1] === x.i) || x.t === 'atacar' && a.atacar[x.u]?.includes(x.a) || x.t === 'don' && Number.isInteger(x.n) && x.n > 0 && x.n <= a.don && this.enMesa(l).some(c => c.u === x.u && this.clase(c) !== 'S'))); if (r.t === 'fin') break; const c = this.cartas.get(r.u);
       if (r.t === 'jugar') await this.juega(c); else if (r.t === 'don') { p.donA -= r.n; c.don += r.n; this.di(`da ${r.n} DON!! a ${this.nom(c)}`, l); } else if (r.t === 'atacar') await this.ataca(c, this.cartas.get(r.a)); else await this.hace(c, this.ef(c)[3][r.i], r.i, { ya: true }); await this.vacia();

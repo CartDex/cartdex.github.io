@@ -1,6 +1,71 @@
 // Rival automático: decide mirando solo lo que vería un jugador (su mano y la mesa)
-export function ia(ver, lado, espera = () => {}) {
-  const fn = async pet => { await espera(pet); return decide(ver(), lado, pet); }; fn.ia = true; return fn;
+// nivel: 'facil', 'normal' o 'dificil' · ms: lo que puede pensar cada jugada la difícil
+export function ia(ver, lado, espera = () => {}, nivel = 'normal', ms = 480) {
+  const fn = async pet => {
+    if (nivel === 'dificil' && ['turno', 'counter', 'bloquear'].includes(pet.k)) { const t = performance.now(), r = pet.k === 'turno' ? await piensa(ver(), lado, pet, ms) : await defensa(ver(), lado, pet, ms * .7); await espera(pet, performance.now() - t); return r; }
+    await espera(pet, 0); return nivel === 'facil' ? torpe(ver(), lado, pet) : decide(ver(), lado, pet);
+  }; fn.ia = true; return fn;
+}
+/* ---------- Fácil: se deja jugadas, regala DON!! y defiende poco ---------- */
+const suerte = p => Math.random() < p;
+function torpe(P, l, q) {
+  if (q.k === 'turno') {
+    if (P.torpeT !== P.turno) { P.torpeT = P.turno; P.torpeNo = new Set(); } const no = P.torpeNo, ve = (u, p) => { if (no.has(u)) return false; if (P.torpeV?.has(P.turno + ':' + u)) return true; if (suerte(p)) { no.add(u); return false; } (P.torpeV ||= new Set()).add(P.turno + ':' + u); return true; };
+    return decide(P, l, { ...q, jugar: q.jugar.filter(u => ve(u, .4)), act: q.act.filter(([u]) => ve('a' + u, .5)), atacar: Object.fromEntries(Object.entries(q.atacar).filter(([u]) => ve('t' + u, .25))) });
+  }
+  if (q.k === 'counter' && suerte(P.j[l].vida.length ? .8 : .35)) return null; if (q.k === 'bloquear' && suerte(.5)) return null; if (q.k === 'mulligan') return false; return decide(P, l, q);
+}
+/* ---------- Difícil: prueba cada jugada en copias de la partida y se queda con la que mejor acaba ---------- */
+// Lo que no puede saber (tu mano, tus vidas y el orden de los mazos) se baraja en cada copia: no hace trampas
+function copia(P, l, tal) {
+  const { j, cartas, alFin, cola, sinBloq } = P, d = structuredClone({ j, cartas, alFin, cola, sinBloq }), S = Object.assign(Object.create(Object.getPrototypeOf(P)), P, d, { aire: new Set(), log: [], memo: P.memo, dichas: [], batalla: null, espera: null, iaAct: { ...P.iaAct } });
+  S.di = () => { S.dichas.length = 0; }; S.cambia = async () => {}; S.alCambiar = () => {}; S.max = 0;
+  const mezcla = (p, zonas) => { const hueco = [], cs = []; for (const z of zonas) p[z].forEach((c, i) => { if (!c.v) { hueco.push([z, i]); cs.push(c); } }); for (let i = cs.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [cs[i], cs[k]] = [cs[k], cs[i]]; } hueco.forEach(([z, i], k) => { p[z][i] = cs[k]; }); };
+  if (tal) return S; mezcla(S.j[l], ['mazo', 'vida']); mezcla(S.j[1 - l], ['mazo', 'vida', 'mano']); return S;
+}
+function balance(P, l) {
+  if (P.fin) return P.fin.gana === l ? 60 : -60; const v = i => { const p = P.j[i], n = p.vida.length; return n * 2.2 - (n === 0 ? 4 : n === 1 ? 1.5 : 0) + Math.min(p.mano.length, 9) * 1.1 + p.mano.reduce((s, c) => s + (P.dat(c)[4] || 0) * .12, 0) + p.campo.reduce((s, c) => s + 1 + P.dat(c)[2] * .75 + (P.tiene(c, 'bloqueador') ? .8 : 0), 0) + (p.esc ? 1 : 0) + P.donDe(i) * .5; };
+  return v(l) - v(1 - l);
+}
+// B: copia ya barajada, la misma para todas las jugadas que se comparan
+async function prueba(B, l, pasos, turnos, prepara) {
+  const S = copia(B, l, true), cola = [...pasos], normal = i => { const f = async q => q.k === 'turno' && i === l && cola.length ? cola.shift() : decide(S, i, q); f.ia = true; return f; }; S.jug = [normal(0), normal(1)];
+  const tope = S.turno + turnos; try { if (prepara && prepara(S) === false) return -60; await S.juegaTurno(true); while (S.turno < tope) await S.juegaTurno(); } catch { if (!S.fin) return null; } return balance(S, l);
+}
+function opciones(P, l, a) {
+  const C = u => P.cartas.get(u), r = [], ya = new Set(), mete = (k, x) => { if (!ya.has(k)) { ya.add(k); r.push(x); } };
+  for (const u of a.jugar) mete('j' + C(u).n, [{ t: 'jugar', u }]); for (const [u, i] of a.act) if ((P.iaAct?.[u + '.' + i] || 0) < 2) mete('a' + C(u).n + i, [{ t: 'act', u, i }]);
+  for (const [x, ts] of Object.entries(a.atacar)) { const u = +x, c = C(u); for (const t of ts) { const f = Math.max(0, P.poder(C(t)) - P.poder(c)); for (const n of new Set([f, f + 1, f + 2, a.don])) if (n >= f && n <= a.don && (n < 7 || n === f)) mete(`t${c.n}${P.poder(c)}>${t}+${n}`, n ? [{ t: 'don', u, n }, { t: 'atacar', u, a: t }] : [{ t: 'atacar', u, a: t }]); } }
+  mete('fin', [{ t: 'fin' }]); return r;
+}
+// Defender: compara encajar el golpe, pararlo con counters o bloquear, y mira cómo sigue el turno del rival
+async function defensa(P, l, q, ms) {
+  const falta = q.at - q.df + 1, p = P.j[l], C = u => P.cartas.get(u); if (P.iaDef?.b === P.batalla && q.k === 'counter' && P.iaDef.us.length) { const u = P.iaDef.us[0]; if (falta <= 0) return null; if (q.ops.includes(u)) { P.iaDef.us.shift(); return u; } } if (falta <= 0) return null;
+  const lid = q.a === p.lider.u, de = P.batalla.de, n = lid ? P.tiene(de, 'doble') ? 2 : 1 : 0, fuera = P.tiene(de, 'destierro');
+  const encaja = (S, u) => { const j = S.j[l]; if (u === j.lider.u) { for (let i = 0; i < n; i++) { if (!j.vida.length) { S.fin = { gana: 1 - l }; return false; } (fuera ? j.basura : j.mano).push(j.vida.shift()); } } else { const c = S.cartas.get(u); if (S.sitio(c) === 'campo') S.pon(c, 'basura'); } };
+  const paga = us => S => { for (const u of us) { const c = S.cartas.get(u); if (S.clase(c) === 'E') { const k = S.costeMano(c); S.j[l].donA -= k; S.j[l].donG += k; } S.pon(c, 'basura'); } };
+  const mano = q.k === 'counter' ? q.ops : p.mano.filter(c => P.clase(c) === 'E' ? P.jugable(c, 'counter') : P.counterDe(c)).map(c => c.u), ops = [{ r: null, f: S => encaja(S, q.a) }];
+  for (const us of conjuntos(P, l, mano, falta).slice(0, 3)) ops.push({ r: q.k === 'counter' ? us : null, f: paga(us) });
+  if (q.k === 'bloquear') for (const u of q.ops) { const b = C(u); ops.push({ r: u, f: S => { S.cartas.get(u).g = 1; if (q.at >= P.poder(b)) encaja(S, u); } }); }
+  if (ops.length < 2) return null; for (const o of ops) o.s = o.n = 0; const t0 = performance.now(); let pausa = t0;
+  for (let k = 0; k < 24 && performance.now() - t0 < ms; k++) { const B = copia(P, l); for (const o of ops) { const v = await prueba(B, l, [], 2, S => { const r = o.f(S); S.limpia(m => m.d === 'b'); return r; }); if (v != null) { o.s += v; o.n++; } if (performance.now() - pausa > 12) { await new Promise(r => setTimeout(r)); pausa = performance.now(); } } }
+  const nota = o => o.n ? o.s / o.n : -99, m = ops.reduce((x, y) => nota(y) > nota(x) + .15 ? y : x); if (Array.isArray(m.r)) { P.iaDef = { b: P.batalla, us: [...m.r] }; return P.iaDef.us.shift(); } return m.r;
+}
+// Las combinaciones de counters más baratas que paran el golpe
+function conjuntos(P, l, us, falta) {
+  const cs = us.map(u => { const c = P.cartas.get(u); if (P.clase(c) !== 'E') return { u, n: P.counterDe(c), v: .6 + peor(P, c) * .12 }; const e = P.ef(c)[3].find(a => a.k.includes('counter')), o = e?.l.find(x => x.o === 'poder' && x.n > 0); return { u, n: o && costeOk(P, l, e.c) ? o.n : 0, v: 1 }; }).filter(x => x.n > 0).sort((a, b) => a.v - b.v).slice(0, 10), r = [];
+  for (let m = 1; m < 1 << cs.length; m++) { const x = cs.filter((_, i) => m >> i & 1), n = x.reduce((s, c) => s + c.n, 0); if (n >= falta && x.every(c => n - c.n < falta)) r.push([x.reduce((s, c) => s + c.v, 0), x.map(c => c.u)]); }
+  return r.sort((a, b) => a[0] - b[0]).map(x => x[1]);
+}
+export async function piensa(P, l, a, ms = 480, turnos = 2) {
+  if (P.iaPlan?.t === P.turno) { const x = P.iaPlan.x; P.iaPlan = null; if (a.atacar[x.u]?.includes(x.a)) return x; }
+  const t0 = performance.now(), base = [decide({ __proto__: P, iaAct: { ...P.iaAct }, iaT: P.iaT }, l, a)]; let ops = [base, ...opciones(P, l, a).filter(x => JSON.stringify(x) !== JSON.stringify(base))].map((x, i) => ({ x, i, s: 0, n: 0 })); if (ops.length < 2) return base[0]; let pausa = t0;
+  // Rondas: todas las jugadas una vez y luego solo la mejor mitad, cada vez con más pruebas
+  for (let ronda = 0; ops.length > 1 && performance.now() - t0 < ms; ronda++) {
+    for (let k = 0; k < 2 + ronda * 2; k++) { const B = copia(P, l); for (const o of ops) { if (performance.now() - t0 > ms) break; const v = await prueba(B, l, o.x, turnos); if (v == null) { o.s -= 99; o.n++; } else { o.s += v; o.n++; } if (performance.now() - pausa > 12) { await new Promise(r => setTimeout(r)); pausa = performance.now(); } } }
+    const nota = o => o.n ? o.s / o.n + (o.i ? 0 : .3) : -999; ops.sort((x, y) => nota(y) - nota(x)); ops = ops.slice(0, Math.max(1, ronda ? Math.ceil(ops.length / 2) : Math.ceil(ops.length * .6)));
+  }
+  const [x, sigue] = ops[0].x; if (sigue) P.iaPlan = { t: P.turno, x: sigue }; if (x.t === 'act') { if (P.iaT !== P.turno) { P.iaT = P.turno; P.iaAct = {}; } P.iaAct[x.u + '.' + x.i] = (P.iaAct[x.u + '.' + x.i] || 0) + 1; } return x;
 }
 const peor = (P, c) => { const k = P.dat(c); return k[2] + k[3] / 4 - (k[4] || 0) * .3 + (P.ef(c)[3].length ? .5 : 0); };
 const vale = (P, c) => (P.sitio(c) === 'lider' ? 6 : P.dat(c)[2] * 1.1) + P.poder(c) / 4 + (P.tiene(c, 'bloqueador') ? 1 : 0);
