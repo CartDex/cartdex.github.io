@@ -1330,7 +1330,7 @@ document.addEventListener('visibilitychange', hayNueva); setInterval(hayNueva, 3
 /* ---------- Botón «atrás» del móvil ---------- */
 // Cada paso hacia dentro (otra sección, una pantalla con «Volver») deja una entrada en el historial, para que «atrás» deshaga un paso y no cierre la app
 const casa = () => 'inicio', seccion = () => document.querySelector('main>section:not([hidden])'), enCombate = () => !$('#combate').hidden || !$('#sobres').hidden;
-const volverDe = () => [...seccion().querySelectorAll('[data-volver]')].find(b => b.offsetParent), hondo = () => (seccion().id !== 'v-' + casa() ? 1 : 0) + (volverDe() ? 1 : 0), paso = () => history.state?.p || 0;
+const volverDe = () => [...seccion().querySelectorAll('[data-volver],[data-stvolver]')].find(b => b.offsetParent), hondo = () => (seccion().id !== 'v-' + casa() ? 1 : 0) + (volverDe() ? 1 : 0), paso = () => history.state?.p || 0;
 let callado = 0, revisa = 0;
 function cuadrar() { if (enCombate() || history.state?.combate || history.state?.sobres || callado) return; const h = hondo(), p = paso(); if (h < p) { callado = 1; history.go(h - p); setTimeout(() => { callado = 0; }, 400); } else for (let i = p + 1; i <= h; i++) history.pushState({ p: i }, ''); }
 document.addEventListener('click', () => { clearTimeout(revisa); revisa = setTimeout(cuadrar, 60); });
