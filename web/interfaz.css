@@ -60,3 +60,6 @@ dialog::backdrop{background:#060507bf}
 #combate{background:radial-gradient(120% 70% at 50% 0,#4a220a,transparent 70%),linear-gradient(#130e10,#0b0a0c)}
 @media (min-width:900px) and (max-width:1239px){body>nav .marca{background-size:148px auto,auto 92px;height:122px}#b-tema{font-size:.86rem!important;gap:10px!important;white-space:nowrap}}
 @media (min-width:900px) and (max-width:1239px){.p-heroe::before{background-position:0 22%}}
+/* Simulador */
+#sobres{--luz:#fbf8f5;--gris:#c4bbb3;--sol:#ffa52e;background:#0b0a0c}#sobres .pri{background:var(--naranja);box-shadow:0 8px 28px #ff7a0f59,inset 0 1px 0 #fff6}#sobres .pri:hover:not(:disabled){background:linear-gradient(180deg,#ffc052,#ff8a26)}
+.so-fondo::before{content:"";position:absolute;inset:0;z-index:1;background:radial-gradient(75% 48% at 50% 34%,#ff7a0f3d,#0000 72%)}
