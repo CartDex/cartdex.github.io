@@ -91,3 +91,7 @@ dialog::backdrop{background:#060507bf}
 .sello-ev{position:absolute;left:0;right:0;top:56%;padding:3px 4px;background:linear-gradient(90deg,#ffb02e,#ff8a00);color:#1a0d00;font:800 .68rem/1.35 Archivo;font-style:normal;text-align:center;text-transform:uppercase;letter-spacing:.02em;box-shadow:0 2px 8px #0008}.falta .sello-ev{opacity:.92}
 .foto .sello-ev{left:50%;right:auto;top:auto;bottom:34px;transform:translateX(-50%);width:max-content;max-width:90%;padding:5px 16px;border-radius:14px;font-size:.92rem}.es-ev{margin:10px 0 0;color:var(--suave);font-size:.92rem}.es-ev b{display:inline-block;margin-right:4px;padding:1px 9px;border-radius:9px;background:#ff9a1f;color:#1a0d00;font-size:.8rem}
 .foto .sello-ev{bottom:5px}@media (max-width:600px){.rejilla .sello-ev{font-size:.56rem;letter-spacing:0;padding-inline:1px}}
+
+/* -------- Sobre en el que sale la carta */
+.tira-p{display:flex;align-items:center;gap:12px;width:100%;height:auto;margin:8px 0 14px;padding:10px 12px;text-align:left;border-radius:16px}.tira-p img{width:52px;height:64px;object-fit:contain;background:#fff;border-radius:9px;padding:3px;flex:none}.tira-p svg{width:34px;flex:none}.tira-p span{flex:1;min-width:0}.tira-p b,.tira-p small{display:block}.tira-p small{color:var(--suave);font-weight:400}.tira-p strong{white-space:nowrap}
+.consigue h3{margin:16px 0 2px}.consigue p{margin:0}
