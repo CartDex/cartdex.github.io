@@ -63,7 +63,7 @@ guarda()
 D = json.load(open(os.path.join(AQUI, 'web/datos/cartas.json'), encoding='utf8'))
 falta = {}
 for c in D['cartas']:
-    nom, idioma = D['exps'][c[3]]
+    nom, idioma = D['exps'][c[3]][:2]
     if idioma == 'EN' or not c[8] or c[1] not in J['vars'] or str(c[8]) in J['imgs'] or not idioma and not c[9]: continue
     s = J['sin'].get(str(c[8]))
     if s and (s[0] > 5 or (datetime.date.today() - datetime.date.fromisoformat(s[1])).days < 7): continue

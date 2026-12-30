@@ -12,6 +12,9 @@ const NUM = /((?:OP|ST|EB|PRB)\d\d-\d{3}|\bP-\d{3})/;
 // Starter decks 1-4: mezclan preventa y edición normal, el precio no basta para deducir el idioma.
 // Expansiones que TCGplayer no tiene: el nombre sale de sus cajas y sobres en el catálogo de Cardmarket
 const SIN_TCG = { 6478: 'EB04: Egghead Crisis (Asia)', 5624: 'OP01: Romance Dawn (Pre-Errata)' };
+const PROMOS = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'promos.json'), 'utf8'));
+// Grupos de promos de Cardmarket cuyo idioma o tipo se conoce por su nombre: [idioma, grupo para eventos.js]
+const GRUPOS = { 5303: ['EN', ''], 5230: ['EN', ''], 5262: ['EN', ''], 6677: ['EN', 'tienda'], 6501: ['EN', 'demo'], 5510: ['JP', 'jp'], 5511: ['JP', 'jp'], 5598: ['JP', 'jpt'], 6625: ['', 'asia'], 6678: ['', 'asia'] };
 const FORZAR_EN = new Set([5237, 5238, 5239, 5240]);
 
 async function json(url) {
@@ -125,10 +128,14 @@ function clasificar({ nombre, rareza }) {
 // Cardmarket da de alta las cartas de un mismo pack seguidas; TCGplayer dice de qué pack es cada una.
 // Una tanda que coincide casi entera con un solo pack deja saber qué versión es cada carta.
 function packsPromo(expansiones, tcg) {
-  const packs = new Map();
+  const packs = new Map(), deTcg = new Map();
+  for (const s of tcg.values()) for (const c of s.cartas) deTcg.set(c.id, c);
   for (const s of tcg.values()) if (/PR|CS|RE$|ANN|PRE/.test(s.g.abbreviation) && !/^PRB/.test(s.g.abbreviation)) for (const c of s.cartas) {
-    const k = [...c.nombre.replace('[ST-23] - [ST-28]', 'ST23-ST28').replace('[ST-31] - [ST-36]', 'ST31-ST36').matchAll(/[([]([^)\]]*)[)\]]/g)].map(z => z[1]).filter(z => !/^\d+$|^(OP|ST|EB|P|PRB)\d*-\d+$|alternate art|^foil$|textured|stamped sig|^(Bentham|Daz\.Bonez|Gem|Mikita|Zala|Galdino|Marianne|Navy)$/i.test(z)).join(' · ');
+    const k = nomPack(c);
     if (k) { const q = packs.get(k) || packs.set(k, new Map()).get(k); q.set(c.num, [...(q.get(c.num) || []), c]); }
+  }
+  function nomPack(c) {
+    return [...c.nombre.replace('[ST-23] - [ST-28]', 'ST23-ST28').replace('[ST-31] - [ST-36]', 'ST31-ST36').matchAll(/[([]([^)\]]*)[)\]]/g)].map(z => z[1]).filter(z => !/^\d+$|^(OP|ST|EB|P|PRB)\d*-\d+$|alternate art|^foil$|textured|stamped sig|^(Bentham|Daz\.Bonez|Gem|Mikita|Zala|Galdino|Marianne|Navy)$/i.test(z)).join(' · ');
   }
   const tandas = [];
   for (const l of expansiones) {
@@ -157,6 +164,11 @@ function packsPromo(expansiones, tcg) {
     const o = t.q.get(c.num); if (o.length > 1 || t.l.filter(x => x.num === c.num).length > 1) continue;
     if (c.p > 0 && o[0].p > 0 && Math.abs(Math.log(c.p / o[0].p)) > 2) continue; // precios que no cuadran ni de lejos
     poner(c, o[0], t.k); hechas.add(c);
+  }
+  // Relación hecha a mano con las versiones de limitlesstcg.com, comprobada una a una por su precio (promos.json, 2026-12-30)
+  for (const c of expansiones.flat()) {
+    const m = PROMOS[c.id], t = m && deTcg.get(m[0]); if (!t || c.seguro && c.img === t.id) continue;
+    poner(c, t, nomPack(t) || m[1] || 'Promo'); hechas.add(c);
   }
   // Expansiones de Cardmarket que son de un solo tipo de evento: si solo hay una versión posible, es esa
   const TIPO = { 6684: ['Winner', /winner/i], 5312: ['Judge', /judge/i], 5262: ['Championship', /cs ?\d|championship|regional|treasure cup|3-on-3|finalist|top player/i] };
@@ -341,7 +353,7 @@ export async function actualizar() {
     sellados: Object.fromEntries(SELLADOS.map(i => [i, precio.get(i)]).filter(([, g]) => g).map(([i, g]) => [i, g.trend || g.avg30 || g.low || 0])),
     // Cajas, sobres y mazos: id, nombre, clase, idioma, código de la colección, tendencia, media 7d, imagen
     sell: sellado(cajas, precio, tcg, exps),
-    exps: lista.map(e => [e.nombre, e.idioma]),
+    exps: lista.map(e => GRUPOS[e.id] ? [e.nombre, ...GRUPOS[e.id]] : [e.nombre, e.idioma]),
     // id, número, nombre, expansión, tendencia, desde, media 7d, media 30d, imagen, imagen segura, versión, tipo de especial, acabado (N normal, F foil, G gold, FN las dos juntas)
     cartas: cartas.map(c => [c.id, c.num, c.nombre, idx.get(c.exp), c.g.trend || 0, c.g.low || 0, c.g.avg7 || 0, c.g.avg30 || 0, c.img || 0, c.seguro || 0, c.et || c.v || '', c.tipo || '', c.ac || ''])
   };

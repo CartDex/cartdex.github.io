@@ -53,7 +53,7 @@ const etiqueta = c => [c.version, c.version.includes(ACABADO[c.ac]) ? '' : ACABA
 const hermanas = c => cartas.filter(x => x.set === c.set && x.idioma === c.idioma && x.set !== 'Promos y especiales' && (c.tipo === 'don' ? x.tipo === 'don' && x.nombre === c.nombre : c.num && x.num === c.num && ['', 'foil'].includes(x.tipo) && ['', 'foil'].includes(c.tipo)) && x.ac);
 function cargar(d) {
   sellados = d.sellados || {}; exps = d.exps; fecha = d.fecha;
-  cartas = d.cartas.flatMap(([id, num, nombre, e, trend, low, m7, m30, img, seguro, version, tipo = '', ac = '']) => { const c = { id, num, nombre: nombre.replaceAll('""', '"'), set: exps[e][0], idioma: exps[e][1], trend, low, m7, m30, img, seguro, version, tipo, ac, precio: trend || m30 || low };
+  cartas = d.cartas.flatMap(([id, num, nombre, e, trend, low, m7, m30, img, seguro, version, tipo = '', ac = '']) => { const c = { id, num, nombre: nombre.replaceAll('""', '"'), set: exps[e][0], idioma: exps[e][1], grupo: exps[e][2] || '', trend, low, m7, m30, img, seguro, version, tipo, ac, precio: trend || m30 || low };
     // Normal y foil en un mismo producto de Cardmarket: se separan aquí; la foil lleva el id en negativo
     const l = ac === 'FN' ? [{ ...c, ac: 'N', junto: true }, { ...c, id: -id, ac: 'F', junto: true, tipo: tipo || 'foil' }] : [c];
     const ev = tipo === 'don' ? null : eventoDe(c); if (ev) for (const x of l) { x.ev = ev; if (!x.version) x.version = ev.sello; }
@@ -184,6 +184,7 @@ let dePack = new Map(), deQuien = null;
 const elPack = k => { if (deQuien !== productos) { deQuien = productos; dePack = new Map(); } if (!dePack.has(k)) dePack.set(k, k ? sobreDePack(k, [...productos.values()]) : null); return dePack.get(k); };
 function origen(c) {
   if (c.tipo === 'don' || !c.num) return null;
+  if (c.ev?.grupo) return { p: null, t: c.ev.ev === 'demo' ? 'Venía en un mazo de demostración de los que se dan en las tiendas. Búscala suelta.' : c.ev.ev === 'jp' ? 'Es una promo repartida en Japón y no se sabe de qué pack es. Búscala suelta.' : c.ev.ev === 'asia' ? 'Es una promo repartida en Asia y no se sabe de qué pack es. Búscala suelta.' : 'Es un premio de torneo. Búscala suelta.' };
   if (c.ev) { const p = elPack(c.ev.pack); return { p, t: p ? 'Busca este sobre o pack:' : c.ev.pack ? `Se repartió en ${c.ev.pack}. No tenemos su sobre en Sellado: búscala suelta.` : 'Es un premio de eventos oficiales y no se sabe de qué pack: búscala suelta.' }; }
   if (c.set === 'Promos y especiales') return { p: null, t: 'Es una promo: no sale en los sobres normales y no se sabe de qué pack es. Búscala suelta.' };
   const s = c.set.split(':')[0], clave = `${s}|${c.idioma}`; if (!c.idioma) return null; elPack('');
@@ -428,7 +429,7 @@ const esEvento = n => /Release Event|Pre-?Release/i.test(n);
 function albumes(idioma) {
   const m = new Map();
   // Las promos no dicen de qué colección o idioma son: se agrupan por su código y salen en los dos idiomas
-  const donde = c => c.ev ? 'ev-' + c.ev.ev : c.set !== 'Promos y especiales' ? c.set : c.num.startsWith('P-') ? 'Promos P (P-001, P-002…)' : `Promos de ${c.num.split('-')[0]}`;
+  const donde = c => c.ev ? 'ev-' + c.ev.ev : c.set !== 'Promos y especiales' ? c.set : c.num.startsWith('P-') ? 'Promos P (P-001, P-002…)' : 'Promos sin pack confirmado';
   for (const c of cartas) if ((c.idioma === idioma || !c.idioma) && c.num) { const s = donde(c); if (!m.has(s)) m.set(s, []); m.get(s).push(c); }
   return [...m].map(([nombre, l]) => nombre.startsWith('ev-') ? deEvento(nombre, l) : separar({ nombre, titulo: nomSet(nombre, idioma), l, k: nombre.startsWith('Promos') ? 4 : esEvento(nombre) ? 3 : clase(nombre) })).sort((a, b) => a.k - b.k || a.k === 3 && puesto(a.nombre) - puesto(b.nombre) || b.nombre.localeCompare(a.nombre, 'es', { numeric: true }));
 }
@@ -597,8 +598,8 @@ $('#v-coleccion').onclick = e => {
 function ponerIdioma(i) { idiomaPref = i; localStorage.setItem('op-idioma', i); segunIdioma(); pintarPortafolio(); pintarLote(); buscar(); idiomaMazos(); mazos.pintar(); }
 // La misma carta y versión en el otro idioma
 function gemela(c) {
-  if (!c.num || !c.idioma) return null; const p = x => (x.img === c.img ? 8 : 0) + (x.set === c.set ? 4 : codigoSet(x.set) === codigoSet(c.set) ? 3 : 0) + (x.ac === c.ac ? 1 : 0);
-  return porNum.get(c.num).filter(x => x.idioma && x.idioma !== c.idioma && (x.img === c.img || x.tipo === c.tipo && codigoSet(x.set) === codigoSet(c.set))).sort((a, b) => p(b) - p(a))[0];
+  if (!c.num || !c.idioma || c.set === 'Promos y especiales') return null; const p = x => (x.img === c.img ? 8 : 0) + (x.set === c.set ? 4 : codigoSet(x.set) === codigoSet(c.set) ? 3 : 0) + (x.ac === c.ac ? 1 : 0);
+  return porNum.get(c.num).filter(x => x.idioma && x.set !== 'Promos y especiales' && x.idioma !== c.idioma && (x.img === c.img || x.tipo === c.tipo && codigoSet(x.set) === codigoSet(c.set))).sort((a, b) => p(b) - p(a))[0];
 }
 // elegir: qué hacer con la versión pulsada (por defecto, abrir su ficha)
 function abrirNumero(num, elegir) {
@@ -1424,7 +1425,7 @@ function abrirDireccion() {
   if (v === 'coleccion' || v === 'dones' || v === 'especiales') {
     modo = v === 'coleccion' ? 'sets' : v; abierta = null; filtro = 'todas'; parte = 'base'; tipoVisto = acab = ''; $('#buscar-set').value = '';
     if (v === 'especiales' && TIPOS[x]) abierta = x;
-    if (v === 'coleccion' && x) { const i = jp ? 'JP' : 'EN'; let n = x; try { n = decodeURIComponent(x); } catch {} const a = albumes(i).find(y => y.nombre === n || codigoSet(y.nombre) === n.toUpperCase()); if (a) { if (idiomaPref !== i) ponerIdioma(i); abierta = a.nombre; } else avisar('No encuentro esa colección'); }
+    if (v === 'coleccion' && x) { let i = jp ? 'JP' : 'EN', n = x; try { n = decodeURIComponent(x); } catch {} const es = y => y.nombre === n || codigoSet(y.nombre) === n.toUpperCase(); let a = albumes(i).find(es); if (!a) a = albumes(i = jp ? 'EN' : 'JP').find(es); if (a) { if (idiomaPref !== i) ponerIdioma(i); abierta = a.nombre; } else avisar('No encuentro esa colección'); }
     pintarColeccion(); irA('coleccion'); return true;
   }
   if (v === 'prohibidas' || v === 'meta') { mazos.ver(v === 'meta' ? 'meta' : 'ban'); return true; }
