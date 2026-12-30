@@ -1,6 +1,7 @@
 // Pantalla «Empezar»: guía para quien no sabe nada. app.js le pasa sus herramientas en `x`.
 import { INICIO, SOBRE, PREGUNTAS, recomendar, pasos, GLOSARIO, PARTIDA, CHULETA } from './inicio.js';
 import { liderVale } from './simulador.js';
+import { copiasDe } from './inicios.js';
 const SENCILLO = 'op-sencillo';
 export const esSencillo = () => { try { return localStorage.getItem(SENCILLO) === '1'; } catch { return false; } };
 
@@ -45,7 +46,7 @@ export function iniciarEmpezar(x) {
       const l = m.lideres.includes(lider) ? lider : m.lideres[0], q = pasos(D, l, x.trae(m.cod), x.tengo(), x.barata), cartas = c => `<div class="rejilla mano">${c.map(([k, u]) => { const y = carta(k); return `<button data-id="${y?.id}"${y ? '' : ' disabled'}><span class="cromo">${y ? img(y, 200) : `<span class="vacia">${k}</span>`}<u>×${u}</u></span><b class="una">${esc(nom(k))}</b><small>${x.barata(k) ? eur(x.barata(k)) : 'Sin precio'}</small></button>`; }).join('')}</div>`;
       return `${elige}${m.lideres.length > 1 ? chips('lider', m.lideres.map(y => [y, esc(nom(y))]), l) : ''}${q ? `<p>El mazo de torneo de <b>${esc(nom(l))}</b> tiene ${q.total} cartas. Entre las que trae tu mazo de inicio y las que ya tienes guardadas, cuentas con unas <b>${q.ya}</b>.</p>
         ${q.pasos.slice(0, 5).map((p, i) => `<h3>Paso ${i + 1} <small>${eur(p.total)} · llegas a ${p.hasta} de ${q.total}</small></h3>${cartas(p.cartas)}`).join('') || '<p class="bien">Ya tienes casi todo lo que se compra barato.</p>'}${q.pasos.length > 5 ? `<p class="suave">Quedan ${q.pasos.length - 5} pasos más, con cartas que se notan menos.</p>` : ''}
-        ${q.caras.length ? `<details><summary>Las caras, para el final (${redondo(q.precioCaras)})</summary>${cartas(q.caras)}</details>` : ''}<p class="suave">No tengo el dato de cuántas copias trae de cada carta: antes de comprar, compara con tu mazo. Primero van las que más se juegan y menos cuestan.</p><button data-meta="${l}">Ver el mazo completo</button>`
+        ${q.caras.length ? `<details><summary>Las caras, para el final (${redondo(q.precioCaras)})</summary>${cartas(q.caras)}</details>` : ''}<p class="suave">${copiasDe(m.cod) ? 'Ya descuento las copias que trae tu mazo de inicio.' : 'No tengo el dato de cuántas copias trae de cada carta: antes de comprar, compara con tu mazo.'} Primero van las que más se juegan y menos cuestan.</p><button data-meta="${l}">Ver el mazo completo</button>`
         : `<p class="suave">No hay suficientes mazos de torneo con ${esc(nom(l))} para recomendarte mejoras. Prueba con otro.</p>`}`;
     },
     palabras: () => `<p>También puedes tocarlas cuando las veas subrayadas con puntos en CartDex.</p><label class="lupa">${ico('buscar')}<input type="search" data-busca placeholder="Buscar palabra" autocomplete="off" aria-label="Buscar palabra"></label><dl class="glos">${Object.entries(GLOSARIO).sort((a, b) => a[0].localeCompare(b[0], 'es')).map(([t, [d, , o = '']]) => `<div data-t="${esc(x.sinTildes(`${t} ${o}`))}"><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl>`,

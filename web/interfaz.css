@@ -70,3 +70,14 @@ dialog::backdrop{background:#060507bf}
 .codigo-r{margin:14px 0;padding:16px 10px;border-radius:14px;background:var(--alto);font:700 1.15rem/1.6 ui-monospace,Consolas,monospace;letter-spacing:.06em;text-align:center;overflow-wrap:anywhere;user-select:all}
 #acceso-olvido{margin-top:12px}#acceso-olvido summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--acento);font-weight:650}#acceso-olvido form{margin-top:10px}#fecha.vieja{color:var(--texto);font-weight:650}
 .adm-u>div:has(small){grid-template-columns:minmax(0,11em) 1fr 6em}.adm-u b:has(small){white-space:nowrap}.adm-u b small{color:var(--suave,#aaa);font-weight:500}
+
+/* -------- Mazos de inicio y cartas prohibidas */
+.sts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,158px),1fr));gap:12px;margin-top:14px}
+.sts button{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:12px;text-align:left;background:var(--panel);border-radius:18px;min-width:0;height:100%;justify-content:flex-start}
+.st-f{display:block;height:150px;border-radius:12px;background:#fff;overflow:hidden;padding:8px}.st-f img{display:block;width:100%;height:100%;object-fit:contain}
+.st-t{display:grid;gap:3px;min-width:0}.st-t em{font-style:normal;font-weight:800;font-size:.8rem;color:var(--acento)}.st-t b{line-height:1.2;overflow-wrap:anywhere}.st-t small{color:var(--suave);font-weight:500}.st-t small.sube{color:var(--sube,#22a35a)}
+.st-c{display:grid;grid-template-columns:auto 130px 1fr;gap:16px;align-items:center;margin-top:12px}.st-c .redondo{align-self:start}.st-c .st-f{height:170px}.st-c em{font-style:normal;font-weight:800;color:var(--acento)}.st-c h2{margin:2px 0 8px;overflow-wrap:anywhere}
+.st-ok{margin-top:12px;font-weight:600}
+.parejas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;margin-top:14px}.parejas>div{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;background:var(--panel);border-radius:18px;padding:12px}.parejas i{font-style:normal;font-weight:800;font-size:1.5rem;color:var(--acento)}
+.parejas button{display:block;min-width:0;padding:0;background:none;text-align:left;min-height:0}.parejas button b{display:block;font-size:.88rem;line-height:1.2;margin-top:7px;overflow-wrap:anywhere}.parejas button small{color:var(--suave)}
+@media (max-width:600px){.st-c{grid-template-columns:auto 1fr;gap:12px}.st-c>div{grid-column:1/-1}.st-c .st-f{height:190px}}

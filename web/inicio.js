@@ -48,11 +48,11 @@ export function recomendar(r, info) {
   }).filter(Boolean).sort((a, b) => b.n - a.n || a.precio - b.precio);
 }
 // Del mazo de inicio al mazo de torneo: compras de unos 10 €, primero lo que más se juega y menos cuesta.
-// Las copias exactas del mazo de inicio no se publican: de sus cartas solo se cuentan las que no trae.
+// trae: Map con las copias de cada carta o, si no se conocen, Set con las que lleva (se dan por completas).
 export function pasos(D, lider, trae, tengo, precio, tope = 10) {
   const M = metaDe(D, lider), T = ideal(D, lider); if (!M?.nl || !T || contar(T) < 45) return null;
   const falta = [], caras = []; let ya = 0;
-  for (const [n, k] of T) { const f = trae.has(n) ? 0 : Math.max(0, k - (tengo.get(n) || 0)), p = precio(n); ya += k - f; if (!f) continue; const u = M.uso[n]?.[0] || 0; (p > tope ? caras : falta).push({ n, k: f, p: p || 0, u }); }
+  for (const [n, k] of T) { const f = trae.get ? Math.max(0, k - Math.max(trae.get(n) || 0, tengo.get(n) || 0)) : trae.has(n) ? 0 : Math.max(0, k - (tengo.get(n) || 0)), p = precio(n); ya += k - f; if (!f) continue; const u = M.uso[n]?.[0] || 0; (p > tope ? caras : falta).push({ n, k: f, p: p || 0, u }); }
   falta.sort((a, b) => b.u / Math.sqrt(Math.max(b.p, .15)) - a.u / Math.sqrt(Math.max(a.p, .15))); const l = [];
   let act = null; for (const c of falta) for (let q = c.k; q > 0;) {
     if (!act || act.total + c.p > tope + 1e-9) l.push(act = { total: 0, cartas: [] }); const cabe = c.p ? Math.max(1, Math.floor((tope - act.total + 1e-9) / c.p)) : q, h = Math.min(q, cabe);

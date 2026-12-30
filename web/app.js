@@ -3,6 +3,8 @@ import { iniciarPanel } from './panel.js';
 import { ZONA, variantes, extraerCodigo } from './ocr.js';
 import { segura, posible, endereza } from './lector.js';
 import { iniciarMazos } from './mazos.js';
+import { copiasDe } from './inicios.js';
+import { corto } from './adornos.js';
 import { iniciarCombate } from './combate.js';
 import { empaquetar, desempaquetar } from './juego.js';
 import { iniciarEmpezar } from './empezar.js';
@@ -911,7 +913,10 @@ for (const s of ['#lista', '#resultados']) $(s).onclick = e => {
 $('#lista').onchange = e => { if ('notis' in e.target.dataset) return ponerNotis(e.target.checked); const m = e.target.dataset.marca; if (!m) return; e.target.checked ? fuera.delete(m) : fuera.add(m); const s = aCompartir(); for (const b of document.querySelectorAll('[data-compartir]')) b.disabled = !(s.t.length + s.b.length); };
 const ajustes = $('#ajustes');
 /* ---------- Mazos ---------- */
-const mazos = iniciarMazos({ jugarCon: id => { if (flujo) apagar(); combate.jugarCon(id); }, $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, preferida, paraCardmarket: (l, o) => colector.paraCardmarket(l, o), ficha, mostrar, comunes, irA, libre, muro: () => muro('mazos'), pedirCuenta: () => pedirCuenta(), lector, porNum: () => porNum, mis: () => mis, carta: id => porId.get(id), versiones: n => porNum.get(n), idioma: () => idiomaPref,
+const mazos = iniciarMazos({ jugarCon: id => { if (flujo) apagar(); combate.jugarCon(id); }, $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, preferida, paraCardmarket: (l, o) => colector.paraCardmarket(l, o), ficha, mostrar, comunes, irA, libre, muro: () => muro('mazos'), pedirCuenta: () => pedirCuenta(), lector, porNum: () => porNum, mis: () => mis, carta: id => porId.get(id), versiones: n => porNum.get(n), idioma: () => idiomaPref, sellados: () => [...productos.values()], nombreSet: s => corto(exps.find(e => e[0].startsWith(s + ':') && e[1] === 'EN')?.[0] || s),
+  meter: (k, id, n) => meter(k, { id, n, pagado: null, alta: Date.now(), nombre: porId.get(id).nombre, estado: '' }),
+  // La carta tal como sale en ese mazo de inicio; si Cardmarket no la separa, la más barata
+  deSet: (s, n) => { const l = (porNum.get(n) || []).filter(c => c.idioma === 'EN'), p = l.filter(c => c.set.startsWith(s + ':')); return [...(p.length ? p : l.filter(c => c.precio > 0))].sort((x, y) => !!x.tipo - !!y.tipo || (x.precio || 1e9) - (y.precio || 1e9))[0]?.id ?? (porNum.has(n) ? preferida(n) : null); },
   masBarata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), m = l.filter(c => c.idioma === idiomaPref), x = (m.length ? m : l).sort((a, b) => a.precio - b.precio)[0]; return x ? x.id : porNum.has(n) ? preferida(n) : null; } });
 /* ---------- Combate ---------- */
 const combate = iniciarCombate({ usa: k => uso.abre(k), fallo: () => avisarFallo(), $, esc, ico, avisar, foto, libre, datos: () => mazos.datos(), mis: () => mis, cuenta: () => cuenta, carta: (n, id) => { const c = id && porId.get(id); return c?.num === n && c.img ? c : porNum.has(n) ? porId.get(preferida(n)) : null; },
@@ -939,7 +944,7 @@ const abreSobres = () => { uso.abre('sobres'); if (flujo) apagar(); sobres.abrir
 $('#b-sobres').onclick = abreSobres; $('#reto-tira').addEventListener('click', e => { if (e.target.closest('[data-sobres]')) abreSobres(); });
 /* ---------- Guía para empezar ---------- */
 const empezar = iniciarEmpezar({ $, esc, ico, img, eur, irA, abrirCarta, avisar, sinTildes, hay: () => porId.size > 0, carta: n => { const l = porNum.get(n) || [], p = l.filter(c => c.idioma === 'EN' && c.img && c.precio > 0).sort((a, b) => a.precio - b.precio)[0]; return p || porId.get(preferida(n)); }, sellado: id => sellados[id] || 0,
-  trae: cod => new Set(cartas.filter(c => c.idioma === 'EN' && c.set.startsWith(cod + ':') && c.num).map(c => c.num)), tengo: () => { const m = new Map(); if (libre()) for (const k of mis.carteras) for (const y of k.cartas) { const n = porId.get(y.id)?.num; if (n) m.set(n, (m.get(n) || 0) + y.n); } return m; },
+  trae: cod => copiasDe(cod) || new Set(cartas.filter(c => c.idioma === 'EN' && c.set.startsWith(cod + ':') && c.num).map(c => c.num)), tengo: () => { const m = new Map(); if (libre()) for (const k of mis.carteras) for (const y of k.cartas) { const n = porId.get(y.id)?.num; if (n) m.set(n, (m.get(n) || 0) + y.n); } return m; },
   barata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), e = l.filter(c => c.idioma === 'EN'); return Math.min(...(e.length ? e : l).map(c => c.precio), Infinity) === Infinity ? 0 : Math.min(...(e.length ? e : l).map(c => c.precio)); },
   mazos: () => mazos.datos(), verMeta: l => mazos.verMeta(l), alCambiar: () => { if (vista === 'avisos' || vista === 'ventas') vista = 'todos'; pintarPortafolio(); mazos.pintar(); } });
 $('#b-empezar').onclick = $('#b-empezar2').onclick = () => empezar.abrir(); $('#b-guia').onclick = () => { $('#ajustes').close(); empezar.abrir(); };
@@ -998,7 +1003,7 @@ let version = '?'; if (self.caches) caches.keys().then(k => { version = k.filter
 const avisarFallo = iniciarFallo({ $, esc, avisar, config, contacto: config?.contacto, puede: uso.puede, version: () => version, ficha, mostrar, comunes, donde: () => { if (!$('#combate').hidden) return 'Combate'; const v = document.querySelector('main>section:not([hidden])')?.id.slice(2); return v === 'otra' ? $('#otra-t').textContent : SECCION[v] || v; } });
 iniciarInstalar({ $, ico, avisar });
 $('#b-avisar').onclick = () => { ajustes.close(); avisarFallo('i'); };
-const nuevo = iniciarNuevo({ esc, ico, ficha, mostrar, comunes, hay: k => k === 'codigo' ? !!config?.codigo : k === 'avisos' && !!config?.avisos?.url, ir: k => k === 'amigos' ? social?.invitar() : k === 'buzon' ? avisarFallo('i') : k === 'combate' ? combate.abrir() : k === 'sobres' ? abreSobres() : k === 'instalar' ? document.querySelector('#ajustes [data-instalar]').click() : k === 'mercado' ? abrirOtra(k) : irA(k) });
+const nuevo = iniciarNuevo({ esc, ico, ficha, mostrar, comunes, hay: k => k === 'codigo' ? !!config?.codigo : k === 'avisos' && !!config?.avisos?.url, ir: k => k === 'amigos' ? social?.invitar() : k === 'buzon' ? avisarFallo('i') : k === 'combate' ? combate.abrir() : k === 'sobres' ? abreSobres() : k === 'instalar' ? document.querySelector('#ajustes [data-instalar]').click() : k === 'mercado' ? abrirOtra(k) : k === 'inicios' ? mazos.ver('inicio') : k === 'prohibidas' ? mazos.ver('ban') : irA(k) });
 $('#b-nuevo').onclick = () => { ajustes.close(); nuevo.abrir(); };
 // Idioma de la app: se guarda en el dispositivo y se vuelve a cargar
 const marcarLengua = () => document.querySelectorAll('[data-lengua]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lengua === document.documentElement.lang));
@@ -1314,7 +1319,7 @@ setTimeout(() => { mercado?.mirar(); push.repasa(); }, 4000); setTimeout(() => s
 const otraVez = !!navigator.serviceWorker?.controller, luegoSw = f => otraVez ? f() : setTimeout(f, 9000);
 luegoSw(() => navigator.serviceWorker?.register('sw.js').catch(() => {}));
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'panel.js', 'misiones.js', 'interfaz.css', 'lector.js', 'ojo.js', 'nucleo.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'nuevo.js', 'qr.js', 'fallo.js', 'push.js', 'torneo.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'panel.js', 'misiones.js', 'interfaz.css', 'lector.js', 'ojo.js', 'nucleo.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'nuevo.js', 'qr.js', 'fallo.js', 'push.js', 'torneo.js', 'mazos.js', 'inicios.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); luegoSw(() => huellas().then(h => { huella = h; }, () => {}));
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();
