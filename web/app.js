@@ -1,3 +1,4 @@
+import { iniciarPanel } from './panel.js';
 import { ZONA, variantes, extraerCodigo } from './ocr.js';
 import { segura, posible, endereza } from './lector.js';
 import { iniciarMazos } from './mazos.js';
@@ -43,7 +44,7 @@ const etiqueta = c => [c.version, c.version.includes(ACABADO[c.ac]) ? '' : ACABA
 const hermanas = c => cartas.filter(x => x.set === c.set && x.idioma === c.idioma && x.set !== 'Promos y especiales' && (c.tipo === 'don' ? x.tipo === 'don' && x.nombre === c.nombre : c.num && x.num === c.num && ['', 'foil'].includes(x.tipo) && ['', 'foil'].includes(c.tipo)) && x.ac);
 function cargar(d) {
   sellados = d.sellados || {}; exps = d.exps; fecha = d.fecha;
-  cartas = d.cartas.flatMap(([id, num, nombre, e, trend, low, m7, m30, img, seguro, version, tipo = '', ac = '']) => { const c = { id, num, nombre, set: exps[e][0], idioma: exps[e][1], trend, low, m7, m30, img, seguro, version, tipo, ac, precio: trend || m30 || low };
+  cartas = d.cartas.flatMap(([id, num, nombre, e, trend, low, m7, m30, img, seguro, version, tipo = '', ac = '']) => { const c = { id, num, nombre: nombre.replaceAll('""', '"'), set: exps[e][0], idioma: exps[e][1], trend, low, m7, m30, img, seguro, version, tipo, ac, precio: trend || m30 || low };
     // Normal y foil en un mismo producto de Cardmarket: se separan aquí; la foil lleva el id en negativo
     const l = ac === 'FN' ? [{ ...c, ac: 'N', junto: true }, { ...c, id: -id, ac: 'F', junto: true, tipo: tipo || 'foil' }] : [c];
     for (const x of l) x.busca = sinTildes(`${nombre} ${num} ${ACABADO[x.ac] || ''} ${tipo === 'don' ? x.set : ''}`);
@@ -106,7 +107,7 @@ const cartera = id => mis.carteras.find(c => c.id === id) || mis.carteras[0];
 const enCartera = id => mis.carteras.reduce((s, c) => s + c.cartas.reduce((t, x) => t + (x.id === id ? x.n : 0), 0), 0);
 const poseidas = () => new Set([...mis.album, ...mis.carteras.flatMap(c => c.cartas.map(x => x.id)), ...mis.graduadas.map(x => x.id)]);
 function escribir() { if (!libre()) return; previo = JSON.stringify(mis); try { localStorage.setItem(CLAVE, previo); } catch { alert('El navegador no deja guardar datos. ¿Estás en modo incógnito?'); } }
-const pintar = () => { dejarAvisos(); colector.refresca(); mercado?.dibujar(); if (!$('#v-otra').hidden && paginaOtra === 'amigos') social?.pintar(); if (!$('#v-otra').hidden && paginaOtra === 'archivador') colector.pintarArchivador(); if (!$('#v-otra').hidden) metas.pintar(); pintarPortafolio(); pintarColeccion(); mazos.pintar(); perfil.pintar(); };
+const pintar = () => { dejarAvisos(); colector.refresca(); mercado?.dibujar(); if (!$('#v-otra').hidden && paginaOtra === 'amigos') social?.pintar(); if (!$('#v-otra').hidden && paginaOtra === 'archivador') colector.pintarArchivador(); if (!$('#v-otra').hidden) metas.pintar(); pintarPortafolio(); pintarColeccion(); mazos.pintar(); perfil.pintar(); panel.pintar(); };
 // Añade un lote a un portafolio; si ya había uno igual, se suman
 function meter(k, y) {
   const x = k.cartas.find(m => m.id === y.id && m.estado === y.estado); if (!x) return k.cartas.push(y);
@@ -880,7 +881,7 @@ function irA(v) {
   $('#v-perfil').hidden = v !== 'perfil'; v === 'perfil' ? $('#b-yo').setAttribute('aria-current', 'page') : $('#b-yo').removeAttribute('aria-current');
   if ((v === 'perfil' || v === 'otra') && !matchMedia('(min-width:900px)').matches) document.querySelector('nav [data-v=portafolio]').setAttribute('aria-current', 'page');
   $('#v-empezar').hidden = v !== 'empezar'; $('#v-otra').hidden = v !== 'otra'; if (v !== 'escanear' && flujo) apagar();
-  scrollTo(0, 0); if (v === 'mazos') mazos.pintar(); if (v === 'sellado') colector.tienda(); if (v === 'buscar') { buscar(); if (matchMedia('(hover:hover)').matches) $('#q').focus(); }
+  scrollTo(0, 0); if (v === 'inicio') panel.pintar(); if (v === 'mazos') mazos.pintar(); if (v === 'sellado') colector.tienda(); if (v === 'buscar') { buscar(); if (matchMedia('(hover:hover)').matches) $('#q').focus(); }
 }
 document.querySelector('nav').onclick = e => {
   const v = e.target.closest('[data-v]')?.dataset.v; if (!v) return;
@@ -923,12 +924,13 @@ const combate = iniciarCombate({ usa: k => uso.abre(k), fallo: () => avisarFallo
   apuntar: p => { if (!libre()) return false; const m = mis.mazos.find(z => z.m === p.m); mis.partidas.push({ v: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), m: m ? m.m : 'l' + p.l.toLowerCase().replace(/\W/g, ''), l: p.l, nombre: String(p.nombre || '').slice(0, 40), r: p.r, p: p.p, g: p.g, f: Date.now(), nota: '', o: p.o, ...(p.u && p.a && { u: p.u, a: p.a }) }); guardar(); return true; }, alias: () => libre() && mis.perfil.liga ? mis.perfil.alias : '',
   borrarMazo: id => { mis.mazos = mis.mazos.filter(m => m.m !== id); guardar('Mazo borrado'); }, apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '', pedirCuenta: (crear, luego) => pedirCuenta(luego, crear) });
 $('#b-mas-p').onclick = e => { const b = e.currentTarget, si = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', si); $('#mas-p').classList.toggle('todo', si); b.querySelector('b').textContent = si ? 'Menos' : 'Más'; b.querySelector('use').setAttribute('href', si ? '#i-menos' : '#i-mas'); };
-$('#b-combate').onclick = () => { uso.abre('combate'); if (flujo) apagar(); combate.abrir(); };
+$('#b-combate2').onclick = $('#b-combate').onclick = () => { uso.abre('combate'); if (flujo) apagar(); combate.abrir(); };
 /* ---------- Simulador de sobres: otra zona aparte ---------- */
 const sobres = iniciarSobres({ $, esc, ico, eur, fotoEn, repon, avisar, ficha, mostrar: () => mostrar(), comunes: e => comunes(e), cartas: () => cartas, carta: id => porId.get(id), productos: () => [...productos.values()], datos: () => mazos.datos(), mis: () => mis, guardar: () => guardar(), quien: libre, conCuenta: !!cuenta, esAdmin: () => cuenta?.quien ? cuenta.esAdmin() : Promise.resolve(false), reto: f => { let v = 0; try { v = leerRetos(JSON.parse(localStorage.getItem('op-retos')))[f] || 0; } catch { /* sin datos */ } return Math.max(v, libre() && mis.retos[f] || 0); },
   traer: x => social.traer(x), postal: d => postal.abrir(d), pedirCuenta: luego => pedirCuenta(luego), desea: id => { if (!libre()) return pedirCuenta(); if (mis.deseos.includes(id)) return avisar('Ya la tienes en Deseos'); mis.deseos.push(id); guardar('Añadida a tus deseos'); } });
 if (location.hash === '#sobres-prueba') { history.replaceState(null, '', location.pathname + '#sobres'); }
 $('#b-sobres').hidden = false;
+const panel = iniciarPanel({ $, esc, ico, eur, img, foto, curva, pct, signoPct, irA, dentro: () => !!cuenta?.quien || !cuenta, mis: () => mis, cartas: () => cartas, carta: id => porId.get(id), lider: n => porId.get(preferida(n)), total: () => valorDe(mis.carteras.flatMap(c => c.cartas)) + colector.total(), meta: () => mazos.datos(), abrir: id => abrirCarta(id), zona: z => z === 'sobres' ? abreSobres() : $('#b-combate').click() });
 const abreSobres = () => { uso.abre('sobres'); if (flujo) apagar(); sobres.abrir(); };
 $('#b-sobres').onclick = abreSobres; $('#reto-tira').addEventListener('click', e => { if (e.target.closest('[data-sobres]')) abreSobres(); });
 /* ---------- Guía para empezar ---------- */
@@ -971,20 +973,23 @@ navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'mens
 const idiomaMazos = () => { $('#maz-idioma').innerHTML = [['EN', 'Inglés'], ['JP', 'Japonés']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join(''); };
 $('#maz-idioma').onclick = e => { const i = e.target.dataset.idioma; if (i) { ponerIdioma(i); pintarColeccion(); } };
 idiomaMazos();
-// Aspecto: claro (de fábrica), oscuro o el del móvil
+// Aspecto: oscuro (de fábrica), claro o el del móvil
 const noche = matchMedia('(prefers-color-scheme:dark)');
 function ponerTema() {
-  const t = localStorage.getItem('op-tema') || 'claro', real = t === 'auto' ? noche.matches ? 'oscuro' : 'claro' : t;
-  document.documentElement.dataset.tema = real; document.querySelector('meta[name=theme-color]').content = real === 'oscuro' ? '#28537a' : '#bfe0f3';
+  const t = localStorage.getItem('op-tema') || 'oscuro', real = t === 'auto' ? noche.matches ? 'oscuro' : 'claro' : t;
+  document.documentElement.dataset.tema = real; document.querySelector('meta[name=theme-color]').content = real === 'oscuro' ? '#0b0a0c' : '#ffe9d2';
   for (const b of document.querySelectorAll('#tema button')) b.setAttribute('aria-pressed', b.dataset.tema === t);
 }
 $('#tema').onclick = e => { const t = e.target.dataset.tema; if (t) { localStorage.setItem('op-tema', t); ponerTema(); } };
 noche.addEventListener('change', ponerTema); ponerTema();
+$('#b-tema').onclick = () => { localStorage.setItem('op-tema', document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro'); ponerTema(); };
+// La barra de búsqueda de arriba (ordenador) lleva a Buscar con lo que se escribe
+{ const g = $('#busca-g'), i = g.querySelector('input'), va = () => { if (!i.value.trim()) return; const t = i.value; i.value = ''; irA('buscar'); $('#q').value = t; $('#q').focus(); buscar(); }; i.oninput = va; g.onsubmit = e => { e.preventDefault(); va(); }; }
 $('#b-ajustes').onclick = () => { ajustes.showModal(); $('#b-contar').checked = uso.activo(); const q = cuenta?.quien?.uid; if (q) cuenta.esAdmin().then(si => { $('#b-admin').hidden = !si || cuenta.quien?.uid !== q; if (si) admin.pendientes().then(n => { $('#admin-n').textContent = n ? n === 1 ? '1 mensaje en el buzón' : `${n} mensajes en el buzón` : ''; }, () => {}); }, () => {}); };
 $('#b-contar').onchange = e => uso.poner(e.target.checked);
 $('#b-admin').onclick = () => { ajustes.close(); abrirOtra('admin'); };
 ajustes.onclick = e => { if (e.target === ajustes || e.target.closest('[data-cerrar]')) ajustes.close(); };
-const SECCION = { escanear: 'Escanear', coleccion: 'Colección', portafolio: 'Portafolio', sellado: 'Sellado', mazos: 'Mazos', buscar: 'Buscar', perfil: 'Perfil', empezar: 'Empezar' };
+const SECCION = { inicio: 'Inicio', escanear: 'Escanear', coleccion: 'Colección', portafolio: 'Portafolio', sellado: 'Sellado', mazos: 'Mazos', buscar: 'Buscar', perfil: 'Perfil', empezar: 'Empezar' };
 let version = '?'; if (self.caches) caches.keys().then(k => { version = k.filter(x => /^op-\d+$/.test(x)).sort((a, b) => a.slice(3) - b.slice(3)).at(-1) || '?'; }).catch(() => {});
 const avisarFallo = iniciarFallo({ $, esc, avisar, config, contacto: config?.contacto, puede: uso.puede, version: () => version, ficha, mostrar, comunes, donde: () => { if (!$('#combate').hidden) return 'Combate'; const v = document.querySelector('main>section:not([hidden])')?.id.slice(2); return v === 'otra' ? $('#otra-t').textContent : SECCION[v] || v; } });
 iniciarInstalar({ $, ico, avisar });
@@ -1229,7 +1234,7 @@ document.addEventListener('error', e => { const i = e.target; if (i.tagName !== 
 $('#privacidad').hidden = !cuenta; ponerCuenta();
 
 // Con la sesión abierta, lo primero que se ve es tu portafolio
-if (cuenta?.quien && (!location.hash || location.hash === '#')) irA('portafolio');
+if (cuenta?.quien && (!location.hash || location.hash === '#')) irA('inicio');
 try {
   const r = await fetch('datos/cartas.json'); if (!r.ok) throw new Error('error ' + r.status); cargar(await r.json());
   yaHay(); $('#fecha').textContent = `Precios de Cardmarket del ${new Date(fecha.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')).toLocaleDateString('es-ES', { dateStyle: 'long' })}.`;
@@ -1271,7 +1276,7 @@ setTimeout(() => { mercado?.mirar(); push.repasa(); }, 4000); setTimeout(() => s
 const otraVez = !!navigator.serviceWorker?.controller, luegoSw = f => otraVez ? f() : setTimeout(f, 9000);
 luegoSw(() => navigator.serviceWorker?.register('sw.js').catch(() => {}));
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'lector.js', 'ojo.js', 'nucleo.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'nuevo.js', 'qr.js', 'fallo.js', 'push.js', 'torneo.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'panel.js', 'interfaz.css', 'lector.js', 'ojo.js', 'nucleo.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'nuevo.js', 'qr.js', 'fallo.js', 'push.js', 'torneo.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); luegoSw(() => huellas().then(h => { huella = h; }, () => {}));
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();
@@ -1281,7 +1286,7 @@ document.addEventListener('visibilitychange', hayNueva); setInterval(hayNueva, 3
 
 /* ---------- Botón «atrás» del móvil ---------- */
 // Cada paso hacia dentro (otra sección, una pantalla con «Volver») deja una entrada en el historial, para que «atrás» deshaga un paso y no cierre la app
-const INVITADO = matchMedia('(min-width:900px)').matches ? 'coleccion' : 'escanear', casa = () => cuenta?.quien ? 'portafolio' : INVITADO, seccion = () => document.querySelector('main>section:not([hidden])'), enCombate = () => !$('#combate').hidden || !$('#sobres').hidden;
+const casa = () => 'inicio', seccion = () => document.querySelector('main>section:not([hidden])'), enCombate = () => !$('#combate').hidden || !$('#sobres').hidden;
 const volverDe = () => [...seccion().querySelectorAll('[data-volver]')].find(b => b.offsetParent), hondo = () => (seccion().id !== 'v-' + casa() ? 1 : 0) + (volverDe() ? 1 : 0), paso = () => history.state?.p || 0;
 let callado = 0, revisa = 0;
 function cuadrar() { if (enCombate() || history.state?.combate || history.state?.sobres || callado) return; const h = hondo(), p = paso(); if (h < p) { callado = 1; history.go(h - p); setTimeout(() => { callado = 0; }, 400); } else for (let i = p + 1; i <= h; i++) history.pushState({ p: i }, ''); }
@@ -1298,4 +1303,4 @@ document.addEventListener('touchstart', e => { const c = e.target.closest?.('dia
 document.addEventListener('touchmove', e => { if (!tira) return; tira.m = Math.max(0, e.touches[0].clientY - tira.y); tira.d.style.transform = `translateY(${tira.m}px)`; }, { passive: true });
 for (const n of ['touchend', 'touchcancel']) document.addEventListener(n, () => { if (!tira) return; const { d, m } = tira; tira = null; d.style.transform = ''; if (n === 'touchend' && m > 110) d.close(); });
 // Lo que se tocó en la portada antes de que la app estuviera lista
-if (window.opPulsa) dePortada(window.opPulsa); window.opPulsa = null;
+if (window.opPulsa) dePortada(window.opPulsa); else if (window.opNav) irA(window.opNav); window.opPulsa = window.opNav = null;

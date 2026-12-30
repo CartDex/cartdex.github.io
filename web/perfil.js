@@ -8,7 +8,7 @@ const COLORES = { mar: ['Mar', '#1b7fc0', '#0b3a66'], fuego: ['Fuego', '#e0523a'
 const de = (o, k) => typeof k === 'string' && Object.hasOwn(o, k) ? k : '';
 const COD = /^([A-Z]{2,3}\d\d|P)-\d{3}$/, texto = (t, n) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n), entero = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
 export function leerPerfil(p) {
-  return { nombre: texto(p?.nombre, 24), lema: texto(p?.lema, 120), color: Object.hasOwn(COLORES, p?.color) ? p.color : 'mar', cara: Number.isInteger(p?.cara) ? p.cara : 0,
+  return { nombre: texto(p?.nombre, 24), lema: texto(p?.lema, 120), color: Object.hasOwn(COLORES, p?.color) ? p.color : 'oro', cara: Number.isInteger(p?.cara) ? p.cara : 0,
     vitrina: [...new Set((Array.isArray(p?.vitrina) ? p.vitrina : []).filter(Number.isInteger))].slice(0, TOPE), mazo: typeof p?.mazo === 'string' && /^[a-z0-9]{6,24}$/.test(p.mazo) ? p.mazo : '', valor: p?.valor ? 1 : 0,
     banner: de(BANNERS, p?.banner), marco: de(MARCOS, p?.marco), fondo: de(FONDOS, p?.fondo), titulo: typeof p?.titulo === 'string' && /^[\w-]{1,24}$/.test(p.titulo) ? p.titulo : '', arte: Number.isInteger(p?.arte) ? p.arte : 0,
     iCara: leerImagen(p?.iCara, 'iCara'), iBanner: leerImagen(p?.iBanner, 'iBanner'), iFondo: leerImagen(p?.iFondo, 'iFondo'), pag: p?.pag === 'color' || p?.pag === 'imagen' ? p.pag : '', fonT: p?.fonT ? 1 : 0,

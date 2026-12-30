@@ -1,4 +1,4 @@
 { "name": "CartDex TCG", "short_name": "CartDex TCG", "description": "Escáner, colección y portafolio de cartas con precios de Cardmarket", "id": "/", "lang": "es", "dir": "ltr", "start_url": "./", "scope": "./", "display": "standalone",
-  "background_color": "#dcedf7", "theme_color": "#bfe0f3", "categories": ["entertainment", "utilities", "games"],
+  "background_color": "#0b0a0c", "theme_color": "#0b0a0c", "categories": ["entertainment", "utilities", "games"],
   "icons": [{ "src": "icono-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icono-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }],
   "shortcuts": [{ "name": "Escanear una carta", "short_name": "Escanear", "url": "./#escanear", "icons": [{ "src": "icono-192.png", "sizes": "192x192" }] }, { "name": "Mi portafolio", "short_name": "Portafolio", "url": "./#portafolio", "icons": [{ "src": "icono-192.png", "sizes": "192x192" }] }, { "name": "Combate", "url": "./#combate", "icons": [{ "src": "icono-192.png", "sizes": "192x192" }] }] }
