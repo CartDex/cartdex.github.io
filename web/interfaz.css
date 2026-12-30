@@ -58,3 +58,4 @@ dialog::backdrop{background:#060507bf}
 .cz-pest{background:linear-gradient(#1a1216,#1a1216f0)}.cz-hoja:not(.trig){background:linear-gradient(#2a1c14,#141014)}.cz-dados>div{background:linear-gradient(#2a1c14,#110d10);box-shadow:inset 0 0 0 1px #ff941a66,0 20px 60px #000a}
 .cz-modo.ia{background:radial-gradient(120% 120% at 100% 0,#8a3c06,#0000 65%),#1c1417;box-shadow:inset 0 0 0 1px #ff941a59}.cz-modo.priv{background:radial-gradient(120% 120% at 100% 0,#7a1f16,#0000 65%),#1c1417;box-shadow:inset 0 0 0 1px #ff6a4a59}.cz-modo.torneo{background:radial-gradient(120% 120% at 100% 0,#6b4a08,#0000 65%),#1c1417;box-shadow:inset 0 0 0 1px #ffc23c4d}
 #combate{background:radial-gradient(120% 70% at 50% 0,#4a220a,transparent 70%),linear-gradient(#130e10,#0b0a0c)}
+@media (min-width:900px) and (max-width:1239px){body>nav .marca{background-size:148px auto,auto 92px;height:122px}#b-tema{font-size:.86rem!important;gap:10px!important;white-space:nowrap}}
