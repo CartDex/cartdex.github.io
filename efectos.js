@@ -13,14 +13,15 @@ export function limpiar(t) {
 // Frases con el mismo sentido escritas de otra forma: se pasan a la que ya se entiende
 const mayus = t => t[0].toUpperCase() + t.slice(1);
 export function igualar(t) {
-  return t.replace(/\b(Dr|Ms|Mr|St)\. ?(?=\w)/g, '$1 ').replace(/^.*(?:features the errata|Please Note:).*$/gim, '').replace(/([a-z])-(\d{4})/g, '$1 -$2').replace(/the rest a the/g, 'the rest at the').replace(/ in any order of the owner's choosing/gi, '').replace(/DON!! Card/g, 'DON!! card').replace(/from your, DON/g, 'from your DON').replace(/Set your\s+Leader/g, 'Set your Leader')
+  return t.replace(/\btour opponent/g, 'your opponent').replace(/K\.O'd/g, "K.O.'d").replace(/Life Cards/g, 'Life cards').replace(/^\s*Trigger (?=Play this card)/gm, '[Trigger] ').replace(/(\d) ?\n ?(?=cards?\b)/g, '$1 ').replace(/(\d+) or (more|less) power/g, '$1 power or $2').replace(/\[This Character gains/g, 'This Character gains').replace(/\b1 cards\b/g, '1 card').replace(/(\d+) or less life from/g, '$1 or less from').replace(/\[Usopp from/g, '[Usopp] from').replace(/Draw (\d) cards? if (you have [^.]+)\./gi, (_, n, c) => `If ${c}, draw ${n} card${n > 1 ? 's' : ''}.`).replace(/(If you have [^.,]+?) on your field,/g, (m, a) => /DON!!/.test(a) ? m : a + ',').replace(/draw up to (\d) cards/g, 'draw $1 cards')
+    .replace(/\b(Dr|Ms|Mr|St)\. ?(?=\w)/g, '$1 ').replace(/^.*(?:features the errata|Please Note:).*$/gim, '').replace(/([a-z])-(\d{4})/g, '$1 -$2').replace(/the rest a the/g, 'the rest at the').replace(/ in any order of the owner's choosing/gi, '').replace(/DON!! Card/g, 'DON!! card').replace(/from your, DON/g, 'from your DON').replace(/Set your\s+Leader/g, 'Set your Leader')
     .replace(/:\s*\n\s*(?=[A-Z])/g, ': ').replace(/Life cards; /g, 'Life cards, ').replace(/Piratess/g, 'Pirates').replace(/cost (\d+) or less/g, 'cost of $1 or less').replace(/cost of of/g, 'cost of').replace(/(\d+) cost Characters/g, 'Characters with a cost of $1')
     .replace(/, add it to your hand and place the rest/gi, ' and add it to your hand. Then, place the rest').replace(/gains Rush\b/g, 'gains [Rush]').replace(/they trash (\d+ cards? from their hand)/gi, 'your opponent trashes $1').replace(/your opponent must place/gi, m => m[0] + 'our opponent places').replace(/ and have (\d+)/g, ' and you have $1').replace(/you can discard/gi, 'you may trash')
     .replace(/(rest this (?:card|Stage|Character|Leader)) and (\d+) of your/gi, '$1 and rest $2 of your').replace(/If you have an? (.+?) that would be/g, 'If your $1 would be')
     .replace(/, add them to your hand and place the rest|and add (?:it|them) to your hand, then place the rest/gi, ' and add it to your hand. Then, place the rest').replace(/(more|"|\}) (?=give this (?:Character|card))/g, '$1, ').replace(/give (-\d+ power) (during this turn|during this battle) to (up to [^.]+)/gi, 'give $3 $1 $2').replace(/The Character played (?:with|by) this effect/gi, 'That Character').replace(/When you only have (.+?), Up/g, 'If you only have $1, up').replace(/with a Trigger\b/g, 'with a [Trigger]').replace(/this card's (Main|Counter) effect/g, "this card's [$1] effect")
     .replace(/'(Slash|Strike|Ranged|Special|Wisdom)' attribute/g, '($1) attribute').replace(/(in your hand) and a Character/g, '$1 and you have a Character').replace(/rest your Leader or 1 of your Stage cards/gi, 'rest 1 of your Leader or Stage cards').replace(/^K\.O up/gm, 'K.O. up').replace(/^Ad up/gm, 'Add up').replace(/at the top or bottom of your opponent's Life cards/g, "to the top or bottom of the owner's Life cards").replace(/Place (up to 1 of your opponent's [^.]+?) to the top/g, 'Add $1 to the top').replace(/opponent's Leader and all of their Characters/g, "opponent's Leader and all of your opponent's Characters").replace(/this Characters gains/g, 'this Character gains').replace(/"Big\s+Mom/g, '"Big Mom').replace(/to the bottom of the owner's deck/g, "at the bottom of the owner's deck").replace(/Return (up to [^.]+? at the bottom)/g, 'Place $1').replace(/from your hand:(?=[A-Z])/g, 'from your hand: ')
     .replace(/(^|\s)K\.O up/g, '$1K.O. up').replace(/(^|\s)Ad up/g, '$1Add up').replace(/Draw a card\b(?! for)/g, 'Draw 1 card').replace(/You can trash/g, 'You may trash').replace(/chooses 1 card from their hand and trashes it/g, 'trashes 1 card from their hand').replace(/1 card from their Life area to their hand/g, '1 card from the top of their Life cards to their hand').replace(/up to 1-rested/g, 'up to 1 rested').replace(/Character-gains/g, 'Character gains').replace(/, they place (\d)/g, ', your opponent places $1').replace(/, and this Character was played/g, ' and this Character was played').replace(/this Character has played on/g, 'this Character was played on')
-    .replace(/your opponent has more DON!! cards on their field than you/g, 'the number of DON!! cards on your field is at least 1 less than the number on').replace(/would be removed from the field by your opponent's effect or K\.O\.'d, trash/g, "would be removed from the field by your opponent's effect, you may trash").replace(/you may trash this Character and draw 1 card instead/g, 'you may trash this Character instead').replace(/This Character gains (\[[^\]]+\]) if (you have [^.]+)\./g, 'If $2, this Character gains $1.').replace(/^<You may/gm, 'You may').replace(/<\/strong/g, '').replace(/^\[This Character/gm, 'This Character').replace(/fron from/g, 'from').replace(/Play-up/g, 'Play up')
+    .replace(/your opponent has more DON!! cards on their field than you/g, 'the number of DON!! cards on your field is at least 1 less than the number on').replace(/This Character gains (\[[^\]]+\]) if (you have [^.]+)\./g, 'If $2, this Character gains $1.').replace(/^<You may/gm, 'You may').replace(/<\/strong/g, '').replace(/^\[This Character/gm, 'This Character').replace(/fron from/g, 'from').replace(/Play-up/g, 'Play up')
     .replace(/that is either (\[[^\]]+\]) or has the (\(\w+\)) attribute from your hand/g, 'or up to 1 $1 or up to 1 $2 attribute Character card from your hand')
     .replace(/This effect can be activated at the start of your turn\.\s*/gi, '[Start of Your Turn] ').replace(/This effect can be activated when (.+?)\.\s+(?=[A-Z])/gi, 'When $1, ')
     .replace(/Select (up to 1 [^.]+?)\. If the selected (?:Character|card) attacks during this turn, your opponent cannot activate \[Blocker\]/gi, (_, a) => mayus(a) + ' gains [Unblockable] during this turn').replace(/Select (up to 1 [^.]+?) and that (?:card|Character) gains/gi, (_, a) => mayus(a) + ' gains')
@@ -255,7 +256,7 @@ export function habilidades(texto) {
     const k = [], a = {}; let r = x; while (m = r.match(/^\s*\/?\s*\[([^\]]+)\]/)) { const e = m[1].trim().toLowerCase().replace(/\s+/g, ' '); if (TIEMPO[e]) k.push(TIEMPO[e]); else if (CLAVE[e]) kw.push(CLAVE[e]); else if (e === 'once per turn') a.una = 1; else if (e === 'your turn') a.tu = 1; else if (e === "opponent's turn") a.tu = 0; else if (/^don!! ?x ?\d+$/.test(e)) a.don = +e.match(/\d+/)[0]; else break; r = r.slice(m[0].length); }
     r = r.trim().replace(/^[:/]\s*/, ''); if (!r || r === '.') continue; if (/^Under the rules|^Also treat this card's name|^According to the rules|any number of this card/i.test(r)) { const n = r.match(/DON!! deck (?:consists of|has|is) (\d+)/i); if (n) ab.push({ k: ['regla'], donMax: +n[1], l: [] }); else if (/at the start of the game/.test(r)) mano = 1; const al = r.match(/treat this card's name as (.+?) according/i); if (al) ab.push({ k: ['regla'], alias: lista(al[1]), l: [] }); continue; }
     if (!k.length && (m = r.match(/^If (your Leader .+?) and (this Character would be [\s\S]+)$/i))) { const c = condicion(m[1]); if (c) { a.si = c; r = 'If ' + m[2]; } }
-    if (!k.length && (m = r.match(/^If (this Character|(?:one of )?your (.+?)|(.+?)) would be (?:K\.O\.'d|removed from the field)( in battle)?(?: or K\.O\.'d)?(?: by your opponent(?:'s (?:Character's )?effects?)?| by an effect)?, you may (.+?) instead\.?$/i))) { m[2] = m[2] && m[2].replace(/^(?=[^\d])/, 'your '); const f = m[2] ? quien(m[2]) : m[3] ? quien(m[3]) : null, cs = costes(m[5]); if (cs && (f || /^this/i.test(m[1]))) { ab.push({ k: ['salvar'], ...a, c: cs, ...(f && { f: { ...f, q: 'y' } }), ...(/in battle/.test(r) && { s: 'b' }), ...(/effect/.test(r.split(', you may')[0]) && { s: 'e' }), l: [] }); continue; } }
+    if (!k.length && (m = r.match(/^If (this Character|(?:one of )?your (.+?)|(.+?)) would be (?:K\.O\.'d|removed from the field)( in battle)?(?: or K\.O\.'d)?(?: by your opponent(?:'s (?:Character's )?effects?)?| by an effect)?, you may (.+?) instead\.?$/i))) { m[2] = m[2] && m[2].replace(/^(?=[^\d])/, 'your '); const f = m[2] ? quien(m[2]) : m[3] ? quien(m[3]) : null, roba = m[5].match(/ and draw (\d+) cards?$/i), cs = costes(roba ? m[5].slice(0, roba.index) : m[5]); if (cs && (f || /^this/i.test(m[1]))) { ab.push({ k: ['salvar'], ...a, c: cs, ...(f && { f: { ...f, q: 'y' } }), ...(/in battle/.test(r) && { s: 'b' }), ...(/effect/.test(r.split(', you may')[0]) && { s: 'e' }), l: roba ? [{ o: 'robar', n: +roba[1] }] : [] }); continue; } }
     // Cartas que cambian lo que cuestan o su counter mientras están en la mano
     if (!k.length) { const con = x => x ? condicion(x) : [], mete = (cs, o) => { if (!cs) return 0; ab.push({ ...a, ...o, ...(cs.length && { si: cs }), l: [] }); return 1; }; let ok = 0, f;
       if (m = r.match(/^If (.+?), give this card in your hand -?(\d+) cost\.?$/i)) ok = mete(con(m[1]), { k: ['mano'], n: -m[2] }); else if ((m = r.match(/^(?:If (.+?), )?the cost of playing (.+?) from your hand will be reduced by (\d+)\.?$/i)) && (f = manoDe(m[2]))) ok = mete(con(m[1]), { k: ['manoDe'], f, n: -m[3] });
@@ -281,7 +282,7 @@ export function habilidades(texto) {
   return { kw: [...new Set(kw)], ab, m: mano };
 }
 // Líderes muy jugados con efectos que no se parecen a los de nadie más
-const Y1 = { q: 'y', z: 'C', n: 1 }, R1 = { o: 'robar', n: 1 }, D1 = { o: 'donMas', n: 1 };
+const Y1 = { q: 'y', z: 'C', n: 1 }, R1 = { o: 'robar', n: 1 }, D1 = { o: 'donMas', n: 1 }, R1C = { q: 'r', z: 'C', n: 1, h: 1 }, TIRA1 = { o: 'descartar', f: { n: 1, z: 'X' } }, TIRAES = { o: 'tiraPoder', f: { n: 99, z: 'X', alt: [{ z: 'E' }, { z: 'S' }] } };
 const PROPIAS = {
   'OP12-020': [{ k: ['act'], don: 3, una: 1, si: [{ k: 'peleo' }], l: [{ o: 'activarme' }, { o: 'clave', yo: 1, k: 'noataca7', d: 't' }] }],
   'OP18-021': [{ k: ['counterDe'], f: { z: 'S' }, n: 3, l: [] }, { k: ['act'], una: 1, c: [{ o: 'donMenos', n: 1 }], l: [{ o: 'jugar', f: { n: 1, h: 1, z: 'S', ca: 5 }, de: 'm' }] }],
@@ -304,6 +305,111 @@ const PROPIAS = {
   'ST37-001': [{ k: ['atacar'], l: [{ o: 'robar', n: 2 }, { o: 'manoHasta', n: 7 }] }],
   'OP05-119': [{ k: ['jugar'], c: [{ o: 'donMenos', n: 10 }], l: [{ o: 'fondo', l: [{ q: 'y', z: 'C', n: 99, otro: 1 }] }, { o: 'turnoExtra' }] }, { k: ['act'], una: 1, c: [{ o: 'girarDon', n: 1 }], l: [D1] }],
   'EB01-061': [{ k: ['jugar'], l: [D1] }, { k: ['atacar'], l: [{ o: 'copiaPoder', f: { q: 'r', z: 'C', n: 1, h: 1 } }] }],
+  /* Líderes y cartas de torneo hechos a mano (30-12-2026) */
+  'EB06-001': [{ k: ['act'], c: [{ o: 'girarDon', n: 1 }], l: [{ o: 'si', c: [{ k: 'hay', f: { q: 'y', z: 'C', n: 1, dif: 1, t: ['East Blue'], t2: ['Straw Hat Crew'] }, i: 5 }], l: [{ o: 'baseRival' }] }] }],
+  'EB03-001': [{ k: ['salvar'], una: 1, c: [TIRA1], f: { q: 'y', cb: 1, ci: 4, z: 'C', n: 1 }, l: [] }, { k: ['act'], c: [{ o: 'girarme' }], l: [{ o: 'poder', l: [R1C], n: -2, d: 't' }, { o: 'clave', k: 'prisa', d: 't', l: [{ ...Y1, h: 1, sinK: 'atacar' }] }] }],
+  'OP17-020': [{ k: ['act'], una: 1, c: [{ o: 'cUno', ops: [[{ o: 'girarDon', n: 1 }], [TIRA1]] }], l: [{ o: 'dormir', l: [{ ...R1C, e: 'g' }] }] }],
+  'OP12-040': [{ k: ['alTirarMano'], por: { q: 'y', t: ['Navy'], z: 'X', n: 1 }, l: [R1] }],
+  'OP16-079': [{ k: ['alBajar'], f: { ...Y1, t: ['Land of Wano'] }, de: 'basura', l: [{ o: 'clave', k: 'prisa', d: 't', l: [{ ref: 1 }] }] }],
+  'OP15-002': [{ k: ['atacar', 'rival'], l: [TIRAES] }, { k: ['act'], una: 1, si: [{ k: 'evento', i: 3 }], l: [R1] }],
+  'OP03-001': [{ k: ['alAtaqueL'], f: { q: 'y', z: 'L', n: 1 }, l: [TIRAES] }],
+  'OP15-022': [{ k: ['regla'], mazoFin: 1, l: [] }, { k: ['act'], una: 1, l: [{ o: 'moler', n: 4 }, { o: 'si', c: [{ k: 'mazo', a: 0 }], l: [{ o: 'enderezar', l: [{ ...Y1, h: 1 }] }] }] }],
+  'OP14-060': [{ k: ['rival'], una: 1, c: [{ o: 'donMenos', n: 1 }], l: [{ o: 'desvia', f: { q: 'y', z: 'LC', n: 1, alt: [{ z: 'L' }, { z: 'C', t: ['Donquixote Pirates'] }] } }] }],
+  'OP14-079': [{ k: ['regla'], noQuita: 1, l: [] }, { k: ['act'], una: 1, c: [{ o: 'koC', f: { ...Y1, ti: ['Baroque Works'] } }], l: [{ o: 'coste', l: [R1C], n: -10, d: 't' }, { o: 'quiza', l: [{ o: 'moler', n: 2 }] }] }],
+  'OP13-003': [{ k: ['regla'], donLider: 1, l: [] }, { k: ['cont'], l: [{ o: 'si', c: [{ k: 'donY', a: 9 }], l: [{ o: 'poder', yo: 1, n: -2 }] }] }],
+  'ST22-001': [{ k: ['act'], una: 1, l: [{ o: 'manoArriba', f: { n: 1, z: 'X', ti: ['Whitebeard Pirates'] } }] }],
+  'EB01-001': [{ k: ['counterDe'], f: { z: 'C', sc: 1, t: ['Land of Wano'] }, n: 1, l: [] }, { k: ['atacar'], don: 1, si: [{ k: 'hay', f: { ...Y1, ci: 5, t: ['Land of Wano'] }, i: 1 }], l: [{ o: 'poder', yo: 1, n: 1, d: 'i' }] }],
+  'OP05-001': [{ k: ['salvar'], don: 1, tu: 0, una: 1, f: { ...Y1, pi: 5 }, c: [{ o: 'poderEse', n: -1 }], l: [] }],
+  'OP05-060': [{ k: ['act'], una: 1, c: [{ o: 'vidaMano', n: 1 }], l: [{ o: 'si', c: [{ k: 'o', l: [[{ k: 'donY', a: 0 }], [{ k: 'donY', i: 3 }]] }], l: [D1] }] }],
+  'OP05-098': [{ k: ['alVida'], de: 'y', tu: 0, una: 1, si: [{ k: 'vidaY', a: 0 }], l: [{ o: 'vidaMas', n: 1 }, { o: 'descartar', n: 1, f: { n: 1, z: 'X' } }] }],
+  'OP06-021': [{ k: ['act'], una: 1, l: [{ o: 'elige', ops: [[{ o: 'girar', l: [{ ...R1C, ca: 4 }] }], [{ o: 'coste', l: [R1C], n: -1, d: 't' }]] }] }],
+  'OP06-080': [{ k: ['atacar'], don: 1, c: [{ o: 'girarDon', n: 2 }, TIRA1], l: [{ o: 'moler', n: 2 }, { o: 'jugar', f: { n: 1, h: 1, z: 'C', t: ['Thriller Bark Pirates'], ca: 4 }, de: 'b' }] }],
+  'OP07-001': [{ k: ['act'], una: 1, si: [{ k: 'donDado', i: 1 }], l: [{ o: 'donMueve', n: 2, f: Y1 }] }],
+  'OP07-038': [{ k: ['alQuito'], tu: 1, una: 1, si: [{ k: 'manoY', a: 5 }], l: [R1] }],
+  'OP07-059': [{ k: ['atacar'], c: [{ o: 'donMenos', n: 3 }], l: [{ o: 'si', c: [{ k: 'hay', f: { ...Y1, t: ['Foxy Pirates'] }, i: 3 }], l: [{ o: 'dormir', l: [{ q: 'r', z: 'L', e: 'g', n: 99 }, { ...R1C, e: 'g' }] }] }] }],
+  'OP07-097': [{ k: ['cont'], l: [{ o: 'clave', yo: 1, k: 'noataca' }] }, { k: ['act'], una: 1, c: [{ o: 'girarDon', n: 1 }], l: [{ o: 'elige', ops: [[{ o: 'jugar', f: { n: 1, h: 1, z: 'X', t: ['Egghead'], ca: 5 }, de: 'm' }], [{ o: 'manoVida', v: 1, f: { n: 1, h: 1, z: 'X', t: ['Egghead'], ca: 5 } }]] }] }],
+  'OP08-098': [{ k: ['atacar'], don: 1, l: [{ o: 'jugar', f: { n: 1, h: 1, z: 'C', t: ['Shandian Warrior'], cd: 'donY' }, de: 'm' }, { o: 'hecho', l: [{ o: 'vidaMano', n: 1 }] }] }],
+  'OP10-003': [{ k: ['fin'], si: [{ k: 'hay', f: { ...Y1, t: ['Donquixote Pirates'], pi: 6 }, i: 1 }], l: [{ o: 'donActivo', n: 1 }] }, { k: ['alEvento'], tu: 0, una: 1, l: [D1] }],
+  'OP10-022': [{ k: ['act'], don: 1, una: 1, si: [{ k: 'sumaC', i: 5 }], c: [{ o: 'volverC', f: Y1 }], l: [{ o: 'revVida', f: { n: 1, z: 'C', t: ['Supernovas'], ca: 5 } }] }],
+  'OP10-042': [{ k: ['cont'], l: [{ o: 'coste', l: [{ n: 99, q: 'y', cb: 1, ci: 2, t: ['Dressrosa'], z: 'C' }], n: 1 }] }, { k: ['alSalir'], ajeno: 1, tu: 0, una: 1, f: { ...Y1, t: ['Dressrosa'] }, si: [{ k: 'manoY', a: 5 }], l: [R1] }],
+  'OP09-022': [{ k: ['regla'], entraG: 1, l: [] }, { k: ['act'], una: 1, c: [{ o: 'girarDon', n: 3 }], l: [{ o: 'donMas', n: 1, g: 1 }, { o: 'jugar', f: { n: 1, h: 1, ca: 5, t: ['ODYSSEY'], z: 'C' }, de: 'm' }] }],
+  'ST01-001': [{ k: ['act'], una: 1, l: [{ o: 'donDar', n: 1, f: { q: 'y', z: 'LC', n: 1 } }] }],
+  'ST04-001': [{ k: ['act'], una: 1, c: [{ o: 'donMenos', n: 7 }], l: [{ o: 'vidaFuera', n: 1, q: 'r' }] }],
+  'PRB01-001': [{ k: ['act'], una: 1, l: [{ o: 'clave', k: 'prisa', d: 't', l: [{ ...Y1, h: 1, ca: 8, sinK: 'jugar' }] }] }],
+  'ST11-001': [{ k: ['atacar'], don: 1, una: 1, l: [{ o: 'mirar', n: 1, f: { n: 1, h: 1, z: 'X', t: ['FILM'] }, r: 'f' }] }],
+  'OP01-060': [{ k: ['atacar'], don: 2, c: [{ o: 'girarDon', n: 1 }], l: [{ o: 'revelar', f: { n: 1, z: 'C', t: ['The Seven Warlords of the Sea'], ca: 4 }, j: 1, g: 1 }] }],
+  'OP02-093': [{ k: ['act'], don: 1, una: 1, l: [{ o: 'coste', l: [R1C], n: -1, d: 't' }, { o: 'si', c: [{ k: 'hay', f: { ca: 0, z: 'C', n: 1 }, i: 1 }], l: [{ o: 'poder', yo: 1, n: 1, d: 't' }] }] }],
+  'ST13-001': [{ k: ['act'], don: 1, una: 1, c: [{ o: 'vidaC', f: { ...Y1, ci: 3, pi: 7 } }], l: [{ o: 'poder', l: [{ ...Y1, h: 1 }], n: 2, d: 'i' }] }],
+  'ST13-002': [{ k: ['act'], don: 2, una: 1, l: [{ o: 'mirar', n: 5, f: { n: 1, h: 1, ca: 5, ci: 5, z: 'C' }, a: 'v', v: 1, r: 'f' }] }, { k: ['fin'], l: [{ o: 'tiraCara' }] }],
+  'ST13-003': [{ k: ['regla'], caraFondo: 1, l: [] }, { k: ['act'], don: 2, una: 1, c: [TIRA1], si: [{ k: 'vidaY', a: 0 }], l: [{ o: 'basuraVida', de: 'mb', v: 1, f: { n: 2, h: 1, z: 'C', ca: 5, ci: 5 } }] }],
+  'OP04-040': [{ k: ['atacar'], don: 1, si: [{ k: 'vidaMano', a: 4 }], l: [{ o: 'si', c: [{ k: 'hay', f: { ...Y1, ci: 8 }, i: 1 }], l: [{ o: 'elige', ops: [[{ o: 'vidaMas', n: 1 }], [R1]] }] }, { o: 'si', c: [{ k: 'hay', f: { ...Y1, ci: 8 }, a: 0 }], l: [R1] }] }],
+  'OP03-022': [{ k: ['atacar'], don: 2, c: [{ o: 'girarDon', n: 1 }], l: [{ o: 'jugar', f: { n: 1, h: 1, z: 'C', ca: 4, tr: 1 }, de: 'm' }] }],
+  'OP03-040': [{ k: ['regla'], mazoGana: 1, l: [] }, { k: ['dano'], don: 1, l: [{ o: 'moler', n: 1 }] }],
+  'OP03-076': [{ k: ['alKo'], tu: 1, una: 1, f: { q: 'r', z: 'C', n: 1 }, c: [{ o: 'descartar', f: { n: 2, z: 'X' } }], l: [{ o: 'activarme' }] }],
+  'OP02-002': [{ k: ['alDarDon'], tu: 1, f: { q: 'y', z: 'LC', n: 1 }, l: [{ o: 'coste', l: [{ ...R1C, ca: 7 }], n: -1, d: 't' }] }],
+  'OP02-026': [{ k: ['alBajar'], una: 1, de: 'mano', f: { ...Y1, sinEf: 1 }, si: [{ k: 'hay', f: Y1, a: 3 }], l: [{ o: 'donActivo', n: 2 }] }],
+  'OP02-025': [{ k: ['act'], una: 1, si: [{ k: 'hay', f: Y1, a: 1 }], l: [{ o: 'rebaja', n: -1, f: { z: 'C', t: ['Land of Wano'], ci: 3, cb: 1 } }] }],
+  'OP01-002': [{ k: ['act'], una: 1, c: [{ o: 'girarDon', n: 2 }], l: [{ o: 'si', c: [{ k: 'hay', f: Y1, i: 5 }], l: [{ o: 'volver', l: [Y1] }, { o: 'jugar', otroC: 1, f: { n: 1, h: 1, z: 'C', ca: 5 }, de: 'm' }] }] }],
+  'OP01-062': [{ k: ['alEvento'], don: 1, una: 1, si: [{ k: 'manoY', a: 4 }], l: [{ o: 'quiza', l: [R1] }] }],
+  'P-086': [{ k: ['act'], una: 1, c: [{ o: 'donMenos', n: 3 }, { o: 'fondoC', f: { ...Y1, pi: 3 } }], l: [{ o: 'jugar', f: { n: 1, h: 1, z: 'C', t: ['Heart Pirates'], ca: 4 }, de: 'm' }] }],
+  'ST33-004': [{ k: ['mano'], si: [{ k: 'tirado' }], n: -3, l: [] }],
+  'OP13-119': [{ k: ['cont'], l: [{ o: 'si', c: [{ k: 'vidaY', a: 3 }], l: [{ o: 'clave', yo: 1, k: 'prisa' }] }] }, { k: ['jugar'], l: [{ o: 'donDar', n: 1, f: { q: 'y', z: 'L', n: 1 } }, { o: 'volver', l: [{ ...R1C, ca: 5 }] }, { o: 'hecho', l: [{ o: 'rivalJuega', f: { n: 1, h: 1, z: 'C', ca: 4 } }] }] }],
+  'EB02-030': [{ k: ['counter'], l: [{ o: 'escudo' }] }, { k: ['trig'], l: [R1] }],
+  'OP06-033': [{ k: ['jugar'], c: [{ o: 'cUno', ops: [[{ o: 'descartar', f: { n: 1, z: 'X', alt: [{ z: 'X', t: ['Fish-Man'] }, { z: 'X', nom: ['The Ark Noah'] }] } }], [{ o: 'tirarC', f: { q: 'y', z: 'S', n: 1, nom: ['The Ark Noah'] } }]] }], l: [{ o: 'ko', l: [{ ...R1C, e: 'g' }] }] }],
+  'OP08-045': [{ k: ['salvar'], c: [{ o: 'descartarme' }], l: [R1] }],
+  'ST30-009': [{ k: ['salvar'], s: 'e', f: { ...Y1, pb: 1, pa: 6, pi: 6 }, c: [{ o: 'descartarme' }], l: [R1] }],
+  'OP18-056': [{ k: ['cont'], don: 1, l: [{ o: 'poder', yo: 1, n: 1 }] }, { k: ['jugar'], c: [{ o: 'fondoC', f: { ...Y1, otro: 1, ti: ['Baroque Works'] } }], l: [{ o: 'rivalDescarta', n: 1 }] }],
+  'OP17-072': [{ k: ['rival'], una: 1, c: [TIRA1], l: [{ o: 'poder', n: 1, d: 'b', l: [{ q: 'y', z: 'LC', n: 1, h: 1 }] }] }],
+  'OP16-043': [{ k: ['ko'], l: [{ o: 'volver', l: [{ ...R1C, ca: 5 }] }] }],
+  'OP05-073': [{ k: ['jugar'], c: [TIRA1], l: [{ o: 'donMas', n: 1, g: 1 }] }, { k: ['trig'], c: [{ o: 'donMenos', n: 1 }], l: [{ o: 'yoJugar' }] }],
+  'OP05-056': [{ k: ['jugar'], c: [{ o: 'fondoC', f: { ...Y1, otro: 1 } }], l: [R1] }],
+  'OP05-079': [{ k: ['jugar'], l: [{ o: 'basuraR', n: 3, el: 1 }] }],
+  'OP15-091': [{ k: ['jugar'], l: [{ o: 'basuraR', n: 1, h: 1 }] }],
+  'OP06-092': [{ k: ['jugar'], l: [{ o: 'elige', ops: [[{ o: 'tirar', l: [{ ...R1C, ca: 4 }] }], [{ o: 'basuraR', n: 3, el: 1 }]] }] }],
+  'OP07-093': [{ k: ['jugar'], c: [{ o: 'basuraFondo', f: { n: 3, z: 'X' } }], l: [{ o: 'rivalDescarta', n: 1 }, { o: 'basuraR', n: 1, h: 1 }] }],
+  'OP11-072': [{ k: ['act'], una: 1, c: [{ o: 'donMenos', n: 1 }, { o: 'girarme' }], l: [{ o: 'basuraR', n: 2, el: 1 }, { o: 'vidaMano', n: 1 }] }],
+  'OP13-025': [{ k: ['jugar'], si: [{ k: 'o', l: [[{ k: 'liderT', v: ['FILM'] }], [{ k: 'liderA', v: 'Strike' }]] }], l: [{ o: 'donActivo', n: 1 }] }],
+  'OP13-035': [{ k: ['fin'], l: [{ o: 'elige', ops: [[{ o: 'activarme' }], [{ o: 'donActivo', n: 1 }]] }] }],
+  'OP13-078': [{ k: ['alSalir'], ajeno: 2, una: 1, f: { ...Y1, ti: ['Roger Pirates'] }, l: [{ o: 'donMas', n: 1, g: 1 }] }],
+  'OP09-080': [{ k: ['alSalir'], ajeno: 2, tu: 0, c: [{ o: 'girarme' }], f: { ...Y1, t: ['Straw Hat Crew'] }, l: [{ o: 'donMas', n: 1, g: 1 }] }],
+  'OP08-046': [{ k: ['alQuito'], tu: 1, una: 1, si: [{ k: 'manoR', i: 5 }], l: [{ o: 'rivalFondo', n: 1 }, { o: 'girarme' }] }],
+  'OP07-031': [{ k: ['alGiro'], tu: 1, una: 1, l: [R1, { o: 'descartar', n: 1, f: { n: 1, z: 'X' } }] }],
+  'OP10-036': [{ k: ['alGiro'], tu: 1, una: 1, l: [{ o: 'donActivo', n: 1 }] }],
+  'ST17-005': [{ k: ['act'], una: 1, c: [{ o: 'manoFondo', n: 1, arr: 1 }], l: [{ o: 'donDar', n: 2, f: { q: 'y', z: 'LC', n: 1 } }] }],
+  'ST13-004': [{ k: ['jugar'], l: [{ o: 'vidaMas', n: 1 }, { o: 'vidaMazo' }] }],
+  'ST13-016': [{ k: ['jugar'], l: [{ o: 'vidaMazo' }] }],
+  'P-074': [{ k: ['act'], c: [{ o: 'volverme' }], l: [{ o: 'ojear', n: 5 }] }],
+  'ST03-010': [{ k: ['jugar'], l: [{ o: 'ojear', n: 3 }] }, { k: ['trig'], l: [{ o: 'yoJugar' }] }],
+  'OP10-026': [{ k: ['act'], c: [{ o: 'basuraFondo', f: { n: 1, z: 'C', nom: ["Kin'emon"], pa: 0 } }, { o: 'fondome' }], l: [{ o: 'jugar', f: { n: 1, h: 1, z: 'C', nom: ["Kin'emon"], ca: 6, ci: 6 }, de: 'm' }] }],
+  'OP10-027': [{ k: ['act'], c: [{ o: 'basuraFondo', f: { n: 1, z: 'C', nom: ["Kin'emon"], pa: 1, pi: 1 } }, { o: 'fondome' }], l: [{ o: 'jugar', f: { n: 1, h: 1, z: 'C', nom: ["Kin'emon"], ca: 6, ci: 6 }, de: 'm' }] }],
+  'EB01-011': [{ k: ['act'], c: [{ o: 'girarme' }, { o: 'fondoC', f: { ...Y1, pb: 1, pa: 1, pi: 1 } }], l: [R1] }],
+  'EB01-030': [{ k: ['act'], c: [{ o: 'manoFondo', n: 1 }, { o: 'fondome' }], l: [{ o: 'robar', n: 2 }] }, { k: ['trig'], l: [{ o: 'yoJugar' }] }],
+  'OP04-073': [{ k: ['act'], c: [{ o: 'tirarC', f: { ...Y1, otro: 1, ti: ['Baroque Works'] } }, { o: 'descartarme' }], l: [D1] }, { k: ['trig'], l: [{ o: 'yoJugar' }] }],
+  'OP09-058': [{ k: ['main'], l: [{ o: 'volver', el: 1, l: [{ q: 'r', z: 'C', n: 1, ca: 6 }] }] }, { k: ['trig'], l: [{ o: 'volver', l: [{ z: 'C', n: 1, h: 1, ca: 3 }] }] }],
+  'ST13-009': [{ k: ['jugar'], c: [{ o: 'vidaGirar', n: 1, v: 0 }], si: [{ k: 'manoR', i: 7 }], l: [{ o: 'vidaFuera', n: 1, q: 'r' }] }],
+  'ST04-003': [{ k: ['jugar'], c: [{ o: 'donMenos', n: 5 }], l: [{ o: 'ko', l: [{ ...R1C, ca: 6 }] }, { o: 'clave', yo: 1, k: 'prisa', d: 't' }] }],
+  'OP01-120': [{ k: ['atacar'], l: [{ o: 'sinBloq', p: 2, d: 'b' }] }],
+  'OP03-002': [{ k: ['atacar'], don: 1, l: [{ o: 'sinBloq', p: 2, d: 'b' }] }],
+  'OP06-116': [{ k: ['main'], l: [{ o: 'elige', ops: [[{ o: 'ko', l: [{ ...R1C, ca: 5 }] }], [{ o: 'si', c: [{ k: 'vidaR', a: 1, i: 1 }], l: [{ o: 'dano', n: 1 }] }]] }, { o: 'vidaMano', n: 1 }] }, { k: ['trig'], l: [R1] }],
+  'OP06-113': [{ k: ['cont'], l: [{ o: 'si', c: [{ k: 'hay', f: { ...Y1, t: ['Shandian Warrior'], no: ['Raki'] }, i: 1 }], l: [{ o: 'clave', yo: 1, k: 'bloqueador' }] }] }],
+  'OP06-014': [{ k: ['rival'], l: [{ o: 'tiraPoder', f: { n: 99, z: 'X', t: ['FILM'] }, l: [{ q: 'y', z: 'LC', n: 1 }] }] }],
+  'ST16-002': [{ k: ['rival'], l: [{ o: 'tiraPoder', f: { n: 99, z: 'X', t: ['Music'] }, l: [{ q: 'y', z: 'LC', n: 1 }] }] }],
+  'P-051': [{ k: ['atacar'], l: [{ o: 'tiraPoder', f: { n: 99, z: 'X' } }] }],
+  'OP05-104': [{ k: ['jugar'], c: [{ o: 'fondoC', f: { q: 'y', z: 'S', n: 1 } }], l: [R1, { o: 'descartar', n: 1, f: { n: 1, z: 'X' } }] }],
+  'OP04-048': [{ k: ['jugar'], l: [{ o: 'manoNueva' }] }],
+  'P-002': [{ k: ['main', 'trig'], l: [{ o: 'manoNueva' }] }],
+  'P-046': [{ k: ['jugar'], l: [{ o: 'quiza', l: [{ o: 'manoNueva', fondo: 1 }] }] }],
+  'P-071': [{ k: ['ko'], l: [{ o: 'quiza', l: [{ o: 'yoMano' }] }] }],
+  'P-007': [{ k: ['cont'], don: 1, l: [{ o: 'clave', yo: 1, k: 'nokoAStrike' }] }],
+  'OP02-110': [{ k: ['bloq'], l: [{ o: 'clave', k: 'noataca', d: 't', l: [{ ...R1C, ca: 6 }] }] }],
+  'OP01-085': [{ k: ['jugar'], si: [{ k: 'liderT', v: ['Baroque Works'] }], l: [{ o: 'clave', k: 'noataca', d: 'f', l: [{ ...R1C, ca: 4 }] }] }],
+  'OP07-075': [{ k: ['counter'], c: [{ o: 'donMenos', n: 1 }], l: [{ o: 'poder', n: -2, d: 't', l: [{ q: 'r', z: 'L', n: 1, h: 1 }, R1C] }] }],
+  'EB01-038': [{ k: ['counter'], c: [{ o: 'donMenos', n: 1 }], si: [{ k: 'liderT', v: ['Baroque Works'] }], l: [{ o: 'desvia', f: Y1 }] }, { k: ['trig'], c: [{ o: 'donMenos', n: 1 }], l: [{ o: 'robar', n: 2 }] }],
+  'OP08-038': [{ k: ['main'], c: [{ o: 'girarC', f: { q: 'y', z: 'C', n: 2 } }], l: [{ o: 'clave', k: 'nokoE', d: 'f', l: [{ q: 'y', z: 'C', n: 99 }] }] }, { k: ['trig'], l: [{ o: 'girar', l: [{ ...R1C, ca: 3 }] }] }],
+  'OP09-033': [{ k: ['jugar'], si: [{ k: 'hay', f: { ...Y1, e: 'g' }, i: 2 }], l: [{ o: 'clave', k: 'nokoE', d: 'f', l: [{ q: 'y', z: 'C', n: 99, t: ['ODYSSEY', 'Straw Hat Crew'] }] }] }],
+  'OP10-070': [{ k: ['jugar'], l: [{ o: 'clave', k: 'nokoE', d: 'f', l: [{ q: 'y', z: 'C', n: 99, pb: 1, pa: 1 }] }] }],
+  'OP07-033': [{ k: ['cont'], l: [{ o: 'si', c: [{ k: 'hay', f: Y1, i: 3 }], l: [{ o: 'clave', k: 'nokoE', l: [{ q: 'y', z: 'C', n: 99, ca: 3, no: ['Monkey.D.Luffy'] }] }] }] }],
+  'ST06-016': [{ k: ['counter'], l: [{ o: 'poder', n: 2, d: 'b', l: [{ q: 'y', z: 'LC', n: 1, h: 1 }] }] }, { k: ['trig'], l: [R1, { o: 'clave', k: 'noko', d: 't', l: [{ q: 'y', z: 'C', n: 99 }] }] }],
 };
 export function compilar(productos) {
   const mejor = new Map(); for (const p of productos) { const e = Object.fromEntries((p.extendedData || []).map(x => [x.name, x.value])), n = (e.Number || '').trim(); if (!NUM.test(n) || !e.CardType) continue; const t = n.startsWith('ST32') ? limpiar(e.Description).replace(/(the|your) attribute/g, '$1 (Slash) attribute') : limpiar(e.Description), a = mejor.get(n); /* el texto de ST32 llega sin la palabra */ if (!a || t.length > a.t.length) mejor.set(n, { t, nombre: a?.nombre || p.name.replace(/\s*\(.*/, '').replace(/\s+-\s+\S+$/, '').trim(), at: e.Attribute || a?.at || '' }); }
