@@ -86,3 +86,8 @@ dialog::backdrop{background:#060507bf}
 .modos [data-mas]::after{content:'';width:7px;height:7px;margin:-3px 0 0 2px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}.modos [data-mas][aria-expanded=true]::after{transform:rotate(-135deg);margin-top:4px}#mazos>.mas-m{margin-top:2px}
 .copia{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--linea)}.copia span{flex:1;min-width:0}.copia small{display:block;color:var(--suave)}.copia button{flex:none;padding-inline:14px}
 @media (max-width:600px){#mazos>.modos{gap:6px}#mazos>.modos button{padding-inline:11px;font-size:.82rem}}
+
+/* -------- Sello del evento sobre la foto */
+.sello-ev{position:absolute;left:0;right:0;top:56%;padding:3px 4px;background:linear-gradient(90deg,#ffb02e,#ff8a00);color:#1a0d00;font:800 .68rem/1.35 Archivo;font-style:normal;text-align:center;text-transform:uppercase;letter-spacing:.02em;box-shadow:0 2px 8px #0008}.falta .sello-ev{opacity:.92}
+.foto .sello-ev{left:50%;right:auto;top:auto;bottom:34px;transform:translateX(-50%);width:max-content;max-width:90%;padding:5px 16px;border-radius:14px;font-size:.92rem}.es-ev{margin:10px 0 0;color:var(--suave);font-size:.92rem}.es-ev b{display:inline-block;margin-right:4px;padding:1px 9px;border-radius:9px;background:#ff9a1f;color:#1a0d00;font-size:.8rem}
+.foto .sello-ev{bottom:5px}@media (max-width:600px){.rejilla .sello-ev{font-size:.56rem;letter-spacing:0;padding-inline:1px}}

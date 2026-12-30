@@ -4,6 +4,7 @@ import { ZONA, variantes, extraerCodigo } from './ocr.js';
 import { segura, posible, endereza } from './lector.js';
 import { iniciarMazos } from './mazos.js';
 import { copiasDe } from './inicios.js';
+import { eventoDe, nombreEvento, EVENTOS } from './eventos.js';
 import * as copias from './copias.js';
 import { corto } from './adornos.js';
 import { iniciarCombate } from './combate.js';
@@ -54,7 +55,8 @@ function cargar(d) {
   cartas = d.cartas.flatMap(([id, num, nombre, e, trend, low, m7, m30, img, seguro, version, tipo = '', ac = '']) => { const c = { id, num, nombre: nombre.replaceAll('""', '"'), set: exps[e][0], idioma: exps[e][1], trend, low, m7, m30, img, seguro, version, tipo, ac, precio: trend || m30 || low };
     // Normal y foil en un mismo producto de Cardmarket: se separan aquí; la foil lleva el id en negativo
     const l = ac === 'FN' ? [{ ...c, ac: 'N', junto: true }, { ...c, id: -id, ac: 'F', junto: true, tipo: tipo || 'foil' }] : [c];
-    for (const x of l) x.busca = sinTildes(`${nombre} ${num} ${ACABADO[x.ac] || ''} ${tipo === 'don' ? x.set : ''}`);
+    const ev = tipo === 'don' ? null : eventoDe(c); if (ev) for (const x of l) { x.ev = ev; if (!x.version) x.version = ev.sello; }
+    for (const x of l) x.busca = sinTildes(`${nombre} ${num} ${ACABADO[x.ac] || ''} ${tipo === 'don' ? x.set : ''} ${ev ? `${ev.sello} ${ev.pack} ${nombreEvento(ev.ev)}` : ''}`);
     return l;
   });
   // Japonés: nombre e ilustración de la lista oficial. Los DON!! no llevan código: su nombre sale del personaje
@@ -410,9 +412,17 @@ const esEvento = n => /Release Event|Pre-?Release/i.test(n);
 function albumes(idioma) {
   const m = new Map();
   // Las promos no dicen de qué colección o idioma son: se agrupan por su código y salen en los dos idiomas
-  const donde = c => c.set !== 'Promos y especiales' ? c.set : c.num.startsWith('P-') ? 'Promos P (P-001, P-002…)' : `Promos de ${c.num.split('-')[0]}`;
+  const donde = c => c.ev ? 'ev-' + c.ev.ev : c.set !== 'Promos y especiales' ? c.set : c.num.startsWith('P-') ? 'Promos P (P-001, P-002…)' : `Promos de ${c.num.split('-')[0]}`;
   for (const c of cartas) if ((c.idioma === idioma || !c.idioma) && c.num) { const s = donde(c); if (!m.has(s)) m.set(s, []); m.get(s).push(c); }
-  return [...m].map(([nombre, l]) => separar({ nombre, titulo: nomSet(nombre, idioma), l, k: nombre.startsWith('Promos') ? 4 : esEvento(nombre) ? 3 : clase(nombre) })).sort((a, b) => a.k - b.k || b.nombre.localeCompare(a.nombre, 'es', { numeric: true }));
+  return [...m].map(([nombre, l]) => nombre.startsWith('ev-') ? deEvento(nombre, l) : separar({ nombre, titulo: nomSet(nombre, idioma), l, k: nombre.startsWith('Promos') ? 4 : esEvento(nombre) ? 3 : clase(nombre) })).sort((a, b) => a.k - b.k || a.k === 3 && puesto(a.nombre) - puesto(b.nombre) || b.nombre.localeCompare(a.nombre, 'es', { numeric: true }));
+}
+// Un evento junta las cartas con su sello aunque sean de varias colecciones; cada una es un hueco, y dentro van por pack
+const puesto = n => { const i = Object.keys(EVENTOS).indexOf(n.slice(3)); return i < 0 ? -1 : i; };
+function deEvento(nombre, l) {
+  const packs = new Map(), nueva = q => Math.max(...q.map(c => Math.abs(c.id)));
+  for (const c of l) packs.set(c.ev.pack, [...(packs.get(c.ev.pack) || []), c]);
+  const p = [...packs].sort((a, b) => !a[0] - !b[0] || nueva(b[1]) - nueva(a[1])).map(([t, q]) => [t || 'Pack sin confirmar', q.sort((x, y) => x.num.localeCompare(y.num) || Math.abs(x.id) - Math.abs(y.id)).map(c => [c])]);
+  return { nombre, titulo: nombreEvento(nombre.slice(3)), l, k: 3, esp: [], packs: p, base: p.flatMap(x => x[1]) };
 }
 // base = un hueco por número (vale cualquier versión); esp = cada carta especial es un hueco propio
 function separar(a) {
@@ -441,22 +451,24 @@ const portada = l => { const c = l.reduce((m, x) => x.img && (!m || x.seguro - m
 // El sobre (o la caja, en los ST) de cada colección
 const sobreDe = n => { const s = codigoSet(n); if (!s || clase(n) > 2 || esEvento(n)) return ''; const u = fotoSobre(s) || (/^PRB/.test(s) ? deTienda(FOTO_SET[s + ' s'], 400) : /^ST/.test(s) && colector.cajaST(s) ? deTienda(colector.cajaST(s), 200) : ''); return u ? `<img class="sobre-c${/^ST/.test(s) ? ' caja-c' : ''}" src="${u}" alt="" loading="lazy" onerror="this.remove()">` : ''; };
 const lineaSet = (attr, v, t, h, tengo, extra = '', cartasSet = h.flat()) => { const n = progreso(h, tengo); return `<button class="set" data-${attr}="${esc(v)}">${portada(cartasSet)}${attr === 'set' ? sobreDe(v) : ''}<span class="n">${rotulo(t, 'b')}</span><span><span class="pie"><span class="${n === h.length ? 'hecha' : ''}">${n} / ${h.length}${n === h.length ? ' · ¡Completa!' : ''}</span><span>${extra}</span></span>${barra(n, h.length)}</span></button>`; };
+// El sello de la carta de verdad es muy pequeño: se repite encima de la foto para distinguirla de la normal
+const sello = c => c.ev ? `<i class="sello-ev">${esc(c.ev.sello)}</i>` : '';
 function cromo(l, tengo, especial) {
   const mia = l.find(c => tengo.has(c.id)), c = mia || l[0], u = l.reduce((s, x) => s + enCartera(x.id), 0);
-  return `<button data-id="${c.id}" class="${mia ? '' : 'falta'}" aria-label="${esc(`${c.num} ${c.nombre} ${etiqueta(c)}, ${mia ? 'la tienes' : 'te falta'}`)}"><span class="cromo">${c.img ? img(c, 200) : `<span class="vacia">${esc(c.nombre)}</span>`}${u > 1 ? `<em>×${u}</em>` : ''}${'FG'.includes(c.ac || '-') ? `<u>${ACABADO[c.ac]}</u>` : ''}</span><b>${c.precio ? eur(c.precio) : 'Sin precio'}</b><small>${esc(c.num || c.nombre.replace('DON!! ', ''))}</small>${especial ? `<small>${esc(etiqueta(c) || (c.tipo === 'don' ? 'Sin confirmar' : 'Especial'))}</small>` : ''}</button>`;
+  return `<button data-id="${c.id}" class="${mia ? '' : 'falta'}" aria-label="${esc(`${c.num} ${c.nombre} ${etiqueta(c)}, ${mia ? 'la tienes' : 'te falta'}`)}"><span class="cromo">${c.img ? img(c, 200) : `<span class="vacia">${esc(c.nombre)}</span>`}${sello(c)}${u > 1 ? `<em>×${u}</em>` : ''}${'FG'.includes(c.ac || '-') ? `<u>${ACABADO[c.ac]}</u>` : ''}</span><b>${c.precio ? eur(c.precio) : 'Sin precio'}</b><small>${esc(c.num || c.nombre.replace('DON!! ', ''))}</small>${especial ? `<small>${esc(etiqueta(c) || (c.tipo === 'don' ? 'Sin confirmar' : 'Especial'))}</small>` : ''}</button>`;
 }
 const estrella = nombre => { const si = mis.favs.includes(nombre); return `<button class="fav" data-privado data-fav="${esc(nombre)}" aria-pressed="${si}" aria-label="${esc(si ? `Quitar ${nombre} de favoritas` : `Añadir ${nombre} a favoritas`)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17.1 6.4 20.2l1.2-6.3L3 9.6l6.3-.8z"/></svg></button>`; };
 // Categorías plegadas (se recuerdan en este dispositivo)
 const PLEGADAS = 'op-plegadas', plegadas = new Set((() => { try { return JSON.parse(localStorage.getItem(PLEGADAS)) || []; } catch { return []; } })());
 const titular = (e, clave, t, nota) => `<${e} class="plegable"><button data-plegar="${esc(clave)}" aria-expanded="${!plegadas.has(clave)}"><span>${esc(t)} <small>${nota}</small></span>${ico('abajo')}</button></${e}>`;
 const plegarTodo = claves => claves.length > 1 ? `<button class="llano todas" data-plegar-todas="${esc(JSON.stringify(claves))}">${claves.every(c => plegadas.has(c)) ? 'Desplegar todo' : 'Plegar todo'}</button>` : '';
-const GRUPOS = ['Sobres', 'Extra y Premium', 'Mazos', 'Eventos y otros', 'Promos'];
+const GRUPOS = ['Sobres', 'Extra y Premium', 'Mazos', 'Eventos', 'Promos sin evento confirmado'];
 // «op 18», «OP-18» y «op18» encuentran lo mismo; también vale el grupo («mazos»)
 function coincide(a, texto) {
-  const p = sinTildes(texto), junto = s => s.replace(/ /g, ''), n = sinTildes(a.nombre), todo = `${n} ${sinTildes(a.titulo)} ${sinTildes(GRUPOS[a.k])}`;
+  const p = sinTildes(texto), junto = s => s.replace(/ /g, ''), n = sinTildes(a.nombre), todo = `${n} ${sinTildes(a.titulo)} ${sinTildes(GRUPOS[a.k])} ${a.packs ? sinTildes(a.packs.map(x => x[0]).join(' ')) : ''}`;
   return p.split(' ').every(x => todo.includes(x)) || junto(n).includes(junto(p));
 }
-const categorias = (l, act) => `<div class="tipos">${l.map(([v, t, h, tengo]) => `<button data-tipo="${v}" aria-pressed="${act === v}">${t} <small>${van(h, tengo, '/')}</small></button>`).join('')}</div>`;
+const categorias = (l, act) => `<div class="tipos">${l.map(([v, t, h, tengo]) => `<button data-tipo="${esc(v)}" aria-pressed="${act === v}">${esc(t)} <small>${van(h, tengo, '/')}</small></button>`).join('')}</div>`;
 let faltanCM = [[], false];
 // Pantalla de detalle: grupos = [[título, huecos], ...]
 // Imágenes para redes: lo que vale la colección o lo que se lleva de un set, con las cartas más valiosas que se tienen
@@ -515,6 +527,11 @@ function pintarColeccion() {
     if (t) { $('#album').innerHTML = detalle(TIPOS[t[0]], t[1], tengo, true, categorias(porTipo.map(([v, g]) => [v, TIPOS[v], g.flatMap(x => x[1]), tengo]), t[0]), '', portada(t[1].flatMap(x => x[1].flat()))); return; }
   } else {
     const a = lista.find(x => x.nombre === abierta);
+    if (a?.packs) {
+      const act = a.packs.some(p => p[0] === tipoVisto) ? tipoVisto : '';
+      $('#album').innerHTML = detalle(a.titulo, act ? [['', a.packs.find(p => p[0] === act)[1]]] : a.packs.length > 1 ? a.packs : [['', a.base]], tengo, true, a.packs.length > 1 ? categorias([['', 'Todas', a.base, tengo], ...a.packs.map(([t, q]) => [t, t, q, tengo])], act) : '', estrella(a.nombre), portada(a.l), a.nombre);
+      return;
+    }
     if (a) {
       const tipos = Object.entries(TIPOS).map(([t, n]) => [t, n, a.esp.filter(([c]) => tipoDe(c) === t), tengo]).filter(g => g[2].length);
       const act = tipos.some(t => t[0] === tipoVisto) ? tipoVisto : '';
@@ -607,7 +624,7 @@ function abrirCarta(id, idCartera, estado) {
   const pos = vecinas.length > 1 ? vecinas.indexOf(id) : -1, cambia = n => { vecinas = vecinas.map(i => i === id ? n : i); };
   const otra = gemela(c), grad = mis.graduadas.filter(y => y.id === id);
   ficha.innerHTML = `<div class="cab"><h2>${esc(c.nombre)}<small class="suave">${[c.en !== c.nombre && c.en, c.num, etiqueta(c)].filter(Boolean).map(esc).join(' · ')}</small><small class="suave">${esc(nomSet(c.set, c.idioma))}</small></h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>${pos < 0 ? '' : `<div class="pasa-c"><button class="redondo" data-pasar="-1" aria-label="Carta anterior"${pos ? '' : ' disabled'}>${ico('volver')}</button><span>${pos + 1} de ${vecinas.length}</span><button class="redondo" data-pasar="1" aria-label="Carta siguiente"${pos < vecinas.length - 1 ? '' : ' disabled'}>${ico('volver')}</button></div>`}
-    <div class="det">${c.img ? `<div class="foto">${img(c, 200).replace('<img', '<img class="halo"')}${img(c, 400).replace('<img', `<img style="background:center/cover url(${esc(foto(c, 200)).replace(/[()]/g, '')})"`)}</div>` : '<span></span>'}<div>
+    <div class="det">${c.img ? `<div class="foto">${img(c, 200).replace('<img', '<img class="halo"')}${img(c, 400).replace('<img', `<img style="background:center/cover url(${esc(foto(c, 200)).replace(/[()]/g, '')})"`)}${sello(c)}</div>` : '<span></span>'}<div>
     ${otra ? pulsa('gemela', [['EN', 'Inglés'], ['JP', 'Japonés']], c.idioma) : ''}<div class="linea-p"><div><p class="precio">${c.precio ? eur(c.precio) : 'Sin precio'}</p><small class="suave">Tendencia ${pct(c) == null ? '' : `${signoPct(pct(c))} en 7 días`}</small></div><button data-deseo data-privado aria-pressed="${mis.deseos.includes(id)}">${ico('corazon')}La quiero</button></div>
     <p class="vale v${veredicto(c)[0]}"><b>${veredicto(c)[1]}</b> ${veredicto(c)[2]}</p>
     <dl><div><dt>Desde</dt><dd>${v(c.low)}</dd></div><div><dt>7 días</dt><dd>${v(c.m7)}</dd></div><div><dt>30 días</dt><dd>${v(c.m30)}</dd></div></dl>
@@ -615,6 +632,7 @@ function abrirCarta(id, idCartera, estado) {
     ${hermanas(c).length > 1 ? `<div class="tipos" role="group" aria-label="Acabado">${hermanas(c).map(h => `<button data-hermana="${h.id}" aria-pressed="${h.id === id}">${esc(etiqueta(h))} <small>${h.precio ? eur(h.precio) : 'Sin precio'}</small></button>`).join('')}</div>` : ''}
     ${c.junto ? '<p class="aviso">Cardmarket da un solo precio para la normal y la foil de esta carta: la foil suele valer más.</p>' : ''}
     ${c.idioma === 'JP' && c.img && !c.jp ? '<p class="aviso">Imagen de la versión inglesa: la japonesa aún no está identificada.</p>' : ''}
+    ${c.ev ? `<p class="es-ev"><b>${esc(c.ev.sello)}</b> ${esc(nombreEvento(c.ev.ev))}${c.ev.pack ? ` · ${esc(c.ev.pack)}` : ''}${c.ev.igual ? '. Tiene el mismo dibujo que la normal, con el sello del evento.' : ''}</p>` : ''}
     ${c.img && !c.seguro ? '<p class="aviso">Imagen orientativa: comprueba la versión en Cardmarket antes de fiarte del precio.</p>' : ''}
     <div id="hist-carta" hidden></div>
     <div class="acc solo-inv"><button class="pri" data-acceso="${id}">${ico('portafolio')}Guardar en mi portafolio</button></div><p class="suave solo-inv">Te pedirá una cuenta gratis. No hace falta correo.</p>
@@ -1361,7 +1379,7 @@ setTimeout(() => { mercado?.mirar(); push.repasa(); }, 4000); setTimeout(() => s
 const otraVez = !!navigator.serviceWorker?.controller, luegoSw = f => otraVez ? f() : setTimeout(f, 9000);
 luegoSw(() => navigator.serviceWorker?.register('sw.js').catch(() => {}));
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'panel.js', 'copias.js', 'misiones.js', 'interfaz.css', 'lector.js', 'ojo.js', 'nucleo.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'nuevo.js', 'qr.js', 'fallo.js', 'push.js', 'torneo.js', 'mazos.js', 'inicios.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'panel.js', 'copias.js', 'eventos.js', 'misiones.js', 'interfaz.css', 'lector.js', 'ojo.js', 'nucleo.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'nuevo.js', 'qr.js', 'fallo.js', 'push.js', 'torneo.js', 'mazos.js', 'inicios.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); luegoSw(() => huellas().then(h => { huella = h; }, () => {}));
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();

@@ -127,13 +127,13 @@ function clasificar({ nombre, rareza }) {
 function packsPromo(expansiones, tcg) {
   const packs = new Map();
   for (const s of tcg.values()) if (/PR|CS|RE$|ANN|PRE/.test(s.g.abbreviation) && !/^PRB/.test(s.g.abbreviation)) for (const c of s.cartas) {
-    const k = [...c.nombre.matchAll(/[([]([^)\]]*)[)\]]/g)].map(z => z[1]).filter(z => !/^\d+$|^(OP|ST|EB|P|PRB)\d*-\d+$|alternate art|^foil$|textured/i.test(z)).join(' · ');
+    const k = [...c.nombre.replace('[ST-23] - [ST-28]', 'ST23-ST28').replace('[ST-31] - [ST-36]', 'ST31-ST36').matchAll(/[([]([^)\]]*)[)\]]/g)].map(z => z[1]).filter(z => !/^\d+$|^(OP|ST|EB|P|PRB)\d*-\d+$|alternate art|^foil$|textured|stamped sig|^(Bentham|Daz\.Bonez|Gem|Mikita|Zala|Galdino|Marianne|Navy)$/i.test(z)).join(' · ');
     if (k) { const q = packs.get(k) || packs.set(k, new Map()).get(k); q.set(c.num, [...(q.get(c.num) || []), c]); }
   }
   const tandas = [];
   for (const l of expansiones) {
     l.sort((a, b) => a.id - b.id);
-    for (const [k, q] of packs) if (q.size >= 4) for (let i = 0; i < l.length; i++) if (q.has(l[i].num)) {
+    for (const [k, q] of packs) if (q.size >= 3) for (let i = 0; i < l.length; i++) if (q.has(l[i].num)) {
       const vis = new Set(); let mejor = null;
       for (let j = i; j < l.length && j < i + q.size * 2.2 + 3 && l[j].id - l[Math.max(i, j - 1)].id <= 60; j++) if (q.has(l[j].num)) {
         vis.add(l[j].num); const cubre = vis.size / q.size, limpia = vis.size / (j - i + 1), v = cubre * Math.min(1, limpia * 1.05);
@@ -142,18 +142,31 @@ function packsPromo(expansiones, tcg) {
       if (mejor) tandas.push(mejor);
     }
   }
+  const medio = l => { const a = l.filter(x => x > 0).sort((x, y) => x - y); return a[a.length >> 1] || 0; };
+  const desvio = t => { const a = medio(t.l.map(c => c.p)), b = medio([...t.q.values()].flat().map(c => c.p)); return a && b ? Math.abs(Math.log(a / b)) : 9; };
   tandas.sort((a, b) => b.v * Math.log(b.q.size + 2) - a.v * Math.log(a.q.size + 2));
-  const hecho = new Map();
+  const hecho = new Map(), hechas = new Set();
   for (const t of tandas) {
     if (t.l.some(c => hecho.has(c))) continue;
-    // Si otro pack explica igual de bien la tanda, no se sabe cuál es
-    if (tandas.some(o => o.k !== t.k && o.v >= t.v - .1 && o.l.filter(c => t.l.includes(c)).length >= t.l.length * .75)) continue;
+    // Si otro pack explica igual de bien la tanda (el de participante y el de ganador llevan las mismas cartas), decide el precio
+    const rival = tandas.filter(o => o.k !== t.k && o.v >= t.v - .1 && o.l.filter(c => t.l.includes(c)).length >= t.l.length * .75), lejos = desvio(t);
+    if (rival.length ? lejos > .9 || rival.some(o => desvio(o) < lejos + 1.1) : t.q.size < 8 && lejos > (t.q.size < 4 ? .7 : 1.6)) continue;
     for (const c of t.l) hecho.set(c, t);
   }
   for (const [c, t] of hecho) {
     const o = t.q.get(c.num); if (o.length > 1 || t.l.filter(x => x.num === c.num).length > 1) continue;
     if (c.p > 0 && o[0].p > 0 && Math.abs(Math.log(c.p / o[0].p)) > 2) continue; // precios que no cuadran ni de lejos
-    c.img = o[0].id; c.seguro = 1; c.et = t.k.replace(/One Piece (?=Japanese)/, '').replace(/Premium Card Collection -(.+?)-?$/, 'Premium Card Collection $1'); c.tipo = clasificar(o[0])[1]; c.ac = o[0].ac;
+    poner(c, o[0], t.k); hechas.add(c);
+  }
+  // Expansiones de Cardmarket que son de un solo tipo de evento: si solo hay una versión posible, es esa
+  const TIPO = { 6684: ['Winner', /winner/i], 5312: ['Judge', /judge/i], 5262: ['Championship', /cs ?\d|championship|regional|treasure cup|3-on-3|finalist|top player/i] };
+  for (const l of expansiones) { const T = TIPO[l[0]?.exp]; if (T) for (const c of l) if (!hechas.has(c)) {
+    const o = [...packs].filter(([k]) => T[1].test(k)).flatMap(([k, q]) => (q.get(c.num) || []).map(t => [t, k])), cerca = t => c.p > 0 && t.p > 0 ? Math.abs(Math.log(c.p / t.p)) : 9, s = o.sort((a, b) => cerca(a[0]) - cerca(b[0]));
+    if (s.length === 1 && l.filter(x => x.num === c.num).length === 1 && cerca(s[0][0]) < 1.1) { poner(c, ...s[0]); continue; }
+    if (s.length) c.img = s[0][0].id; c.seguro = 0; c.et = `${T[0]} · ${c.v || 'V.1'}`;
+  } }
+  function poner(c, o, k) {
+    c.img = o.id; c.seguro = 1; c.et = k.replace(/One Piece (?=Japanese)/, '').replace(/Premium Card Collection -(.+?)-?$/, 'Premium Card Collection $1'); c.tipo = clasificar(o)[1]; c.ac = o.ac;
   }
 }
 
