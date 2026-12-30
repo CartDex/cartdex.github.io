@@ -78,4 +78,11 @@
 :is(.so-viva,.so-estrella,.so-mejor) .so-carta.foil:is(.n2,.n3,.n4,.n5,.n6)::after{background-image:linear-gradient(calc(112deg + var(--ix)*20deg),transparent 38%,#ffb3dc3d 44%,#fffbe6ad 49.2%,#fffbe6ad 50.8%,#9fe2ff4a 56%,transparent 62%)}
 :is(.so-viva,.so-estrella,.so-mejor) .so-carta.foil::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(calc(58deg + var(--ix)*10deg),#fff0 0 5px,#ffffff30 6px,#fff0 8px);mix-blend-mode:soft-light}
 .anima :is(.so-viva,.so-estrella,.so-mejor) .so-carta.foil::after{animation:so-luce 3.6s ease-in-out .4s infinite backwards}
+/* En las listas: destello fijo en la esquina y una luz estrecha que cruza, cada carta a su tiempo. Solo las que ya tienes */
+.so-rej button:not(.no) .so-carta.foil::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(118deg,#ffffff8f,#ffffff2b 13%,#fff0 24%,#fff0 78%,#ffffff24 89%,#ffffff70)}
+.so-rej button:not(.no) .so-carta.foil::after{inset:-10% 0;background:linear-gradient(112deg,transparent 34%,#ffffff33 42%,#ffffffbf 49%,#ffffffbf 51%,#ffffff33 58%,transparent 66%);mix-blend-mode:normal;transform:translateX(18%)}
+.so-rej button.no .so-carta.foil::after{content:none}
+.anima .so-rej button:not(.no) .so-carta.foil::after{animation:so-cruza 4.5s ease-in-out infinite backwards;animation-delay:calc(var(--d,0)*.35s)}
+.so-rej button:nth-child(3n+1){--d:1}.so-rej button:nth-child(3n+2){--d:4}.so-rej button:nth-child(5n){--d:7}.so-rej button:nth-child(7n){--d:10}
+@keyframes so-cruza{0%{transform:translateX(-110%)}45%,100%{transform:translateX(110%)}}
 @keyframes so-luce{0%{background-position:100% 0}55%,100%{background-position:0 0}}
