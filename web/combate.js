@@ -11,6 +11,7 @@ import { iniciarTorneos } from './torneo.js';
 
 export function iniciarCombate(a) {
   const { $, esc, ico, avisar } = a, caja = $('#combate'), K_MAZO = 'op-combate', K_SALA = 'op-sala', K_NIVEL = 'op-nivel', K_PART = 'op-partida', NIVELES = { facil: ['Fácil', 'Se deja jugadas y defiende poco'], normal: ['Normal', 'Juega bien, sin pensar mucho'], dificil: ['Difícil', 'Prueba varias jugadas antes de decidir. No mira tu mano'] }, nivel = () => { const n = localStorage.getItem(K_NIVEL); return NIVELES[n] ? n : 'normal'; }, dormir = ms => new Promise(r => setTimeout(r, ms));
+  const DE_PARTIDA = /^(revancha|fallo|guia-menos|dice|callar|menu|historial|charla|ver-mesa|cierra|basura|animar|ver-suyo|rendirse|conceder-si|no-conf|conf-si|confirmar|activar|bas-f|bas-o|fin|si|no|nada|op|vale|ficha|orden|jugar|atacar|coge-don|soltar|don|act)$/;
   let D = null, EF = null, dentro = false, G = null, mazo = null, rival = -1, pagina = 'inicio', error = '', codigo = '', S = null, tor = null; // tor: la partida del torneo que se está jugando
   const imagen = (n, t = 200, id = 0) => { const c = a.carta(n, id); return c?.img ? `<img src="${esc(a.foto(c, t))}" alt="" draggable="false">` : `<i class="cz-sin">${esc(EF?.[n]?.[0] || n || '')}</i>`; }, nom = n => EF[n]?.[0] || n;
   const metas = () => D.meta.mazos.filter(m => m.listas?.length && EF[m.l]).map(m => ({ nombre: nom(m.l), l: m.l, c: m.listas[0].c, de: `Torneo · ${m.g}` })), total = c => c.reduce((s, x) => s + x[1], 0), vale = m => m && D.cartas[m.l]?.[1] === 'L' && EF[m.l] && Array.isArray(m.c) && total(m.c) === 50 && m.c.every(([n, k]) => D.cartas[n] && EF[n] && Number.isInteger(k) && k > 0) && !errores(D, m.l, m.c, false).length;
@@ -389,6 +390,7 @@ export function iniciarCombate(a) {
       G.abierta = { u }; G.ata = null; return mesa();
     }
     const d = z.dataset, ab = G?.abierta;
+    if (!G && DE_PARTIDA.test(k)) return; // la partida ya se ha cerrado y la pantalla aún no ha cambiado
     switch (k) {
       case 'salir': return salir(); case 'meta': T.alMeta(); // sigue
       case 'inicio': case 'mazos': case 'diseno': case 'privada': error = ''; pagina = k; return pintar(); case 'cuenta': return a.pedirCuenta(false, pintar); case 'crear-cuenta': return a.pedirCuenta(true, pintar); case 'ia': return contraIA(); case 'guiada': return contraIA({ guia: true }); case 'seguir': { const s = pendiente(); return s ? contraIA({ sigue: s }) : pintar(); } case 'dejar': if (confirm('¿Abandonar la partida? Si ya había empezado, contará como derrota.')) { abandonar(); pintar(); } return; case 'crear': tor = null; return crear(); case 'cancelar': terminar(); volver(); return pintar(); case 'torneo': tor = null; pagina = 'torneo'; TO.entrada(); return pintar();

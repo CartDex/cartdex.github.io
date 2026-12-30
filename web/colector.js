@@ -31,9 +31,9 @@ export function iniciarColector(x) {
   /* ---------- Elegir una carta o un producto ---------- */
   function elegir({ titulo, nota = '', pista, busca, filas, luego }) {
     ficha.innerHTML = `${cab(titulo)}${nota}<label class="lupa">${ico('buscar')}<input type="search" placeholder="${pista}" autocomplete="off" aria-label="${pista}"></label><div class="eleg"></div>`;
-    const q = ficha.querySelector('input'), ver = () => { ficha.querySelector('.eleg').innerHTML = busca(q.value).slice(0, 60).map(filas).join('') || '<p class="suave">Nada coincide.</p>'; };
+    const q = ficha.querySelector('input'), caja = ficha.querySelector('.eleg'), ver = () => { caja.innerHTML = busca(q.value).slice(0, 60).map(filas).join('') || '<p class="suave">Nada coincide.</p>'; };
     let t; q.oninput = () => { clearTimeout(t); t = setTimeout(ver, 150); }; ver();
-    ficha.onclick = e => { const b = e.target.closest('[data-elige]'); if (b) return luego(Number(b.dataset.elige)); if (e.target.closest('.carta')) return; comunes(e); }; mostrar(); if (grande.matches) q.focus();
+    ficha.onclick = e => { const b = e.target.closest('[data-elige]'); if (b) { clearTimeout(t); return luego(Number(b.dataset.elige)); } if (e.target.closest('.carta')) return; comunes(e); }; mostrar(); if (grande.matches) q.focus();
   }
   const filaCarta = c => fila(c, c.precio ? eur(c.precio) : 'Sin precio').replace('data-id=', 'data-elige=');
   const buscaCarta = propias => t => { const p = x.sinTildes(t).split(' ').filter(Boolean), v = l => l.sort((a, b) => b.precio - a.precio); return p.join('').length < 2 ? v(propias()) : v(x.cartas().filter(c => p.every(w => c.busca.includes(w)))).sort((a, b) => (b.idioma === x.idioma()) - (a.idioma === x.idioma())); };
