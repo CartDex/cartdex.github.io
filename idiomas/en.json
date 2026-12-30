@@ -3148,5 +3148,6 @@
   "pone una vida encima del mazo": "puts a Life card on top of their deck",
   "cambia su mano: § cartas": "redraws their hand: § cards",
   "Más cartas con su efecto en Combate": "More cards with working effects in Battle",
-  "Más de 110 cartas, casi todos los líderes entre ellas, ya hacen lo que dice su texto.": "Over 110 cards, including nearly every Leader, now do what their text says."
+  "Más de 110 cartas, casi todos los líderes entre ellas, ya hacen lo que dice su texto.": "Over 110 cards, including nearly every Leader, now do what their text says.",
+"Archivador antiguo borrado": "Old binder deleted"
 }
