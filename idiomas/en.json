@@ -3395,5 +3395,19 @@
 "Carta siguiente": "Next card",
 "No encuentro esa colección": "Can't find that set",
 "Pasa de carta en carta": "Browse card by card",
-"Con las flechas o deslizando la foto. Además, cada colección tiene su propio enlace para mandarlo a quien quieras.": "Use the arrows or swipe the picture. Plus, every set now has its own link to send to anyone."
+"Con las flechas o deslizando la foto. Además, cada colección tiene su propio enlace para mandarlo a quien quieras.": "Use the arrows or swipe the picture. Plus, every set now has its own link to send to anyone.",
+"Copias automáticas": "Automatic backups",
+"CartDex guarda sola una copia cada día que cambias algo, en este dispositivo. Si pierdes cartas o borras algo sin querer, puedes volver a un día anterior.": "CartDex saves a backup on this device each day you change something. If you lose cards or delete something by mistake, you can go back to an earlier day.",
+"Se guardan las diez últimas y se borran de aquí al salir de tu cuenta. Para tener una copia fuera del dispositivo, usa «Guardar copia» en Ajustes.": "The last ten are kept, and they are removed from here when you sign out. To keep a backup outside this device, use “Save backup” in Settings.",
+"§ cartas · § mazos": "§ cards · § decks",
+"Volver a esta": "Go back to this",
+"Todavía no hay ninguna. La primera se guarda con tu próximo cambio.": "There are none yet. The first one is saved with your next change.",
+"Todo quedará como en esa copia (§ cartas)§. Antes se guarda una copia de lo que tienes ahora. ¿Seguir?": "Everything will go back to how it was in that backup (§ cards)§. A backup of what you have now is saved first. Continue?",
+"Copia recuperada": "Backup restored",
+"Más opciones§": "More options§",
+"Copias automáticas y pantallas más limpias": "Automatic backups and tidier screens",
+"Si borras algo sin querer, vuelve a un día anterior desde Ajustes. Y hay muchas más fotos en Sellado y promos.": "If you delete something by mistake, go back to an earlier day from Settings. There are also many more photos in Sealed and promos.",
+"Última actualización: 30 de diciembre de 2026": "Last updated: 30 December 2026",
+"Copias en tu dispositivo": "Backups on your device",
+"CartDex guarda en tu navegador hasta diez copias de tus datos, para que puedas volver atrás. No salen del dispositivo y se borran al salir de tu cuenta o al borrarla. Si sales con cambios sin subir a la nube, se quedan hasta que vuelvas a entrar.": "CartDex keeps up to ten backups of your data in your browser so you can go back. They never leave the device and are deleted when you sign out or delete your account. If you sign out with changes not yet uploaded, they stay until you sign in again."
 }

@@ -4,6 +4,7 @@ import { ZONA, variantes, extraerCodigo } from './ocr.js';
 import { segura, posible, endereza } from './lector.js';
 import { iniciarMazos } from './mazos.js';
 import { copiasDe } from './inicios.js';
+import * as copias from './copias.js';
 import { corto } from './adornos.js';
 import { iniciarCombate } from './combate.js';
 import { empaquetar, desempaquetar } from './juego.js';
@@ -122,11 +123,27 @@ function meter(k, y) {
 // Con mensaje, enseña un aviso con «Deshacer»
 function guardar(mensaje) {
   if (!libre()) { mis = leerDatos(null); pintar(); return pedirCuenta(); }
-  const antes = previo, logro = apuntar(mis); anotar(); escribir(); const despues = previo; if (poseidas().size) uso.paso('g');
+  const antes = previo, logro = apuntar(mis); copiaHoy(antes); anotar(); escribir(); const despues = previo; if (poseidas().size) uso.paso('g');
   navigator.storage?.persist?.(); pintar(); programar();
   // Se deshace solo ese cambio: lo que haya llegado después de otro dispositivo se conserva
   const cumple = logro ? 'Misión de la semana cumplida' : ''; if (cumple && !mensaje) avisar(cumple, 'Ver', () => irA('inicio'));
   if (mensaje) avisar(cumple ? `${mensaje}. ${cumple}` : mensaje, 'Deshacer', () => { mis = leerDatos(mezclar(leerDatos(JSON.parse(despues)), mis, leerDatos(JSON.parse(antes)))); guardar(); avisar('Deshecho'); dispatchEvent(new Event('deshecho')); });
+}
+// La copia del día es de cómo estaba todo antes del primer cambio
+const conAlgo = m => m.carteras.some(c => c.cartas.length) || ['album', 'mazos', 'ventas', 'partidas', 'sellado', 'graduadas', 'deseos'].some(k => m[k].length);
+function copiaHoy(d = previo, ya) { try { if (!libre() || !conAlgo(leerDatos(JSON.parse(d)))) return Promise.resolve(); return copias.guarda(CLAVE, d, ya).catch(() => {}); } catch { return Promise.resolve(); } }
+async function formCopias() {
+  let l = []; try { l = await copias.lista(CLAVE); } catch { /* este navegador no las guarda */ }
+  const que = l.map(x => { try { const m = leerDatos(JSON.parse(x.d)); return { m, n: m.carteras.reduce((s, c) => s + c.cartas.reduce((t, y) => t + y.n, 0), 0) }; } catch { return null; } });
+  ficha.innerHTML = `<div class="cab"><h2>Copias automáticas</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><p>CartDex guarda sola una copia cada día que cambias algo, en este dispositivo. Si pierdes cartas o borras algo sin querer, puedes volver a un día anterior.</p>
+    ${l.map((x, i) => que[i] ? `<div class="copia"><span><b>${new Date(x.t).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}</b><small>${que[i].n} cartas · ${que[i].m.mazos.length} mazos</small></span><button data-volver-a="${i}">Volver a esta</button></div>` : '').join('') || '<p class="suave">Todavía no hay ninguna. La primera se guarda con tu próximo cambio.</p>'}
+    <p class="suave">Se guardan las diez últimas y se borran de aquí al salir de tu cuenta. Para tener una copia fuera del dispositivo, usa «Guardar copia» en Ajustes.</p>`;
+  ficha.onclick = async e => {
+    const b = e.target.closest('[data-volver-a]'); if (!b) return comunes(e); const i = Number(b.dataset.volverA);
+    if (!confirm(`Todo quedará como en esa copia (${que[i].n} cartas)${sinc ? ', también en tus otros dispositivos' : ''}. Antes se guarda una copia de lo que tienes ahora. ¿Seguir?`)) return;
+    await copiaHoy(previo, true); ficha.close(); mis = que[i].m; vista = 'todos'; ultima = mis.carteras[0].id; guardar('Copia recuperada');
+  };
+  mostrar();
 }
 let quitarAviso;
 function avisar(texto, boton, alPulsar) {
@@ -456,21 +473,26 @@ function postalSet(nombre) {
   const a = albumes(idiomaPref).find(y => y.nombre === nombre); if (!a) return; const t = poseidas(), n = progreso(a.base, t), [cod, nom] = partir(a.titulo), top = a.l.filter(c => t.has(c.id) && c.img).sort((p, q) => (q.precio || 0) - (p.precio || 0));
   postal.abrir({ antes: n === a.base.length ? 'He completado' : 'Voy a por', grande: cod || nom, debajo: cod ? `${nom} · ${n} de ${a.base.length}` : `${n} de ${a.base.length} cartas`, parte: n / a.base.length, cartas: top });
 }
+let masCol = false; document.addEventListener('toggle', e => { if (e.target.matches?.('.mas-c')) masCol = e.target.open; }, true);
 function detalle(titulo, grupos, tengo, especial, cabecera = '', extra = '', arte = null, meta = '') {
   // Acabados que hay en lo que se está viendo; se puede ver solo uno
   const hay = [['N', 'Normal'], ['F', 'Foil'], ['G', 'Gold'], ['', 'Sin confirmar']].map(([a, t]) => [a || '?', t, grupos.flatMap(g => g[1]).filter(l => l[0].ac === a)]).filter(x => x[2].length);
   const act = hay.some(x => x[0] === acab) ? acab : '';
-  if (hay.length > 1) cabecera += `<div class="tipos">${[['', 'Todos los acabados', grupos.flatMap(g => g[1])], ...hay].map(([v, t, l]) => `<button data-acab="${v}" aria-pressed="${act === v}">${t} <small>${l.length}</small></button>`).join('')}</div>`;
+  const acabados = hay.length < 2 ? '' : `<div class="tipos">${[['', 'Todos los acabados', grupos.flatMap(g => g[1])], ...hay].map(([v, t, l]) => `<button data-acab="${v}" aria-pressed="${act === v}">${t} <small>${l.length}</small></button>`).join('')}</div>`;
   if (act) grupos = grupos.map(([t, l]) => [t, l.filter(x => (x[0].ac || '?') === act)]);
   if (!libre()) filtro = 'todas';
   const h = grupos.flatMap(g => g[1]), tiene = l => l.some(c => tengo.has(c.id)), n = h.filter(tiene).length;
   faltanCM = [h.filter(l => !tiene(l)).map(l => [1, l[0].id]), !!especial];
   const coste = h.filter(l => !tiene(l)).reduce((s, l) => { const p = l.map(c => c.precio).filter(Boolean); return s + (p.length ? Math.min(...p) : 0); }, 0);
   const ver = grupos.map(([t, l]) => [t, l, l.filter(x => filtro === 'todas' || tiene(x) === (filtro === 'tengo'))]).filter(g => g[2].length);
+  // Lo que se usa de vez en cuando va plegado, para que las cartas queden cerca
+  const opc = [libre() && n < h.length && `<button data-cm>${ico('compartir')}Lo que me falta, para Cardmarket</button>`, libre() && n < h.length && meta && `<button data-meta="${esc(meta)}">${ico('ok')}${metas.es(meta) ? 'Ver mi objetivo' : 'Ponerla como objetivo'}</button>`,
+    libre() && meta && n && `<button data-postal-set="${esc(meta)}">${ico('imagen')}Imagen para compartir</button>`, meta && `<button data-enlace>${ico('compartir')}Enviar enlace de esta colección</button>`].filter(Boolean).join('');
+  const dentroMas = acabados + (opc ? `<div class="acc varias">${opc}</div>` : '');
   return `<div class="portada${arte === null ? ' lisa' : ''}">${arte === null ? '' : `${arte}<div class="sup"><button class="redondo" data-volver aria-label="Volver">${ico('volver')}</button>${pulsa('idioma', [['EN', 'Inglés'], ['JP', 'Japonés']], idiomaPref)}${extra || '<span class="redondo"></span>'}</div>${meta ? sobreDe(meta) : ''}`}${rotulo(titulo, 'h2')}
     <p class="cuenta"><span><b>${n}</b> / ${h.length}</span><span>${n < h.length ? `Te faltan ${h.length - n} · unos ${eur(coste)}` : h.length ? '¡Completa!' : ''}</span></p>${barra(n, h.length)}</div>${cabecera}
-    ${meta ? `<div class="acc"><button data-enlace>${ico('compartir')}Enviar enlace de esta colección</button></div>` : ''}${!libre() ? '' : pulsa('filtro', [['todas', 'Ambas'], ['faltan', 'Me faltan'], ['tengo', 'Tengo']], filtro)}
-    ${libre() && meta && n ? `<div class="acc"><button data-postal-set="${esc(meta)}">${ico('imagen')}Imagen para compartir</button></div>` : ''}${libre() && n < h.length ? `<div class="acc varias"><button data-cm>${ico('compartir')}Lo que me falta, para Cardmarket</button>${meta ? `<button data-meta="${esc(meta)}">${ico('ok')}${metas.es(meta) ? 'Ver mi objetivo' : 'Ponerla como objetivo'}</button>` : ''}</div>` : ''}${plegarTodo(ver.filter(g => g[0]).map(g => 'g:' + g[0]))}${ver.map(([t, todas, l]) => `${t ? titular('h3', 'g:' + t, t, `${van(todas, tengo, ' / ')}`) : ''}${t && plegadas.has('g:' + t) ? '' : `<div class="rejilla">${l.map(x => cromo(x, tengo, especial)).join('')}</div>`}`).join('')
+    ${!libre() ? '' : pulsa('filtro', [['todas', 'Ambas'], ['faltan', 'Me faltan'], ['tengo', 'Tengo']], filtro)}
+    ${dentroMas ? `<details class="mas-c"${masCol ? ' open' : ''}><summary>Más opciones${act ? `<small>${hay.find(x => x[0] === act)[1]}</small>` : ''}</summary>${dentroMas}</details>` : ''}${plegarTodo(ver.filter(g => g[0]).map(g => 'g:' + g[0]))}${ver.map(([t, todas, l]) => `${t ? titular('h3', 'g:' + t, t, `${van(todas, tengo, ' / ')}`) : ''}${t && plegadas.has('g:' + t) ? '' : `<div class="rejilla">${l.map(x => cromo(x, tengo, especial)).join('')}</div>`}`).join('')
       || `<p class="suave">${!h.length ? 'No hay cartas que coincidan.' : filtro === 'faltan' ? 'No te falta ninguna.' : 'Todavía no tienes ninguna.'}</p>`}`;
 }
 function pintarColeccion() {
@@ -1070,10 +1092,11 @@ $('#importar').onchange = async e => {
     if (!n && !l.favs.length && !l.deseos.length && !l.ventas.length && !l.mazos.length && !l.partidas.length && !l.sellado.length && !l.graduadas.length && !l.archivos.length && !l.metas.length) throw 0;
     for (const c of ['favs', 'deseos', 'ventas', 'alertas', 'hist', 'mazos', 'partidas', 'amigos', 'sellado', 'graduadas', 'archivos', 'metas', 'retos', 'perfil', 'sim', 'semanas']) if (!Array.isArray(d) && !d[c] || Array.isArray(d)) l[c] = mis[c]; // copias anteriores a esa función
     ajustes.close();
-    if (!poseidas().size && !mis.favs.length || confirm(`Se sustituirán todos tus portafolios y tu colección por los de la copia (${n} cartas distintas)${sinc ? ', también en tus otros dispositivos' : ''}. ¿Seguir?`)) { mis = l; vista = 'todos'; ultima = mis.carteras[0].id; guardar('Copia restaurada'); }
+    if (!poseidas().size && !mis.favs.length || confirm(`Se sustituirán todos tus portafolios y tu colección por los de la copia (${n} cartas distintas)${sinc ? ', también en tus otros dispositivos' : ''}. ¿Seguir?`)) { await copiaHoy(previo, true); mis = l; vista = 'todos'; ultima = mis.carteras[0].id; guardar('Copia restaurada'); }
   } catch { alert('Ese archivo no es una copia válida del portafolio.'); }
 };
 
+$('#b-copias').onclick = () => { ajustes.close(); if (!libre()) return pedirCuenta(); formCopias(); };
 $('#a-csv').onclick = () => { if (!libre()) { ajustes.close(); return pedirCuenta(); } colector.exportar(); };
 $('#de-csv').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; ajustes.close(); if (!libre()) return pedirCuenta(); colector.importar(f); };
 
@@ -1104,7 +1127,7 @@ async function sincronizar() {
     sinc = leerSinc(); if (!sinc) return; // otra pestaña puede haberla cambiado
     const bien = await vueltaNube(sinc, {
       leer: () => { if (ficha.open || !leerSinc()) return null; releer(); return mis; },
-      poner: d => { mis = d; escribir(); pintar(); }, limpiar: leerDatos,
+      poner: d => { copiaHoy(); mis = d; escribir(); pintar(); }, limpiar: leerDatos,
       guardarEstado: (s, antes) => { if (leerSinc()) localStorage.setItem(SINC, JSON.stringify(antes ? s : { ...s, hora: Date.now() })); }
     });
     if (bien && leerSinc()) { sinc.hora = Date.now(); localStorage.setItem(SINC, JSON.stringify(sinc)); social?.publicar(); if (cuenta && colector.viejos().length) cuenta.esAdmin().then(si => { if (si) colector.borraViejos(); }).catch(() => {}); if (cuenta) { const n = localStorage.getItem('op-mer-' + cuenta.quien?.uid); cuenta.marcar({ u: cuenta.quien?.usuario || '', g: mis.perfil?.alias || '', p: mis.perfil?.alias ? 1 : 0, m: n === null ? 0 : 1, a: Math.min(200, Number(n) || 0) }); localStorage.removeItem(SUELTOS); localStorage.removeItem(VIEJA); } }
@@ -1276,11 +1299,11 @@ if (cuenta) {
   $('#salir').onclick = async () => {
     ajustes.close(); await sincronizar(); const q = cuenta.quien, s = leerSinc(), listo = !aviso && s?.base && iguales(leerDatos(s.base), mis);
     if (!listo && !confirm('Hay cambios que aún no están en la nube. Se quedarán en este dispositivo hasta que vuelvas a entrar. ¿Salir igualmente?')) return;
-    try { await push.quitar().catch(() => {}); await cuenta.salir(); if (listo) { localStorage.removeItem('op-datos-' + q.uid); localStorage.removeItem('op-nube-' + q.uid); lote = []; pintarLote(); } avisar('Has salido de tu cuenta'); } catch (e) { avisar(e.message); }
+    try { await push.quitar().catch(() => {}); await cuenta.salir(); if (listo) { localStorage.removeItem('op-datos-' + q.uid); localStorage.removeItem('op-nube-' + q.uid); await copias.borra('op-datos-' + q.uid); lote = []; pintarLote(); } avisar('Has salido de tu cuenta'); } catch (e) { avisar(e.message); }
   };
   $('#borrar-cuenta').onclick = () => {
     if (!confirm('¿Borrar tu cuenta? Se eliminan para siempre tus portafolios, tu colección, tus mazos y tu diario, aquí y en la nube. No se puede deshacer. Si quieres conservarlos, pulsa antes «Guardar copia».')) return;
-    const q = cuenta.quien, borrar = async actual => { await cuenta.borrar(actual, mis.perfil.alias); push.quitar().catch(() => {}); recordar(null); for (const k of ['op-codigo-' + q.uid, 'op-datos-' + q.uid, 'op-nube-' + q.uid, 'op-pub-' + q.uid, 'op-mer-' + q.uid, 'op-mer-visto-' + q.uid]) localStorage.removeItem(k); ajustes.close(); avisar('Cuenta borrada'); };
+    const q = cuenta.quien, borrar = async actual => { await cuenta.borrar(actual, mis.perfil.alias); push.quitar().catch(() => {}); recordar(null); for (const k of ['op-codigo-' + q.uid, 'op-datos-' + q.uid, 'op-nube-' + q.uid, 'op-pub-' + q.uid, 'op-mer-' + q.uid, 'op-mer-visto-' + q.uid]) localStorage.removeItem(k); await copias.borra('op-datos-' + q.uid); ajustes.close(); avisar('Cuenta borrada'); };
     if (q.google !== false) return borrar().catch(e => { if (!e.nada) alert(`No se ha podido borrar: ${e.message}.`); });
     ajustes.close();
     ficha.innerHTML = `<div class="cab"><h2>Borrar mi cuenta</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><p>Escribe tu contraseña para confirmar que eres tú. Después no se puede deshacer.</p><form><div class="campos una"><label>Contraseña<input name="clave" type="password" required maxlength="100" autocomplete="current-password"></label></div><p class="baja" role="alert" hidden></p><div class="acc"><button class="baja">Borrar para siempre</button><button type="button" data-cerrar>Cancelar</button></div></form>`;
@@ -1338,7 +1361,7 @@ setTimeout(() => { mercado?.mirar(); push.repasa(); }, 4000); setTimeout(() => s
 const otraVez = !!navigator.serviceWorker?.controller, luegoSw = f => otraVez ? f() : setTimeout(f, 9000);
 luegoSw(() => navigator.serviceWorker?.register('sw.js').catch(() => {}));
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'panel.js', 'misiones.js', 'interfaz.css', 'lector.js', 'ojo.js', 'nucleo.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'nuevo.js', 'qr.js', 'fallo.js', 'push.js', 'torneo.js', 'mazos.js', 'inicios.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'panel.js', 'copias.js', 'misiones.js', 'interfaz.css', 'lector.js', 'ojo.js', 'nucleo.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'nuevo.js', 'qr.js', 'fallo.js', 'push.js', 'torneo.js', 'mazos.js', 'inicios.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); luegoSw(() => huellas().then(h => { huella = h; }, () => {}));
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();

@@ -84,7 +84,7 @@ async function leerTCG() {
         const oro = /\(gold\)/i.test(x.name) && g.abbreviation !== 'OP-PR', a = acabados.get(x.productId) || {};
         return (oro ? ['G'] : Object.keys(a).length ? Object.keys(a) : ['']).map(f => ({ id: x.productId, pack: /pack|promo/i.test(x.name), tema: temaDon(x.name.replace(/\((gold|alternate art|special foil|manga)\)/gi, '')), ac: f, p: a[f] ?? usd.get(x.productId) ?? 0 }));
       });
-      const cajas = p.results.filter(x => !/^DON!! Card(?! Pack)/.test(x.name) && !x.extendedData?.some(e => e.name === 'Number')).map(x => ({ id: x.productId, nombre: x.name }));
+      const cajas = p.results.filter(x => !/^DON!! Card(?! Pack)/.test(x.name) && !x.extendedData?.some(e => e.name === 'Number')).map(x => ({ id: x.productId, nombre: x.name, foto: x.imageCount !== 0 }));
       porGrupo.set(g.groupId, { g, cartas, dones, cajas, porNum: agrupar(cartas, c => c.num) });
     }
   }));
@@ -121,16 +121,127 @@ function clasificar({ nombre, rareza }) {
   return [n.includes('reprint') ? 'Reimpresión' : '', ''];
 }
 
+/* ---------- Promos ---------- */
+// Cardmarket da de alta las cartas de un mismo pack seguidas; TCGplayer dice de qué pack es cada una.
+// Una tanda que coincide casi entera con un solo pack deja saber qué versión es cada carta.
+function packsPromo(expansiones, tcg) {
+  const packs = new Map();
+  for (const s of tcg.values()) if (/PR|CS|RE$|ANN|PRE/.test(s.g.abbreviation) && !/^PRB/.test(s.g.abbreviation)) for (const c of s.cartas) {
+    const k = [...c.nombre.matchAll(/[([]([^)\]]*)[)\]]/g)].map(z => z[1]).filter(z => !/^\d+$|^(OP|ST|EB|P|PRB)\d*-\d+$|alternate art|^foil$|textured/i.test(z)).join(' · ');
+    if (k) { const q = packs.get(k) || packs.set(k, new Map()).get(k); q.set(c.num, [...(q.get(c.num) || []), c]); }
+  }
+  const tandas = [];
+  for (const l of expansiones) {
+    l.sort((a, b) => a.id - b.id);
+    for (const [k, q] of packs) if (q.size >= 4) for (let i = 0; i < l.length; i++) if (q.has(l[i].num)) {
+      const vis = new Set(); let mejor = null;
+      for (let j = i; j < l.length && j < i + q.size * 2.2 + 3 && l[j].id - l[Math.max(i, j - 1)].id <= 60; j++) if (q.has(l[j].num)) {
+        vis.add(l[j].num); const cubre = vis.size / q.size, limpia = vis.size / (j - i + 1), v = cubre * Math.min(1, limpia * 1.05);
+        if (v >= (q.size >= 8 ? .8 : .95) && (!mejor || v > mejor.v)) mejor = { k, q, v, l: l.slice(i, j + 1).filter(c => q.has(c.num)) };
+      }
+      if (mejor) tandas.push(mejor);
+    }
+  }
+  tandas.sort((a, b) => b.v * Math.log(b.q.size + 2) - a.v * Math.log(a.q.size + 2));
+  const hecho = new Map();
+  for (const t of tandas) {
+    if (t.l.some(c => hecho.has(c))) continue;
+    // Si otro pack explica igual de bien la tanda, no se sabe cuál es
+    if (tandas.some(o => o.k !== t.k && o.v >= t.v - .1 && o.l.filter(c => t.l.includes(c)).length >= t.l.length * .75)) continue;
+    for (const c of t.l) hecho.set(c, t);
+  }
+  for (const [c, t] of hecho) {
+    const o = t.q.get(c.num); if (o.length > 1 || t.l.filter(x => x.num === c.num).length > 1) continue;
+    if (c.p > 0 && o[0].p > 0 && Math.abs(Math.log(c.p / o[0].p)) > 2) continue; // precios que no cuadran ni de lejos
+    c.img = o[0].id; c.seguro = 1; c.et = t.k.replace(/One Piece (?=Japanese)/, '').replace(/Premium Card Collection -(.+?)-?$/, 'Premium Card Collection $1'); c.tipo = clasificar(o[0])[1]; c.ac = o[0].ac;
+  }
+}
+
 /* ---------- Producto sellado ---------- */
 const CLASES = { 'One Piece Booster': 's', 'One Piece Booster Boxes': 'c', 'One Piece Preconstructed Decks': 'm', 'One Piece Promo Products': 'o' };
 // Las mismas palabras en las dos webs, sin las que solo usa una. Si dos productos quedan iguales, no se pone imagen
-const palabras = n => n.toLowerCase().replace(/\((non-english|japanese|asia[^)]*)\)/g, '').replace(/\(12x booster box\)/, '').replace(/&/g, ' and ').replace(/starter deck \d+/, 'starter deck').replace(/volume|vol\./g, 'vol').replace(/^(extra|premium) booster:?\s*(one piece )?(?=\S*[a-z])/, '').replace(/500 years into/, '500 years in')
-  .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(w => w && !['pack', 'the', 'and', 'one', 'piece', 'card', 'game', 'set'].includes(w)).sort().join(' ');
+const palabras = n => n.toLowerCase().replace(/\((non-english|japanese|asia[^)]*)\)/g, '').replace(/\(\d+x (booster box|packs)\)/, '').replace(/\((sealed promotional )?bundle\)/, '').replace(/&/g, ' and ').replace(/starter deck \d+/, 'starter deck').replace(/volume|vol\.?(?=[\s\d])/g, 'vol ').replace(/premium booster( vol \s*2)? -/, 'the best$1').replace(/offline regional participation pack vol/, 'offline regional participation pack 2023 vol').replace(/^cs 2024 top/, 'championship 2024 top').replace(/^tournament pack vol\s+(\d) -winner-/, 'winner pack vol $1').replace(/round1/, 'round 1').replace(/^(extra|premium) booster:?\s*(one piece )?(?=\S*[a-z])/, '').replace(/500 years into/, '500 years in')
+  .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(w => w && !['pack', 'the', 'and', 'one', 'piece', 'card', 'game', 'set', 'version'].includes(w)).filter((w, i, l) => l.indexOf(w) === i).sort().join(' ');
+// Los que cada web llama de otra forma: idProduct de Cardmarket por nombre -> producto de TCGplayer
+const FOTO_SELLADO = {
+  "1st Anniversary Set (English Version)": 536588,
+  "2nd Anniversary Set / 4 Emperors (English Version)": 635482,
+  "2nd Japanese Anniversary Set (English Version)": 617585,
+  "Japanese 2nd Anniversary Set (Chinese Edition)": 617585,
+  "One Piece Card Game 3rd Japanese Anniversary Set (English Version)": 680488,
+  "One Piece Card Game 3rd English Anniversary Set (English Version)": 710691,
+  "Romance Dawn Booster Box": 557280,
+  "Romance Dawn Booster Box (Pre-Errata)": 450086,
+  "Romance Dawn Booster Box Case (12x Booster Box)": 450087,
+  "Romance Dawn Booster Box Case (12x Booster Box) (Pre-Errata)": 650853,
+  "Romance Dawn Box Promotion Booster": 532645,
+  "Paramount War Box Promotion Booster": 488298,
+  "1st Anniversary Tournament Pack": 520771,
+  "3rd Anniversary Tournament 3 Brothers Pack": 657797,
+  "3rd Anniversary Tournament Pack": 657796,
+  "4th Anniversary Tournament Pack - OP17": 712741,
+  "4th Anniversary Tournament Pack - OP18": 733372,
+  "OP15-EB04 Release Event Pack": 686456,
+  "Beginners Deck Party (ST23) - (ST28) Participation Pack": 636531,
+  "Beginners Deck Party (ST23) - (ST28) Winner Pack": 636532,
+  "CS 25-26 Top Player Pack Vol.2": 666910,
+  "CS 26-27 Top Player Pack Vol.1": 710247,
+  "Learn Together Deck Set 01": 628478,
+  "Starter Deck: ST01-ST04: Deck Set": 288225,
+  "Super PreRelease Starter Deck: ST01-ST04: Deck Set": 411372,
+  "Super PreRelease Starter Deck: Straw Hat Crew": 409506,
+  "Super PreRelease Starter Deck: Worst Generation": 408197,
+  "Super PreRelease Starter Deck: The Seven Warlords of the Sea": 411279,
+  "Super PreRelease Starter Deck: Animal Kingdom Pirates": 422137,
+  "Ultimate Deck: The Three Captains": 502982,
+  "Starter Deck: Edward.Newgate": 545033,
+  "Starter Deck: Edward.Newgate Deck Pack": 545033,
+  "Starter Deck: Donquixote Doflamingo": 545039,
+  "Starter Deck: Donquixote Doflamingo Deck Pack": 545039,
+  "Starter Deck: Smoker": 545045,
+  "Starter Deck: Smoker Deck Pack": 545045,
+  "Starter Deck: Charlotte Katakuri": 545048,
+  "Starter Deck: Charlotte Katakuri Deck Pack": 545048,
+  "Starter Deck: EX Ace & Newgate": 628448,
+  "Starter Deck: EX Ace & Newgate Deck Pack": 628448,
+  "Starter Deck EX: \"Gear 5\" Bonus Pack Booster": 628485,
+  "Starter Deck EX: \"Luffy & Ace\" Bonus Pack Booster": 692140,
+  "Devil Fruits Collection Vol.1 (Empty Box)": 516299,
+  "Empty Devil Fruits Collection Vol.3": 649748,
+  "Heroines Special Full Set": 717554,
+  "Official 9 Pocket Binder Vol.1 + 10x Thousand Sunny Don!!": 717458,
+  "Mini Case Set - Display (TS-03)": 725379,
+  "Mini Case Set - Full Set (TS-03)": 725379,
+  "Tin Pack Set Vol.1 (Gol D. Roger)": 620278,
+  "Tin Pack Set Vol.1 (Monkey D. Luffy)": 620279,
+  "Tin Pack Set Vol.2 (Monkey.D.Luffy)": 669273,
+  "Tin Pack Set Vol.2 (Monkey.D.Luffy) - Empty Box": 669273,
+  "Tin Pack Set Vol.2 (Portgas.D.Ace)": 669277,
+  "Tin Pack Set Vol.2 (Portgas.D.Ace) - Empty Box": 669277,
+  "Tin Pack Set Vol.2 (Sabo)": 669278,
+  "Tin Pack Set Vol.2 (Sabo) - Empty Box": 669278,
+  "Treasure Boosters Set": 565285,
+  "Treasure Boosters Set Case": 646249,
+  "Premium Card Collection 6 assort Vol.1 (Bandai Card Games Fest 25-26)": 649694,
+  "Gift Collection - Heriones (GC-2026)": 727129,
+  "Gift Collection 2023 Booster": 547692,
+  "Anime 25th Collection Booster": 594068,
+  "Anime 25th Collection Booster Box": 594069,
+  "Anime 25th Collection Booster Box Case (12x Booster Box)": 594070,
+  "Heroines Edition Booster": 666727,
+  "Heroines Edition Booster Box": 666891,
+  "Heroines Edition Booster Box Case (12x Booster Box)": 666892,
+  "Pack de Tournoi 2025 Vol.3": 641169,
+  "Starter Deck: EX Luffy & Ace God Deck Pack": 692138,
+  "The Best Sleeved Booster": 622980,
+  "The Best Vol.2 Sleeved Booster": 657211,
+  "Heroines Edition Sleeved Booster": 666727
+};
 function sellado(prod, precio, tcg, exps) {
-  const im = new Map(); for (const s of tcg.values()) for (const c of s.cajas) { const k = palabras(c.nombre); im.set(k, im.has(k) ? 0 : c.id); }
+  const im = new Map(); for (const s of tcg.values()) for (const c of s.cajas) { if (!c.foto) continue; const k = palabras(c.nombre); im.set(k, im.has(k) ? 0 : c.id); }
   return prod.products.filter(p => CLASES[p.categoryName]).map(p => {
     const g = precio.get(p.idProduct) || {}, m = p.name.match(/\s*\((Non-English|Japanese|Asia[^)]*)\)/i), e = exps.get(p.idExpansion);
-    return [p.idProduct, p.name.replace(m?.[0] || '\0', '').replace(/""/g, '"').trim(), CLASES[p.categoryName], m ? /^asia/i.test(m[1]) ? 'Asia' : 'JP' : 'EN', e && e.nombre !== 'Promos y especiales' ? e.nombre.split(':')[0] : '', g.trend || g.avg30 || g.low || 0, g.avg7 || 0, im.get(palabras(p.name)) || 0];
+    return [p.idProduct, p.name.replace(m?.[0] || '\0', '').replace(/""/g, '"').trim(), CLASES[p.categoryName], m ? /^asia/i.test(m[1]) ? 'Asia' : 'JP' : 'EN', e && e.nombre !== 'Promos y especiales' ? e.nombre.split(':')[0] : '', g.trend || g.avg30 || g.low || 0, g.avg7 || 0, im.get(palabras(p.name)) || FOTO_SELLADO[p.name.replace(m?.[0] || '\0', '').replace(/""/g, '"').trim()] || 0];
   });
 }
 
@@ -200,6 +311,8 @@ export async function actualizar() {
     }
     for (const g of agrupar(l.filter(c => !c.ac), c => c.nombre).values()) if (g.length > 1) g.sort((a, b) => a.id - b.id).forEach((c, i) => { c.v = 'V.' + (i + 1); });
   }
+
+  packsPromo([...exps.values()].filter(e => !e.idioma && !SIN_TCG[e.id]).map(e => [...e.porNum.values()].flat()), tcg);
 
   const lista = [...exps.values()], idx = new Map(lista.map((e, i) => [e.id, i]));
   // Nombres e imágenes japoneses (japones.py): el más reciente está en la rama del historial

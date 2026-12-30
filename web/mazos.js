@@ -285,6 +285,14 @@ export function iniciarMazos(a) {
     formImportar(p.slice(1).join('\n').slice(0, 3000), (p[0] || '').slice(0, 40)); return true;
   }
 
+  // Tres a la vista; lo demás, en «Más»
+  const BASICAS = ['mios', 'guardados', 'meta'];
+  function pestanas() {
+    const b = ([v, n, k]) => `<button data-modo="${v}" aria-pressed="${est.modo === v}">${n}${k ? ` <small>${k}</small>` : ''}</button>`;
+    const otras = [['compras', 'Qué me compro'], ['diario', 'Diario', a.mis().partidas.length], ['cambia', 'Qué cambia'], ['ban', 'Prohibidas']].filter(([v]) => !esSencillo() || !['cambia', 'diario'].includes(v)), abre = est.mas || !BASICAS.includes(est.modo);
+    return `<div class="tipos modos">${[['mios', 'Con mis cartas'], ['guardados', 'Mis mazos', a.mis().mazos.length], ['meta', 'De torneo']].map(b).join('')}<button data-mas aria-expanded="${abre}">Más</button></div>${abre ? `<div class="tipos modos mas-m">${otras.map(b).join('')}</div>` : ''}`;
+  }
+
   function pintar() {
     if ($('#v-mazos').hidden) return;
     if (!D) { caja.innerHTML = fallo ? '<p class="suave">No se han podido cargar los mazos. Comprueba la conexión.</p><button data-reintentar>Reintentar</button>' : '<p class="suave">Cargando mazos…</p>'; if (!fallo) cargando ||= cargar(); return; }
@@ -296,7 +304,7 @@ export function iniciarMazos(a) {
     const publico = ['meta', 'cambia', 'ban'].includes(est.modo); if (!a.libre()) { if (est.modo === 'mios' && !est.pedido) est.modo = 'meta'; else if (!publico) est.lider = est.guardado = est.compra = null; }
     const cerrado = !a.libre() && !publico, t = tuyas(), dentro = est.guardado || est.lider || est.compra; actual = null; $('#maz-cab').hidden = !!dentro;
     caja.innerHTML = est.guardado ? detalleGuardado(t) : est.lider ? (est.modo === 'meta' ? detalleMeta(t) : detalleMio(t))
-      : est.compra ? extras.vistaCompras(t) : `<div class="tipos modos">${[['mios', 'Con mis cartas'], ['guardados', 'Mis mazos', a.mis().mazos.length], ['meta', 'De torneo'], ['ban', 'Prohibidas'], ['cambia', 'Qué cambia'], ['compras', 'Qué me compro'], ['diario', 'Diario', a.mis().partidas.length]].filter(([v]) => !esSencillo() || !['cambia', 'diario'].includes(v)).map(([v, n, k]) => `<button data-modo="${v}" aria-pressed="${est.modo === v}">${n}${k ? ` <small>${k}</small>` : ''}</button>`).join('')}</div>` + { mios: vistaMios, meta: vistaMeta, guardados: vistaGuardados, compras: extras.vistaCompras, cambia: extras.vistaCambios, ban: inicios.prohibidas, diario: extras.vistaDiario, cerrado: a.muro }[cerrado ? 'cerrado' : est.modo](t);
+      : est.compra ? extras.vistaCompras(t) : pestanas() + { mios: vistaMios, meta: vistaMeta, guardados: vistaGuardados, compras: extras.vistaCompras, cambia: extras.vistaCambios, ban: inicios.prohibidas, diario: extras.vistaDiario, cerrado: a.muro }[cerrado ? 'cerrado' : est.modo](t);
     const act = caja.querySelector('.modos [aria-pressed=true]'); if (act) act.parentElement.scrollLeft = act.offsetLeft - act.parentElement.clientWidth / 2 + act.offsetWidth / 2;
   }
   const extras = iniciarExtras({ a, est, D: () => D, dec, plural, dia, nombre, muestra, barata, coste, rejilla, portada, puntos, cab, pinta: () => pintar(), actual: x => { actual = x; }, importar: (t, n) => formImportar(t, n) }), cruces = l => esSencillo() ? '' : extras.cruces(l), proba = c => esSencillo() ? '' : extras.proba(c);
@@ -322,7 +330,8 @@ export function iniciarMazos(a) {
     if ('copiarival' in d) { const R = listaBase(actual.l), y = scrollY; nuevo(actual.l, R ? R.c : [...ideal(D, actual.l, est.estandar)], (R ? `${nombre(actual.l)} ${R.pop ? `popular ${R.pop}` : `${R.pos}.º ${R.t}`}` : `${nombre(actual.l)} promedio`).slice(0, 40)); guardar(`Mazo guardado: ${a.mis().mazos.at(-1).nombre}`); return scrollTo(0, y); }
     if ('importar' in d) return formImportar();
     if (d.solomias) { est.soloMias = d.solomias === '1'; const y = scrollY; pintar(); return scrollTo(0, y); }
-    if (d.modo) { est.modo = d.modo; est.pedido = true; return pintar(); }
+    if ('mas' in d) { est.mas = b.getAttribute('aria-expanded') !== 'true'; if (!est.mas && !BASICAS.includes(est.modo)) { est.modo = 'mios'; est.pedido = true; } return pintar(); }
+    if (d.modo) { est.modo = d.modo; est.pedido = true; if (BASICAS.includes(d.modo)) est.mas = false; return pintar(); }
     if (d.todos) { est.todos = d.todos === '1'; return pintar(); }
     if ('color' in d) { est.color = d.color; return pintar(); }
     if (d.orden) { est.orden = d.orden; return pintar(); }

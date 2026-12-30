@@ -80,3 +80,9 @@ dialog::backdrop{background:#060507bf}
 @media (min-width:900px){.sobre-c{height:84px}.portada .sobre-c{height:200px;right:34px;bottom:30px}}
 .pasa-c [data-pasar="1"] .i{transform:rotate(180deg)}
 @media (max-width:899px){.sobre-c{height:54px;right:12px;bottom:42px}.conjunto .set:has(.sobre-c) b{padding-right:42px}.portada .sobre-c{height:92px;bottom:64px}.portada:has(.sobre-c) h2{padding-right:82px}}
+
+/* -------- Más opciones de una colección y de Mazos; copias automáticas */
+.mas-c{margin-top:10px}.mas-c summary{min-height:44px;padding:8px 0;font-size:.94rem}.mas-c summary small{color:var(--suave);font-weight:500}.mas-c .tipos{margin:0 -16px;padding:2px 16px 8px!important}.mas-c .tipos button:not([aria-pressed=true]){background:var(--alto)}.mas-c .acc{padding-bottom:14px;margin-top:4px}.mas-c .acc button{flex:1 1 230px;background:var(--alto);box-shadow:none}
+.modos [data-mas]::after{content:'';width:7px;height:7px;margin:-3px 0 0 2px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}.modos [data-mas][aria-expanded=true]::after{transform:rotate(-135deg);margin-top:4px}#mazos>.mas-m{margin-top:2px}
+.copia{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--linea)}.copia span{flex:1;min-width:0}.copia small{display:block;color:var(--suave)}.copia button{flex:none;padding-inline:14px}
+@media (max-width:600px){#mazos>.modos{gap:6px}#mazos>.modos button{padding-inline:11px;font-size:.82rem}}
