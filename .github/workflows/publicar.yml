@@ -27,6 +27,9 @@ jobs:
       - continue-on-error: true
         timeout-minutes: 3
         run: python3 -m pip install -q pillow || true; python3 huellas.py historial/huellas.json 60
+      # La carta de la portada, con la foto ya puesta en la página
+      - continue-on-error: true
+        run: node portada.mjs
       # La app en inglés sale de la española y de idiomas/en.json
       - run: node idiomas/generar.mjs
       # Una página por carta para los buscadores

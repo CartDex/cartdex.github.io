@@ -210,7 +210,7 @@ export function iniciarSobres(a) {
     amigos = l.filter(Boolean); if (pagina === 'amigos') pintar();
   }
   // Se esperan las imágenes un momento, para que al girar no salga la carta en negro
-  const cargadas = (l, t) => Promise.race([Promise.all(l.map(c => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = fotoEn(c, t); }))), new Promise(r => setTimeout(r, 4000))]);
+  const cargadas = (l, t) => Promise.race([Promise.all(l.map(c => new Promise(r => { const i = new Image(); i.onload = r; i.onerror = () => { if (!a.repon(i)) r(); }; i.src = fotoEn(c, t); }))), new Promise(r => setTimeout(r, 4000))]);
   async function ciegas(i) { const x = amigos[i], v = vez; if (!x || S.k === hoy()) return; const l = [...x.l].sort((p, q) => nivel(q) - nivel(p) || (q.precio || 0) - (p.precio || 0)).slice(0, SUELTAS); for (let j = l.length - 1; j > 0; j--) { const k = Math.floor(Math.random() * (j + 1)); [l[j], l[k]] = [l[k], l[j]]; } await cargadas(l, 400); if (v !== vez || !dentro) return; ap = { l, de: x.a, sale: null }; ve('ciegas'); }
   function elige(i) {
     carga(); if (ap.sale != null || S.k === hoy()) return; const c = ap.l[i]; ap.sale = i; S.k = hoy(); S['c' + c.id] = (S['c' + c.id] || 0) + 1; if ((c.precio || 0) > (a.carta(S.mc)?.precio || 0)) S.mc = c.id; guarda(); const b = caja.querySelectorAll('.so-cinco .so-viva'); b[i].classList.add('girada', 'mia'); b.forEach(x => { x.disabled = true; }); suena(nivel(c) >= 4 ? 'gana' : 'trigger');

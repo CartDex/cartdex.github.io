@@ -1,6 +1,7 @@
 // Novedades de CartDex. Para anunciar algo: ponerlo arriba con una fecha nueva en v. El aviso sale una vez a quien ya conocía la app
 const K = 'op-nuevo';
 export const LISTA = [
+  { v: '2026-12-30c', t: 'Comparte una carta', d: 'Una imagen con la carta y su precio de hoy, para WhatsApp o tus historias. El botón está en cada carta.', ir: 'coleccion', b: 'Ver' },
   { v: '2026-12-30b', t: 'Avisos del chat', d: 'Entérate en el móvil cuando un amigo te escribe en el mercado.', ir: 'mercado', b: 'Ver', si: 'avisos' },
   { v: '2026-12-30', t: 'Invita a tus amigos', d: 'Pásales un enlace o que escaneen tu QR, y os añadís con un toque.', ir: 'amigos', b: 'Invitar' },
   { v: '2026-12-30', t: 'Buzón de ideas y fallos', d: 'Cuéntanos qué falla o qué añadirías, sin salir de la app.', ir: 'buzon', b: 'Escribir' },
