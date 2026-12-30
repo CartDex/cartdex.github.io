@@ -1,6 +1,7 @@
 // Novedades de CartDex. Para anunciar algo: ponerlo arriba con una fecha nueva en v. El aviso sale una vez a quien ya conocía la app
 const K = 'op-nuevo';
 export const LISTA = [
+  { v: '2026-12-30e', t: 'Simulador de sobres', d: 'Abre 2 sobres al día y una caja a la semana, gratis. Es un juego: las cartas no son reales ni entran en tu colección.', ir: 'sobres', b: 'Abrir' },
   { v: '2026-12-30d', t: 'Más cartas con su efecto en Combate', d: 'Más de 110 cartas, casi todos los líderes entre ellas, ya hacen lo que dice su texto.', ir: 'combate', b: 'Jugar' },
   { v: '2026-12-30c', t: 'Comparte una carta', d: 'Una imagen con la carta y su precio de hoy, para WhatsApp o tus historias. El botón está en cada carta.', ir: 'coleccion', b: 'Ver' },
   { v: '2026-12-30b', t: 'Avisos del chat', d: 'Entérate en el móvil cuando un amigo te escribe en el mercado.', ir: 'mercado', b: 'Ver', si: 'avisos' },

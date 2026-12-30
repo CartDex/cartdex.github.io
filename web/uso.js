@@ -30,12 +30,13 @@ export function crearUso(config, conCuenta) {
   }
   if (vale) { setTimeout(cuenta, 3000); document.addEventListener('visibilitychange', () => setTimeout(cuenta, 1500)); }
   return {
+    puede: () => vale && lee() !== null,
     abre(k) { const o = lee(); if (vale && o && k in APARTADOS && !o.s.includes(k)) { o.s.push(k); localStorage.setItem(K, JSON.stringify(o)); } },
     activo: () => localStorage.getItem(K) !== 'no', poner(si) { si ? localStorage.removeItem(K) : localStorage.setItem(K, 'no'); }
   };
 }
 
-const CLASE = { f: 'Fallo', i: 'Idea', o: 'Opinión' };
+const AUTO = '[auto] ', CLASE = { f: 'Fallo', i: 'Idea', o: 'Opinión' };
 export function iniciarAdmin({ esc, ico, cuenta }) {
   const num = n => Number(n || 0).toLocaleString('es-ES'), fecha = (d, o) => new Date(d * DIA).toLocaleDateString('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'short', ...o });
   const fichas = l => `<div class="adm-f">${l.map(([t, n, s]) => `<div><span>${t}</span><b>${num(n)}</b>${s ? `<small>${s}</small>` : ''}</div>`).join('')}</div>`;
@@ -49,10 +50,10 @@ export function iniciarAdmin({ esc, ico, cuenta }) {
     t.insertAdjacentHTML('beforeend', r.docs.map(s => { const d = s.data(); return `<tr><th>${d.u ? esc(d.u) : '<span class="suave">Sin usuario</span>'}${d.g ? `<small>Perfil público: @${esc(d.g)}</small>` : ''}</th><td>${fecha(d.c, { year: 'numeric' })}</td><td>${d.t?.toDate ? d.t.toDate().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</td></tr>`; }).join(''));
     mas.hidden = r.docs.length < 50; mas.onclick = () => { mas.hidden = true; lista(c, n, r.docs.at(-1)).catch(() => { mas.hidden = false; }); };
   }
-  // Buzón: lo que escribe la gente desde «Escríbenos». Texto de cualquiera: siempre escapado
+  // Buzón: lo que escribe la gente desde «Escríbenos» y los errores que manda la propia app. Texto de cualquiera: siempre escapado
   async function buzon(c, n) {
     const { F, db } = n, z = c.querySelector('#adm-z'), r = await F.getDocs(F.query(F.collection(db, 'buzon'), F.orderBy('t', 'desc'), F.limit(50))); if (!z?.isConnected) return; const refs = r.docs.map(d => d.ref);
-    z.innerHTML = r.docs.map((s, i) => { const d = s.data(), correo = /^[^\s@<>"]+@[^\s@<>"]+$/.test(d.c) ? d.c : ''; return `<article class="panel carta-b"><p><b class="tipo-${d.k === 'f' ? 'f' : 'o'}">${CLASE[d.k] || ''}</b> <span class="suave">${d.t?.toDate ? d.t.toDate().toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</span></p><p class="dice">${esc(d.x)}</p><details><summary>Datos del dispositivo</summary><pre>${esc(d.d)}</pre></details><div class="acc varias">${correo ? `<a class="btn" href="mailto:${esc(encodeURIComponent(correo))}?subject=CartDex">Responder a ${esc(correo)}</a>` : ''}<button data-borra-b="${i}">Borrar</button></div></article>`; }).join('') || '<p class="suave">No hay mensajes.</p>';
+    z.innerHTML = r.docs.map((s, i) => { const d = s.data(), correo = /^[^\s@<>"]+@[^\s@<>"]+$/.test(d.c) ? d.c : ''; const solo = d.k === 'f' && d.x.startsWith(AUTO); return `<article class="panel carta-b"><p><b class="tipo-${d.k === 'f' ? 'f' : 'o'}">${solo ? 'Error automático' : CLASE[d.k] || ''}</b> <span class="suave">${d.t?.toDate ? d.t.toDate().toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</span></p><p class="dice">${esc(solo ? d.x.slice(AUTO.length) : d.x)}</p><details><summary>Datos del dispositivo</summary><pre>${esc(d.d)}</pre></details><div class="acc varias">${correo ? `<a class="btn" href="mailto:${esc(encodeURIComponent(correo))}?subject=CartDex">Responder a ${esc(correo)}</a>` : ''}<button data-borra-b="${i}">Borrar</button></div></article>`; }).join('') || '<p class="suave">No hay mensajes.</p>';
     z.onclick = async e => { const b = e.target.closest('[data-borra-b]'); if (!b || !confirm('¿Borrar este mensaje? No se puede recuperar.')) return; b.disabled = true; try { await F.deleteDoc(refs[b.dataset.borraB]); b.closest('article').remove(); if (!z.querySelector('article')) z.innerHTML = '<p class="suave">No hay mensajes.</p>'; } catch { b.disabled = false; } };
   }
   const pendientes = async () => { const { F, db } = await cuenta.nube(); return (await F.getCount(F.collection(db, 'buzon'))).data().count; };

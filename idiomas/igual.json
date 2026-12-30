@@ -722,5 +722,14 @@
 "vidaMazo",
 "manoNueva",
 "donLider",
-"scroll-behavior:auto;scroll-snap-type:none"
+"scroll-behavior:auto;scroll-snap-type:none",
+"(correo)",
+"[auto]",
+"nogiraE",
+"enBasura",
+"manoMenos",
+"robarHasta",
+"rivalDonMas",
+"rivalEvita",
+"alTrig"
 ]
