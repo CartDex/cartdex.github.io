@@ -5,7 +5,7 @@ import { segura, posible, endereza } from './lector.js';
 import { iniciarMazos } from './mazos.js';
 import { copiasDe } from './inicios.js';
 import { eventoDe, nombreEvento, EVENTOS } from './eventos.js';
-import { sobreDePack } from './packs.js';
+import { sobreDePack, fotoProducto } from './packs.js';
 import * as copias from './copias.js';
 import { corto } from './adornos.js';
 import { iniciarCombate } from './combate.js';
@@ -70,6 +70,8 @@ function cargar(d) {
     c.imgJp = J.imgs[c.img] || ''; c.busca += ' ' + sinTildes(c.nomJp);
   }
   productos = new Map((d.sell || []).map(([id, nombre, clase, idioma, set, precio, m7, img]) => [id, { id, nombre, clase, idioma, set, precio, m7, img: img || FOTO_ST[id] || FOTO_SET[`${set} ${/ Booster$/.test(nombre) ? 's' : / Booster Box$/.test(nombre) ? 'c' : ''}`] || 0, busca: sinTildes(`${nombre} ${set} ${{ s: 'sobre', c: 'caja', m: 'mazo', o: 'pack' }[clase]} ${idioma === 'JP' ? 'japones' : ''}`) }]));
+  // Packs sin foto de los que sí se sabe qué cartas traen: se enseña la mejor
+  { const sin = [...productos.values()].filter(p => !p.img && p.idioma === 'EN'), por = new Map(); for (const c of cartas) if (c.ev?.pack && c.img && c.seguro && (c.precio || 0) >= (por.get(c.ev.pack)?.precio || 0)) por.set(c.ev.pack, c); for (const [k, c] of por) { const p = sobreDePack(k, sin); if (p) p.img = 'c' + c.img; } }
   segunIdioma();
   porId = new Map(cartas.map(c => [c.id, c])); porNum = new Map();
   for (const c of cartas) if (c.num) porNum.set(c.num, [...(porNum.get(c.num) || []), c]);
@@ -187,7 +189,7 @@ function origen(c) {
   if (!dePack.has(clave)) { const l = [...productos.values()].filter(p => p.set === s && p.idioma === c.idioma && (p.clase === 's' ? / Booster$/.test(p.nombre) && !/Sleeved/.test(p.nombre) : p.clase === 'm' && !/Super PreRelease|Deck Pack|Deck Set/i.test(p.nombre))); dePack.set(clave, l.find(p => p.clase === 's') || l[0] || null); }
   const p = dePack.get(clave); return p && { p, t: p.clase === 'm' ? 'Viene en este mazo:' : c.tipo && c.tipo !== 'foil' ? 'Puede salir en este sobre, pero es difícil:' : 'Puede salir en este sobre:' };
 }
-const tiraProducto = p => p ? `<button class="tira-p" data-prod="${p.id}">${p.img ? `<img src="${deTienda(p.img, 200)}" alt="" loading="lazy">` : ico('caja')}<span><b>${esc(p.nombre)}</b><small>Ver el sobre y su precio</small></span><strong>${p.precio ? eur(p.precio) : 'Sin precio'}</strong></button>` : '';
+const tiraProducto = p => p ? `<button class="tira-p" data-prod="${p.id}">${p.img ? `<img src="${fotoProducto(p.img, 200)}" alt="" loading="lazy">` : ico('caja')}<span><b>${esc(p.nombre)}</b><small>Ver el sobre y su precio</small></span><strong>${p.precio ? eur(p.precio) : 'Sin precio'}</strong></button>` : '';
 const fila = (c, der, extra = '') => `<button class="carta" data-id="${c.id}">${img(c, 200)}<span class="t"><b>${esc(c.nombre)}</b>${subtitulo(c)}<small>${[c.num, etiqueta(c)].filter(Boolean).map(esc).join(' · ')}</small><small class="una">${[c.idioma, nomSet(c.set, c.idioma)].filter(Boolean).map(esc).join(' · ')}</small>${c.ev && elPack(c.ev.pack) ? `<small class="una">Sobre: ${esc(elPack(c.ev.pack).nombre)}</small>` : ''}${extra}</span><span class="p">${der}</span></button>`;
 const signo = n => `<span class="${n < 0 ? 'baja' : 'sube'}">${n < 0 ? '' : '+'}${eur(n)}</span>`;
 

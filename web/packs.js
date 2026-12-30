@@ -14,3 +14,6 @@ export function sobreDePack(pack, productos) {
   const v = pack.match(/^(?:Winner Pack Vol\. (\d)|Tournament Pack Vol\. (\d) · Winner)$/), n = v ? `Tournament Pack Vol.${v[1] || v[2]} -Winner-` : DE[pack] || (/^OP\d\d$/.test(pack) ? `4th Anniversary Tournament Pack - ${pack}` : pack), q = llano(n);
   return productos.find(p => p.idioma === 'EN' && llano(p.nombre) === q) || null;
 }
+// Foto de un producto: de la tienda (número), nuestra (nombre de archivo) o la de una carta que trae (c + número)
+export const fotoProducto = (n, t) => typeof n === 'number' || /^c\d+$/.test(n) ? `https://tcgplayer-cdn.tcgplayer.com/product/${String(n).replace('c', '')}_in_${t}x${t}.jpg` : `producto/${n}.webp`;
+export const soloCarta = n => /^c\d+$/.test(n);

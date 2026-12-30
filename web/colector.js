@@ -1,4 +1,5 @@
 // Sellado, cartas gradeadas, archivador, lista para Cardmarket y hoja de cálculo. app.js le pasa sus herramientas en `x`.
+import { fotoProducto, soloCarta } from './packs.js';
 import { lineasCM, aCSV, leerCSV, casar } from './listas.js';
 import { empaquetar, desempaquetar } from './juego.js';
 
@@ -40,7 +41,7 @@ export function iniciarColector(x) {
   const mias = () => [...x.poseidas()].map(x.carta).filter(Boolean);
 
   /* ---------- Producto sellado ---------- */
-  const imgS = p => p?.img ? `<img src="https://tcgplayer-cdn.tcgplayer.com/product/${p.img}_in_200x200.jpg" alt="" loading="lazy">` : `<span class="sin caja">${esc(p?.set || CLASES[p?.clase] || '')}</span>`;
+  const imgS = p => p?.img ? `<img src="${fotoProducto(p.img, 200)}" alt="" loading="lazy">` : `<span class="sin caja">${esc(p?.set || CLASES[p?.clase] || '')}</span>`;
   const claseS = p => p.clase === 'c' && /\bcase\b/i.test(p.nombre) ? 'Lote de cajas' : CLASES[p.clase];
   const datosS = p => [claseS(p), p.set, p.idioma].filter(Boolean).map(esc).join(' · ');
   const filaS = (p, der, extra = '', attr = 'elige') => `<button class="carta sellado" data-${attr}="${p.id}">${imgS(p)}<span class="t"><b>${esc(p.nombre)}</b><small>${datosS(p)}</small>${extra}</span><span class="p">${der}</span></button>`;
@@ -57,7 +58,7 @@ export function iniciarColector(x) {
   const grupo = p => p.clase !== 'm' ? p.clase : esST(p) ? rara(p) ? '' : 'm' : 'o';
   const PL = { c: 'Cajas', s: 'Sobres', m: 'ST', o: 'Packs y colecciones' }, S = { lado: '', clase: '', tope: 48, puesto: false };
   const enCM = id => `https://www.cardmarket.com/es/OnePiece/Products?idProduct=${id}`;
-  const tarjeta = (p, mio) => `<button data-sello="${p.id}"><span class="s-foto">${p.img ? `<img src="https://tcgplayer-cdn.tcgplayer.com/product/${p.img}_in_400x400.jpg" alt="" loading="lazy">` : `<span>${ico('caja')}${esc(p.set || CLASES[p.clase])}<small>Sin foto</small></span>`}${mio ? `<em>${mio.n}</em>` : ''}</span><b>${esc(p.nombre)}</b><small>${datosS(p)}</small><strong>${p.precio ? eur(p.precio) : 'Sin precio'}</strong>${mio?.pagado != null && p.precio && S.lado ? `<small>${signo(valorS(mio) - mio.pagado * mio.n)}</small>` : ''}</button>`;
+  const tarjeta = (p, mio) => `<button data-sello="${p.id}"><span class="s-foto">${p.img ? `<img src="${fotoProducto(p.img, 400)}" alt="" loading="lazy">${soloCarta(p.img) ? '<i>Una carta que trae</i>' : ''}` : `<span class="s-falta f-${p.clase}">${ico('caja')}<b>${esc(p.nombre.replace(/\s*\(.*?\)/g, ''))}</b><small>Aún sin foto</small></span>`}${mio ? `<em>${mio.n}</em>` : ''}</span><b>${esc(p.nombre)}</b><small>${datosS(p)}</small><strong>${p.precio ? eur(p.precio) : 'Sin precio'}</strong>${mio?.pagado != null && p.precio && S.lado ? `<small>${signo(valorS(mio) - mio.pagado * mio.n)}</small>` : ''}</button>`;
   function tienda() {
     if (!S.puesto) { S.puesto = true; $('#s-idioma').value = x.idioma(); }
     const mios = new Map(x.mis().sellado.map(v => [v.id, v])), n = suma([...mios.values()], v => v.n), caja = $('#tienda');
@@ -70,7 +71,7 @@ export function iniciarColector(x) {
       return;
     }
     const t = $('#s-q').value, idi = $('#s-idioma').value, o = $('#s-orden').value, catalogo = buscaS(t, '').filter(grupo), hay = k => catalogo.filter(p => k === 'm' ? grupo(p) === k : (!idi || p.idioma === idi) && (!k || grupo(p) === k));
-    const orden = { nuevo: (a, b) => b.id - a.id, caro: (a, b) => b.precio - a.precio, barato: (a, b) => !a.precio - !b.precio || a.precio - b.precio, nombre: (a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }) }[o];
+    const orden = { nuevo: (a, b) => !a.img - !b.img || b.id - a.id, caro: (a, b) => b.precio - a.precio, barato: (a, b) => !a.precio - !b.precio || a.precio - b.precio, nombre: (a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }) }[o];
     $('#s-clases').innerHTML = Object.entries({ '': 'Todo', ...PL }).map(([k, v]) => `<button data-clase="${k}" aria-pressed="${k === S.clase}">${v} <small>${hay(k).length}</small></button>`).join('');
     const porST = (a, b) => b.set.localeCompare(a.set); const rej = l => `<div class="rejilla s-rej">${l.map(p => esST(p) ? `<div class="s-st">${tarjeta(p, mios.get(p.id))}<a class="btn" target="_blank" rel="noopener" href="${enCM(p.id)}">Comprar en Cardmarket</a></div>` : tarjeta(p, mios.get(p.id))).join('')}</div>`, nada = '<p class="suave">Nada coincide. Prueba con otro nombre o cambia el idioma.</p>';
     if (!S.clase && !t.trim() && o === 'nuevo') caja.innerHTML = Object.entries(PL).map(([k, v]) => { const l = hay(k).sort(k === 'm' ? porST : (a, b) => !a.img - !b.img || b.id - a.id); return l.length ? `<div class="s-cab"><h2>${v}</h2><button class="llano" data-clase="${k}" aria-label="Ver todo: ${v}">Ver todo (${l.length})</button></div>${rej(l.slice(0, grande.matches ? 8 : 4))}` : ''; }).join('') || nada;
