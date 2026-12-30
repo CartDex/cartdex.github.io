@@ -16,6 +16,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node actualizar.js
+      # Fotos que faltan en la tienda: se usa la de otra versión igual
+      - continue-on-error: true
+        timeout-minutes: 4
+        run: node fotos.mjs historial/fotos.json
       - run: node mazos.js
       # Efectos de las cartas para la zona de combate
       - run: node efectos.js

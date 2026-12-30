@@ -140,7 +140,7 @@ const fotoEn = (c, t) => repuestos.get(c.img)?.(t) || deTienda(c.img, t);
 function repon(i) {
   const m = /product\/(\d+)_in_(\d+)x/.exec(i.src); if (!m) return false; const id = Number(i.dataset.foto0 || m[1]), t = Number(m[2]); sinFoto.add(Number(m[1])); i.dataset.foto0 = id;
   const c = cartas.find(x => x.img === id); if (!c?.num) return false; const o = porNum.get(c.num)?.find(x => x.img && x.tipo === c.tipo && !sinFoto.has(x.img));
-  if (!o && c.tipo) return false; repuestos.set(id, o ? k => deTienda(o.img, k) : k => `https://wsrv.nl/?url=en.onepiece-cardgame.com/images/cardlist/card/${c.num}.png&w=${k === 200 ? 200 : 480}&output=webp`); i.src = repuestos.get(id)(t); return true;
+  if (!o && c.tipo) return false; repuestos.set(id, o ? k => deTienda(o.img, k) : k => `https://wsrv.nl/?url=en.onepiece-cardgame.com/images/cardlist/card/${c.num}.png&w=${k === 200 ? 200 : 480}&output=webp`); const s = repuestos.get(id)(t); i.src = i.crossOrigin ? s + (s.includes('?') ? '&c' : '?c') : s; return true;
 }
 // La imagen japonesa es la oficial, reducida por wsrv.nl; si fallara, se enseña la inglesa
 const foto = (c, t) => c.jp ? `https://wsrv.nl/?url=www.onepiece-cardgame.com/images/cardlist/card/${c.jp}.png&w=${t === 200 ? 200 : 480}&output=webp` : fotoEn(c, t);
@@ -215,7 +215,7 @@ function pintarPortafolio() {
 }
 
 /* ---------- Sellado, gradeadas y archivador ---------- */
-const colector = iniciarColector({ $, esc, ico, eur, img, foto, fila, signo, datos, etiqueta, avisar, guardar, sinTildes, meter, nuevaCartera, leerEuros, ficha, mostrar, comunes, repinta: () => pintarPortafolio(), abrirCarta: id => abrirCarta(id), albumes: i => albumes(i), poseidas, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, versiones: n => porNum.get(n), producto: id => productos.get(id), pedirCuenta: () => pedirCuenta(), productos: () => [...productos.values()], idioma: () => idiomaPref, quien: libre, muro: () => muro('portafolio'), pagina: () => paginaOtra, historia: id => historia(id), curva: l => curva(l, 'ac') });
+const colector = iniciarColector({ $, repon, esc, ico, eur, img, foto, fila, signo, datos, etiqueta, avisar, guardar, sinTildes, meter, nuevaCartera, leerEuros, ficha, mostrar, comunes, repinta: () => pintarPortafolio(), abrirCarta: id => abrirCarta(id), albumes: i => albumes(i), poseidas, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, versiones: n => porNum.get(n), producto: id => productos.get(id), pedirCuenta: () => pedirCuenta(), productos: () => [...productos.values()], idioma: () => idiomaPref, quien: libre, muro: () => muro('portafolio'), pagina: () => paginaOtra, historia: id => historia(id), curva: l => curva(l, 'ac') });
 
 /* ---------- Avisos de precio ---------- */
 function pintarAvisos() {
@@ -307,7 +307,7 @@ async function imagenLista({ t, b }) {
   g.fillStyle = '#0d1b2a'; g.fillRect(0, 0, W, z.height); g.textBaseline = 'top';
   const letra = (txt, x, y, f, c, max) => { g.font = `${f} system-ui,sans-serif`; g.fillStyle = c; if (max) while (g.measureText(txt).width > max && txt.length > 2) txt = txt.replace(/.…?$/u, '…'); g.fillText(txt, x, y); return g.measureText(txt).width; };
   const an = letra('Cart', M, 38, '700 52px', '#f4ead5'); letra('Dex', M + an, 38, '700 52px', '#f2b632');
-  const carga = c => new Promise(r => { if (!c.img) return r(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(i); i.onerror = () => r(null); setTimeout(() => r(null), 12000); i.src = foto(c, 400) + (c.jp ? '&c' : '?c'); });
+  const carga = c => new Promise(r => { if (!c.img) return r(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(i); i.onerror = () => { if (!repon(i)) r(null); }; setTimeout(() => r(null), 12000); i.src = foto(c, 400) + (c.jp ? '&c' : '?c'); });
   let y = 130;
   for (const [titulo, l] of partes) {
     letra(`${titulo} (${l.reduce((s, x) => s + x[1], 0)})`, M, y + 14, '700 36px', '#f2b632'); y += 80;
@@ -940,7 +940,7 @@ const empezar = iniciarEmpezar({ $, esc, ico, img, eur, irA, abrirCarta, avisar,
 $('#b-empezar').onclick = $('#b-empezar2').onclick = () => empezar.abrir(); $('#b-guia').onclick = () => { $('#ajustes').close(); empezar.abrir(); };
 for (const c of document.querySelectorAll('#ajustes [data-sencillo]')) { c.checked = document.documentElement.classList.contains('sencillo'); c.onchange = () => empezar.sencillo(c.checked); }
 /* ---------- Perfil ---------- */
-const perfil = iniciarPerfil({ $, esc, ico, img, foto, eur, etiqueta, avisar, guardar, ficha, mostrar, comunes, irA, abrirCarta, albumes, progreso, poseidas, sinTildes, codigoSet, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, versiones: n => porNum.get(n), idioma: () => idiomaPref, quien: () => cuenta?.quien, vincular: () => vincular(), apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '' });
+const perfil = iniciarPerfil({ $, repon, esc, ico, img, foto, eur, etiqueta, avisar, guardar, ficha, mostrar, comunes, irA, abrirCarta, albumes, progreso, poseidas, sinTildes, codigoSet, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, versiones: n => porNum.get(n), idioma: () => idiomaPref, quien: () => cuenta?.quien, vincular: () => vincular(), apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '' });
 /* ---------- Amigos, resumen semanal y calendario ---------- */
 let paginaOtra = '', volverA = 'portafolio';
 const social = cuenta ? iniciarSocial({ pedir: (f, crear) => pedirCuenta(f, crear), alDia: () => sincronizar(), abrir: () => abrirOtra('amigos'), $, esc, ico, eur, avisar, guardar, fila, ficha, mostrar, comunes, cuenta, perfil, mis: () => mis, carta: id => porId.get(id), quien: () => cuenta.quien, sobre: () => sobres.publico(), alQuitar: a => mercado.dejar(a).catch(e => avisar(`@${a} ya no está en tus amigos, pero el mercado no se ha podido actualizar: ${e.message}`)), hay: () => porId.size > 0, muro: () => muro('portafolio'),
@@ -964,7 +964,9 @@ if (!social) for (const b of document.querySelectorAll('[data-otra=amigos],[data
 const apoyo = /^https:\/\//.test(config?.apoyo || '') ? config.apoyo : ''; $('#b-apoyo').hidden = !apoyo;
 $('#b-apoyo').onclick = () => { ajustes.close(); ficha.innerHTML = `<div class="cab"><h2>Apoyar el proyecto</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><p>CartDex lo hace una sola persona en su tiempo libre. Es gratis y sin publicidad.</p><p>Si te gusta, puedes ayudar con la cantidad que quieras. <b>Es voluntario:</b> no desbloquea nada ni da ventajas.</p><div class="acc"><a class="btn pri" target="_blank" rel="noopener" href="${esc(apoyo)}">${ico('corazon')}Hacer una donación</a></div><p class="suave">Se abre ${esc(new URL(apoyo).hostname)}. CartDex no ve ni guarda tus datos de pago.</p>`; ficha.onclick = comunes; mostrar(); };
 // Carta sin imagen todavía: hueco liso en vez del icono de imagen rota
-document.addEventListener('error', e => { const i = e.target; if (i.tagName === 'IMG' && /tcgplayer-cdn/.test(i.src) && !i.getAttribute('onerror')) i.classList.add('rota'); }, true);
+document.addEventListener('error', e => { const i = e.target; if (i.tagName === 'IMG' && !i.getAttribute('onerror')) i.classList.add('rota'); }, true);
+// Si luego entra la foto de repuesto, vuelve a verse
+document.addEventListener('load', e => { if (e.target.tagName === 'IMG') e.target.classList.remove('rota'); }, true);
 document.addEventListener('click', e => { const s = e.target.closest?.('[data-postal-set]'); if (s) return postalSet(s.dataset.postalSet); const b = e.target.closest?.('[data-otra]'); if (b) { metas.inicio(); return abrirOtra(b.dataset.otra); } if (e.target.closest?.('#v-otra [data-volver]')) return irA(volverA); const c = e.target.closest?.('#v-otra .carta[data-id]'); if (c) abrirCarta(Number(c.dataset.id)); });
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'mensajes') return mercado?.verChats(); if (e.data === 'avisos') { vista = 'avisos'; pintarPortafolio(); irA('portafolio'); } });
 const idiomaMazos = () => { $('#maz-idioma').innerHTML = [['EN', 'Inglés'], ['JP', 'Japonés']].map(([i, t]) => `<button data-idioma="${i}" aria-pressed="${idiomaPref === i}">${t}</button>`).join(''); };
