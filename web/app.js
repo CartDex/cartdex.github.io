@@ -141,11 +141,11 @@ async function formCopias() {
   let l = []; try { l = await copias.lista(CLAVE); } catch { /* este navegador no las guarda */ }
   const que = l.map(x => { try { const m = leerDatos(JSON.parse(x.d)); return { m, n: m.carteras.reduce((s, c) => s + c.cartas.reduce((t, y) => t + y.n, 0), 0) }; } catch { return null; } });
   ficha.innerHTML = `<div class="cab"><h2>Copias automáticas</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><p>CartDex guarda sola una copia cada día que cambias algo, en este dispositivo. Si pierdes cartas o borras algo sin querer, puedes volver a un día anterior.</p>
-    ${l.map((x, i) => que[i] ? `<div class="copia"><span><b>${new Date(x.t).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}</b><small>${que[i].n} cartas · ${que[i].m.mazos.length} mazos</small></span><button data-volver-a="${i}">Volver a esta</button></div>` : '').join('') || '<p class="suave">Todavía no hay ninguna. La primera se guarda con tu próximo cambio.</p>'}
+    ${l.map((x, i) => que[i] ? `<div class="copia"><span><b>${new Date(x.t).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}</b><small>${que[i].n === 1 ? '1 carta' : `${que[i].n} cartas`}${que[i].m.mazos.length ? ` · Mazos: ${que[i].m.mazos.length}` : ''}</small></span><button data-volver-a="${i}">Volver a esta</button></div>` : '').join('') || '<p class="suave">Todavía no hay ninguna. La primera se guarda con tu próximo cambio.</p>'}
     <p class="suave">Se guardan las diez últimas y se borran de aquí al salir de tu cuenta. Para tener una copia fuera del dispositivo, usa «Guardar copia» en Ajustes.</p>`;
   ficha.onclick = async e => {
     const b = e.target.closest('[data-volver-a]'); if (!b) return comunes(e); const i = Number(b.dataset.volverA);
-    if (!confirm(`Todo quedará como en esa copia (${que[i].n} cartas)${sinc ? ', también en tus otros dispositivos' : ''}. Antes se guarda una copia de lo que tienes ahora. ¿Seguir?`)) return;
+    if (!confirm(`Todo quedará como en esa copia (cartas: ${que[i].n})${sinc ? ', también en tus otros dispositivos' : ''}. Antes se guarda una copia de lo que tienes ahora. ¿Seguir?`)) return;
     await copiaHoy(previo, true); ficha.close(); mis = que[i].m; vista = 'todos'; ultima = mis.carteras[0].id; guardar('Copia recuperada');
   };
   mostrar();
@@ -154,6 +154,7 @@ let quitarAviso;
 function avisar(texto, boton, alPulsar) {
   const t = $('#toast'); t.innerHTML = `<span>${esc(texto)}</span>${boton ? `<button>${esc(boton)}</button>` : ''}`; t.hidden = false;
   if (t.showPopover) { t.popover = 'manual'; try { t.hidePopover(); t.showPopover(); } catch { /* se ve igual, pero debajo de las ventanas */ } } // por encima de cualquier ventana abierta
+  document.body.style.setProperty('--aviso', t.offsetHeight + 14 + 'px'); // el premio de un título sube para no quedar debajo
   if (boton) t.querySelector('button').onclick = () => { t.hidden = true; alPulsar(); };
   clearTimeout(quitarAviso); quitarAviso = setTimeout(() => { t.hidden = true; }, boton ? 7000 : 2500);
 }

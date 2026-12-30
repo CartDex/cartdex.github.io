@@ -3402,7 +3402,6 @@
 "§ cartas · § mazos": "§ cards · § decks",
 "Volver a esta": "Go back to this",
 "Todavía no hay ninguna. La primera se guarda con tu próximo cambio.": "There are none yet. The first one is saved with your next change.",
-"Todo quedará como en esa copia (§ cartas)§. Antes se guarda una copia de lo que tienes ahora. ¿Seguir?": "Everything will go back to how it was in that backup (§ cards)§. A backup of what you have now is saved first. Continue?",
 "Copia recuperada": "Backup restored",
 "Más opciones§": "More options§",
 "Copias automáticas y pantallas más limpias": "Automatic backups and tidier screens",
@@ -3443,5 +3442,8 @@
 "Una carta que trae": "One of its cards",
 "Aún sin foto": "No photo yet",
 "Más fotos en Sellado": "More photos in Sealed",
-"Latas, tapetes, cofres, packs y colecciones que salían sin imagen ya tienen la suya.": "Tins, playmats, chests, packs and collections that had no image now have one."
+"Latas, tapetes, cofres, packs y colecciones que salían sin imagen ya tienen la suya.": "Tins, playmats, chests, packs and collections that had no image now have one.",
+"1 carta": "1 card",
+"· Mazos: §": "· Decks: §",
+"Todo quedará como en esa copia (cartas: §)§. Antes se guarda una copia de lo que tienes ahora. ¿Seguir?": "Everything will go back to how it was in that backup (cards: §)§. A backup of what you have now is saved first. Continue?"
 }

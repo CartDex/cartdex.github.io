@@ -99,3 +99,4 @@ dialog::backdrop{background:#060507bf}
 /* -------- Producto sin foto, y foto de una carta que trae */
 .s-foto .s-falta{gap:6px;padding:12px;background:linear-gradient(160deg,#4a2f12,#1b1b24 65%);color:#fff}.s-foto .s-falta b{font:800 .86rem/1.25 Archivo;color:inherit;text-align:center;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.s-foto .s-falta small{color:#c9c9d2}
 .s-foto{position:relative}.s-foto i{position:absolute;left:8px;right:8px;bottom:8px;padding:3px 6px;border-radius:9px;background:#0f1118e0;color:#ffc25c;font:700 .68rem/1.3 Archivo;font-style:normal;text-align:center}
+#premio{transition:bottom .25s}body:has(#toast:not([hidden])) #premio{bottom:calc(28px + var(--aviso,80px))}@media(max-width:899px){body:has(#toast:not([hidden])) #premio{bottom:calc(96px + env(safe-area-inset-bottom) + var(--aviso,80px))}}
