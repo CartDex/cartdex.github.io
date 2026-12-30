@@ -1,4 +1,4 @@
-// Los mazos de inicio con lo que trae cada uno, y la lista de cartas prohibidas. Son dos apartados de Mazos
+// Los mazos de inicio con lo que trae cada uno, y la lista de cartas prohibidas. Las cartas de cada ST se abren desde Sellado; las prohibidas, desde Mazos
 import { errores, bloqueMinimo, cubrir } from './simulador.js';
 
 // Líder|cartas con 4 copias|cartas con 2 copias. Un número suelto es una carta del propio mazo. De tiendas y blogs de cartas, cotejadas con lo que Cardmarket vende en cada ST; todas suman 50
@@ -50,30 +50,29 @@ export function iniciarInicios(x) {
   const { a, est, D, nombre, muestra, coste, rejilla, analisis, puntos, cab, plural, nuevo } = x, { eur, esc, ico, img, avisar, guardar, ficha, mostrar, comunes } = a;
   const titulo = s => a.nombreSet(s).replace(/^(RED|GREEN|BLUE|PURPLE|BLACK|YELLOW)(\/[A-Z]+)?\s+/, '').replace(/^EX /, '').replace(/"Captain"/, ' "Captain" ');
   const caja = s => { const l = a.sellados().filter(p => p.set === s && p.clase === 'm' && p.idioma === 'EN' && !/Super PreRelease|Deck Pack|Deck Set/i.test(p.nombre)); return l.find(p => p.img) || l[0] || null; };
-  const foto = s => { const p = caja(s), c = muestra(INICIOS[s].l[0]); return p?.img ? `<img src="https://tcgplayer-cdn.tcgplayer.com/product/${p.img}_in_400x400.jpg" alt="" loading="lazy" onerror="this.remove()">` : c ? img(c, 200) : ''; };
-  const todo = s => [...copiasDe(s)], colores = s => puntos(INICIOS[s].l[0]);
+  const todo = s => [...copiasDe(s)];
 
-  function vista(tengo) {
-    if (est.st) return detalle(est.st, tengo);
-    return `<p class="suave">Los ${Object.keys(INICIOS).length} mazos de inicio en inglés, con las cartas y las copias que trae cada uno. Pulsa en uno para verlo.</p><div class="sts">${Object.keys(INICIOS).reverse().map(s => {
-      const p = caja(s), l = todo(s), t = a.libre() ? cubrir(l, tengo) : 0, n = l.reduce((q, [, k]) => q + k, 0);
-      return `<button data-st="${s}"><span class="st-f">${foto(s)}</span><span class="st-t"><em>${s}</em><b>${esc(titulo(s))}</b><small>${colores(s)}${p?.precio ? eur(p.precio) : 'Sin precio'}</small>${t ? `<small class="${t === n ? 'sube' : ''}">${t === n ? 'Lo tienes entero' : `Tienes ${t} de ${n}`}</small>` : ''}</span></button>`;
-    }).join('')}</div>`;
-  }
   function detalle(s, tengo) {
     const m = INICIOS[s], p = caja(s), l = todo(s), n = l.reduce((q, [, k]) => q + k, 0), con = a.libre() && cubrir(l, tengo), lid = m.l.includes(est.stLider) ? est.stLider : m.l[0], mal = errores(D(), lid, m.c, true), rot = mal.filter(e => e[1] === 'fuera de Estándar' || e[1] === 'el líder no es legal' && !D().veto?.no.includes(e[0])).length, no = mal.filter(e => /^prohibida|pareja/.test(e[1]) || D().veto?.no.includes(e[0]));
-    return `<div class="st-c"><button class="redondo" data-stvolver aria-label="Volver">${ico('volver')}</button><span class="st-f">${foto(s)}</span><div><em>${s}</em><h2>${esc(titulo(s))} ${colores(s)}</h2><p class="datos"><span><b>${p?.precio ? eur(p.precio) : '–'}</b>precintado</span><span><b>${eur(coste(l))}</b>sus cartas sueltas</span><span><b>${n}</b>cartas y 10 DON!!</span></p></div></div>
+    return `<p class="datos"><span><b>${p?.precio ? eur(p.precio) : '–'}</b>precintado</span><span><b>${eur(coste(l))}</b>sus cartas sueltas</span><span><b>${n}</b>cartas y 10 DON!!</span></p>
       ${m.l.length > 1 ? `<p class="suave">Trae ${m.l.length} líderes. Elige con cuál jugarlo:</p><div class="tipos">${m.l.map(y => `<button data-stlider="${y}" aria-pressed="${y === lid}">${esc(nombre(y))}</button>`).join('')}</div>` : ''}
-      <div class="acc varias"><button class="pri" data-sttengo="${s}">Tengo este mazo</button><button data-stjugar="${s}">Jugar con él</button><button data-stguardar="${s}">Guardar en Mis mazos</button></div>
+      <div class="acc varias"><button class="pri" data-sttengo="${s}">Guardar sus cartas</button><button data-stjugar="${s}">Jugar con él</button><button data-stguardar="${s}">Guardar en Mis mazos</button></div>
       ${no.length ? `<p class="aviso">Lleva cartas prohibidas: ${esc(no.map(e => e[0].split(' + ').map(nombre).join(' + ')).join(', '))}.</p>` : ''}${rot ? '<p class="aviso">Tiene cartas que ya han rotado: sirve para jugar con amigos o en formato Extra, no en torneos de Estándar.</p>' : ''}
       ${a.libre() ? `<p class="suave">${con === n ? 'Tienes todas sus cartas.' : `Tienes ${con} de sus ${n} cartas.`}</p>` : ''}
       <h3 class="sub">${m.l.length > 1 ? 'Líderes' : 'Líder'}</h3>${rejilla(m.l.map(y => [y, 1]), a.libre() ? tengo : null)}<h3 class="sub">Las 50 cartas</h3>${rejilla(m.c, a.libre() ? tengo : null)}${analisis(m.c)}
       <p class="suave">Bandai no publica cuántas copias trae cada mazo: la lista sale de tiendas y webs de cartas. Si algo no te cuadra, compárala con la tuya. La caja puede incluir además un sobre de regalo, que no se cuenta aquí.</p>`;
   }
+  // Las cartas de un ST, en una ventana. Se abre desde Sellado
+  async function abrir(s, alto = 0) {
+    if (!INICIOS[s] || !await x.lista()) return; if (est.st !== s) est.stLider = ''; est.st = s;
+    ficha.innerHTML = cab(`${s} · ${esc(titulo(s))}`) + detalle(s, x.tuyas());
+    ficha.onclick = e => { const b = e.target.closest('button'); if (b?.dataset.id) return a.abrirCarta(Number(b.dataset.id)); if (b && pulsar(b.dataset)) return; comunes(e); };
+    mostrar(); ficha.scrollTop = alto;
+  }
   // Guarda de golpe todas sus cartas en un portafolio
   function formTengo(s) {
     const mis = a.mis(), l = todo(s), n = l.reduce((q, [, k]) => q + k, 0);
-    ficha.innerHTML = `${cab('Tengo este mazo')}<form><p>Se guardarán las <b>${n} cartas</b> de ${s} en tu portafolio, con sus copias.</p><div class="campos una"><label>Portafolio<select name="k">${mis.carteras.map(k => `<option value="${esc(k.id)}">${esc(k.nombre)}</option>`).join('')}</select></label><label>¿Cuántos mazos tienes?<select name="v">${[1, 2, 3, 4].map(i => `<option>${i}</option>`).join('')}</select></label></div>${cubrir(l, x.tuyas()) ? '<p class="aviso">Ya tienes guardadas algunas de estas cartas. Si son las de este mismo mazo, se contarían dos veces.</p>' : ''}<div class="acc"><button class="pri">Guardar las cartas</button></div></form>`;
+    ficha.innerHTML = `${cab('Guardar sus cartas')}<form><p>Se guardarán las <b>${n} cartas</b> de ${s} en tu portafolio, con sus copias.</p><div class="campos una"><label>Portafolio<select name="k">${mis.carteras.map(k => `<option value="${esc(k.id)}">${esc(k.nombre)}</option>`).join('')}</select></label><label>¿Cuántos mazos tienes?<select name="v">${[1, 2, 3, 4].map(i => `<option>${i}</option>`).join('')}</select></label></div>${cubrir(l, x.tuyas()) ? '<p class="aviso">Ya tienes guardadas algunas de estas cartas. Si son las de este mismo mazo, se contarían dos veces.</p>' : ''}<div class="acc"><button class="pri">Guardar las cartas</button></div></form>`;
     ficha.onclick = comunes; mostrar();
     ficha.querySelector('form').onsubmit = e => {
       e.preventDefault(); const f = e.target, v = Number(f.v.value), k = mis.carteras.find(y => y.id === f.k.value); if (!k) return;
@@ -91,18 +90,16 @@ export function iniciarInicios(x) {
       <h3 class="sub">Prohibidas <small>${V.no.length}</small></h3><p class="suave">No se pueden llevar, en ninguna de sus versiones.</p><div class="rejilla">${V.no.map(carta).join('')}</div>
       <h3 class="sub">Parejas prohibidas <small>${V.pares.length}</small></h3><p class="suave">Cada una se puede jugar, pero no las dos en el mismo mazo.</p><div class="parejas">${V.pares.map(p => `<div>${carta(p[0])}<i>+</i>${carta(p[1])}</div>`).join('')}</div>
       <h3 class="sub">Limitadas a 1 copia <small>${V.una.length}</small></h3>${V.una.length ? `<div class="rejilla">${V.una.map(carta).join('')}</div>` : '<p class="suave">Ahora mismo no hay ninguna.</p>'}
-      <div class="panel"><h3>Qué se puede jugar en Estándar</h3><p>Valen las cartas del <b>bloque ${min} en adelante</b>. El bloque es el número pequeño que va junto al código de la carta. Cada 1 de abril sale el bloque más antiguo.</p><p class="suave">En el formato Extra valen todas, menos las prohibidas.</p><a class="btn" href="https://en.onepiece-cardgame.com/news/restriction.html" target="_blank" rel="noopener">Ver la lista oficial</a></div>`;
+      <div class="panel"><h3>Qué se puede jugar en Estándar</h3><p>Valen las cartas del <b>bloque ${min} en adelante</b>. El bloque es el número pequeño que va junto al código de la carta. Cada 1 de abril sale el bloque más antiguo.</p><p class="suave">En el formato Extra valen todas, menos las prohibidas.</p><a class="btn" href="https://en.onepiece-cardgame.com/news/restriction.html" target="_blank" rel="noopener">Ver la lista oficial</a></div><div class="acc"><button data-enlace>${ico('compartir')}Enviar enlace de esta página</button></div>`;
   }
 
   function pulsar(d) {
-    if (d.st) { est.st = d.st; est.stLider = ''; est.stAlto = scrollY; x.pinta(); scrollTo(0, 0); return true; }
-    if ('stvolver' in d) { est.st = ''; x.pinta(); scrollTo(0, est.stAlto || 0); return true; }
-    if (d.stlider) { const y = scrollY; est.stLider = d.stlider; x.pinta(); scrollTo(0, y); return true; }
+    if (d.stlider) { est.stLider = d.stlider; abrir(est.st, ficha.scrollTop); return true; }
     const s = d.sttengo || d.stjugar || d.stguardar; if (!s) return false; if (!a.libre()) { a.pedirCuenta(); return true; }
     if (d.sttengo) { formTengo(s); return true; }
     const l = INICIOS[s].l.includes(est.stLider) ? est.stLider : INICIOS[s].l[0], c = INICIOS[s].c, clave = m => [...m].map(y => y.join('x')).sort().join(), ya = a.mis().mazos.find(m => m.l === l && clave(m.c) === clave(c));
     const id = ya ? ya.m : nuevo(l, c, `${s} ${titulo(s)}`); if (!ya) guardar(`Mazo guardado: ${a.mis().mazos.at(-1).nombre}`); else if (d.stguardar) avisar(`Ya lo tenías guardado como «${ya.nombre}»`);
-    if (d.stjugar) a.jugarCon(id); return true;
+    if (d.stjugar) { ficha.close(); a.jugarCon(id); } return true;
   }
-  return { vista, prohibidas, pulsar };
+  return { abrir, prohibidas };
 }

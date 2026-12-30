@@ -43,7 +43,7 @@ export function reparteCaja(b, azar = Math.random) {
 // Sobres oficiales, en web/sobre. Si sale una colección y aún no está el suyo, se dibuja uno con su mejor carta
 const CON_FOTO = new Set('EB01 EB02 EB03 EB05 EB06 OP01 OP02 OP03 OP04 OP05 OP06 OP07 OP08 OP09 OP10 OP11 OP12 OP13 OP14 OP15 OP16 OP17 OP18 OP19'.split(' '));
 const CON_CAJA = new Set('EB01 EB05 OP02 OP03 OP04 OP05 OP06 OP07 OP08 OP09 OP10 OP11 OP12 OP13 OP14 OP15 OP16 OP17 OP18'.split(' ')); // cajas oficiales, sobre/caja-*
-const foto = c => CON_FOTO.has(c.split('-')[0]) ? `sobre/${c.split('-')[0]}.webp` : '';
+export const foto = c => CON_FOTO.has(c.split('-')[0]) ? `sobre/${c.split('-')[0]}.webp` : '';
 
 export function iniciarSobres(a) {
   const { $, esc, ico, eur, fotoEn, avisar } = a, caja = $('#sobres'), LOCAL = 'op-sim';

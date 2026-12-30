@@ -1,7 +1,8 @@
 // Novedades de CartDex. Para anunciar algo: ponerlo arriba con una fecha nueva en v. El aviso sale una vez a quien ya conocía la app
 const K = 'op-nuevo';
 export const LISTA = [
-  { v: '2026-12-31f', t: 'Los 38 mazos de inicio', d: 'Mira qué cartas y cuántas copias trae cada uno, guárdalas de golpe en tu portafolio y juega con él.', ir: 'inicios', b: 'Ver' },
+  { v: '2026-12-31g', t: 'Pasa de carta en carta', d: 'Con las flechas o deslizando la foto. Además, cada colección tiene su propio enlace para mandarlo a quien quieras.', ir: 'coleccion', b: 'Ver' },
+  { v: '2026-12-31f', t: 'Los 38 mazos de inicio', d: 'En Sellado, dentro de «ST»: su precio, el enlace a Cardmarket y qué cartas trae cada uno.', ir: 'inicios', b: 'Ver' },
   { v: '2026-12-31e', t: 'Cartas prohibidas', d: 'La lista oficial al día, y un aviso si alguno de tus mazos lleva una.', ir: 'prohibidas', b: 'Ver' },
   { v: '2026-12-31d', t: 'Recupera tu cuenta sin correo', d: 'Saca un código y guárdalo: si olvidas la contraseña, podrás poner otra. Está en Ajustes.', ir: 'inicio', b: 'Ver', si: 'codigo' },
   { v: '2026-12-31c', t: 'Misiones semanales', d: 'Tres misiones cada lunes. Con ellas consigues títulos, un marco y un banner para tu perfil.', ir: 'inicio', b: 'Ver' },
