@@ -1,3 +1,4 @@
+import { apuntar, leerSemanas } from './misiones.js';
 import { iniciarPanel } from './panel.js';
 import { ZONA, variantes, extraerCodigo } from './ocr.js';
 import { segura, posible, endereza } from './lector.js';
@@ -96,7 +97,7 @@ function leerDatos(d) {
     .map(z => [z.m, { m: z.m, l: z.l, nombre: String(z.nombre || z.l).slice(0, 40), c: z.c.filter(x => COD.test(x?.[0]) && x[1] >= 1).slice(0, 50).map(x => [x[0], Math.min(50, Math.floor(x[1]))]), f: Number(z.f) || 0, ...(z.x && typeof z.x === 'object' && { x: Object.fromEntries(Object.entries(z.x).filter(([n, i]) => COD.test(n) && Number.isInteger(i)).slice(0, 51)) }) }])).values()];
   const partidas = [...new Map((Array.isArray(d?.partidas) ? d.partidas : []).filter(p => /^[a-z0-9]{6,24}$/.test(p?.v) && COD.test(p.l) && COD.test(p.r))
     .map(p => [p.v, { v: p.v, m: String(p.m || '').slice(0, 24), l: p.l, nombre: String(p.nombre || '').slice(0, 40), r: p.r, p: p.p === 1 || p.p === 2 ? p.p : 0, g: p.g ? 1 : 0, f: Number(p.f) || 0, nota: String(p.nota || '').slice(0, 200), ...(['p', 'f', 'n', 'd'].includes(p.o) && { o: p.o }), ...(/^[a-z0-9]{6,12}$/.test(p.u) && ALIAS.test(p.a) && { u: p.u, a: p.a }) }])).values()];
-  return { carteras: l.length ? l : [nuevaCartera()], album: lista(d?.album, Number.isInteger), favs: lista(d?.favs, x => typeof x === 'string'), deseos: lista(d?.deseos, Number.isInteger), amigos: lista(d?.amigos, x => typeof x === 'string' && ALIAS.test(x)).slice(0, 100), metas: leerMetas(d?.metas), retos: leerRetos(d?.retos), hist, alertas, ventas, mazos, partidas, sellado: leerSellado(d?.sellado), graduadas: leerGraduadas(d?.graduadas), archivos: leerArchivos(d?.archivos), perfil: leerPerfil(d?.perfil), sim: leerSim(d?.sim) };
+  return { carteras: l.length ? l : [nuevaCartera()], album: lista(d?.album, Number.isInteger), favs: lista(d?.favs, x => typeof x === 'string'), deseos: lista(d?.deseos, Number.isInteger), amigos: lista(d?.amigos, x => typeof x === 'string' && ALIAS.test(x)).slice(0, 100), metas: leerMetas(d?.metas), retos: leerRetos(d?.retos), hist, alertas, ventas, mazos, partidas, sellado: leerSellado(d?.sellado), graduadas: leerGraduadas(d?.graduadas), archivos: leerArchivos(d?.archivos), perfil: leerPerfil(d?.perfil), sim: leerSim(d?.sim), semanas: leerSemanas(d?.semanas) };
 }
 // Lo guardado antes de que hubiera cuentas pasa a la primera cuenta que entre en este dispositivo
 const deAqui = () => { if (!libre()) return leerDatos(null); try { return leerDatos(JSON.parse(localStorage.getItem(CLAVE) ?? localStorage.getItem(SUELTOS) ?? localStorage.getItem(VIEJA))); } catch { return leerDatos(null); } };
@@ -116,10 +117,11 @@ function meter(k, y) {
 // Con mensaje, enseña un aviso con «Deshacer»
 function guardar(mensaje) {
   if (!libre()) { mis = leerDatos(null); pintar(); return pedirCuenta(); }
-  const antes = previo; anotar(); escribir(); const despues = previo;
+  const antes = previo, logro = apuntar(mis); anotar(); escribir(); const despues = previo; if (poseidas().size) uso.paso('g');
   navigator.storage?.persist?.(); pintar(); programar();
   // Se deshace solo ese cambio: lo que haya llegado después de otro dispositivo se conserva
-  if (mensaje) avisar(mensaje, 'Deshacer', () => { mis = leerDatos(mezclar(leerDatos(JSON.parse(despues)), mis, leerDatos(JSON.parse(antes)))); guardar(); avisar('Deshecho'); dispatchEvent(new Event('deshecho')); });
+  const cumple = logro ? 'Misión de la semana cumplida' : ''; if (cumple && !mensaje) avisar(cumple, 'Ver', () => irA('inicio'));
+  if (mensaje) avisar(cumple ? `${mensaje}. ${cumple}` : mensaje, 'Deshacer', () => { mis = leerDatos(mezclar(leerDatos(JSON.parse(despues)), mis, leerDatos(JSON.parse(antes)))); guardar(); avisar('Deshecho'); dispatchEvent(new Event('deshecho')); });
 }
 let quitarAviso;
 function avisar(texto, boton, alPulsar) {
@@ -556,7 +558,7 @@ function abrirNumero(num, elegir) {
 }
 // estado: qué lote se edita; null = uno nuevo
 function abrirCarta(id, idCartera, estado) {
-  const c = porId.get(id); if (!c) return;
+  const c = porId.get(id); if (!c) return; uso.paso('l');
   const dentro = mis.carteras.find(k => k.cartas.some(x => x.id === id));
   const k = cartera(idCartera || (vista !== 'todos' && !LISTAS[vista] && !$('#v-portafolio').hidden ? vista : dentro?.id || ultima));
   const lotes = k.cartas.filter(m => m.id === id), x = estado === null ? undefined : lotes.find(m => m.estado === estado) || lotes[0], alerta = mis.alertas[id];
@@ -687,7 +689,7 @@ function preferida(num) {
   if (!porNum.has(num)) return 0; return [...porNum.get(num)].sort((a, b) => p(b) - p(a) || Math.abs(a.id) - Math.abs(b.id) || b.id - a.id)[0].id;
 }
 // Cada foto es una copia: repetirla a propósito suma otra
-function leida(num) {
+function leida(num) { uso.paso('l');
   if (!rapido()) { navigator.vibrate?.(60); $('#estado').textContent = `Leída: ${num}`; return abrirNumero(num); }
   navigator.vibrate?.(60);
   const id = preferida(num), i = lote.findIndex(x => porId.get(x.id)?.num === num), x = i < 0 ? { id, n: 0 } : lote.splice(i, 1)[0];
@@ -930,7 +932,9 @@ const sobres = iniciarSobres({ $, esc, ico, eur, fotoEn, repon, avisar, ficha, m
   traer: x => social.traer(x), postal: d => postal.abrir(d), pedirCuenta: luego => pedirCuenta(luego), desea: id => { if (!libre()) return pedirCuenta(); if (mis.deseos.includes(id)) return avisar('Ya la tienes en Deseos'); mis.deseos.push(id); guardar('Añadida a tus deseos'); } });
 if (location.hash === '#sobres-prueba') { history.replaceState(null, '', location.pathname + '#sobres'); }
 $('#b-sobres').hidden = false;
-const panel = iniciarPanel({ $, esc, ico, eur, img, foto, curva, pct, signoPct, irA, dentro: () => !!cuenta?.quien || !cuenta, mis: () => mis, cartas: () => cartas, carta: id => porId.get(id), lider: n => porId.get(preferida(n)), total: () => valorDe(mis.carteras.flatMap(c => c.cartas)) + colector.total(), meta: () => mazos.datos(), abrir: id => abrirCarta(id), zona: z => z === 'sobres' ? abreSobres() : $('#b-combate').click() });
+const panel = iniciarPanel({ $, esc, ico, eur, img, foto, curva, pct, signoPct, irA: v => { if (v !== 'reto') return irA(v); irA('coleccion'); abrirOtra('reto'); }, dentro: () => !!cuenta?.quien || !cuenta, mis: () => mis, cartas: () => cartas, carta: id => porId.get(id), lider: n => porId.get(preferida(n)), total: () => valorDe(mis.carteras.flatMap(c => c.cartas)) + colector.total(), meta: () => mazos.datos(), abrir: id => abrirCarta(id), viejos: () => preciosViejos(), sinRescate: () => sinRescate(), rescate: si => { if (si) return formCodigo(); localStorage.setItem('op-codigo-luego', diaN() + 14); panel.pintar(); }, zona: z => z === 'sobres' ? abreSobres() : $('#b-combate').click() });
+// Día de los precios si llevan más de dos sin actualizarse; vacío si están al día
+const fechaP = () => new Date(fecha.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')), preciosViejos = () => { const d = fecha && fechaP(); return d && Date.now() - d > 60 * 36e5 ? d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }) : ''; };
 const abreSobres = () => { uso.abre('sobres'); if (flujo) apagar(); sobres.abrir(); };
 $('#b-sobres').onclick = abreSobres; $('#reto-tira').addEventListener('click', e => { if (e.target.closest('[data-sobres]')) abreSobres(); });
 /* ---------- Guía para empezar ---------- */
@@ -994,10 +998,11 @@ let version = '?'; if (self.caches) caches.keys().then(k => { version = k.filter
 const avisarFallo = iniciarFallo({ $, esc, avisar, config, contacto: config?.contacto, puede: uso.puede, version: () => version, ficha, mostrar, comunes, donde: () => { if (!$('#combate').hidden) return 'Combate'; const v = document.querySelector('main>section:not([hidden])')?.id.slice(2); return v === 'otra' ? $('#otra-t').textContent : SECCION[v] || v; } });
 iniciarInstalar({ $, ico, avisar });
 $('#b-avisar').onclick = () => { ajustes.close(); avisarFallo('i'); };
-const nuevo = iniciarNuevo({ esc, ico, ficha, mostrar, comunes, hay: k => k === 'avisos' && !!config?.avisos?.url, ir: k => k === 'amigos' ? social?.invitar() : k === 'buzon' ? avisarFallo('i') : k === 'combate' ? combate.abrir() : k === 'sobres' ? abreSobres() : k === 'instalar' ? document.querySelector('#ajustes [data-instalar]').click() : k === 'mercado' ? abrirOtra(k) : irA(k) });
+const nuevo = iniciarNuevo({ esc, ico, ficha, mostrar, comunes, hay: k => k === 'codigo' ? !!config?.codigo : k === 'avisos' && !!config?.avisos?.url, ir: k => k === 'amigos' ? social?.invitar() : k === 'buzon' ? avisarFallo('i') : k === 'combate' ? combate.abrir() : k === 'sobres' ? abreSobres() : k === 'instalar' ? document.querySelector('#ajustes [data-instalar]').click() : k === 'mercado' ? abrirOtra(k) : irA(k) });
 $('#b-nuevo').onclick = () => { ajustes.close(); nuevo.abrir(); };
 // Idioma de la app: se guarda en el dispositivo y se vuelve a cargar
 const marcarLengua = () => document.querySelectorAll('[data-lengua]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lengua === document.documentElement.lang));
+if (document.documentElement.lang === 'en') localStorage.setItem('op-lengua', 'en'); // elegido solo por el idioma del móvil: se mantiene en la siguiente visita
 marcarLengua(); document.addEventListener('click', e => { const l = e.target.closest?.('[data-lengua]')?.dataset.lengua; if (!l || l === document.documentElement.lang) return; localStorage.setItem('op-lengua', l); location.reload(); });
 $('#ayuda').onclick = () => { ajustes.close(); bienvenida(); };
 // Portada: lo primero que ve quien entra por primera vez. El texto está en la página; aquí se ponen las cartas y los precios de hoy
@@ -1039,7 +1044,7 @@ $('#importar').onchange = async e => {
   try {
     const d = JSON.parse(await f.text()), l = leerDatos(d), n = l.carteras.reduce((s, c) => s + c.cartas.length, 0) + l.album.length;
     if (!n && !l.favs.length && !l.deseos.length && !l.ventas.length && !l.mazos.length && !l.partidas.length && !l.sellado.length && !l.graduadas.length && !l.archivos.length && !l.metas.length) throw 0;
-    for (const c of ['favs', 'deseos', 'ventas', 'alertas', 'hist', 'mazos', 'partidas', 'amigos', 'sellado', 'graduadas', 'archivos', 'metas']) if (!Array.isArray(d) && !d[c] || Array.isArray(d)) l[c] = mis[c]; // copias anteriores a esa función
+    for (const c of ['favs', 'deseos', 'ventas', 'alertas', 'hist', 'mazos', 'partidas', 'amigos', 'sellado', 'graduadas', 'archivos', 'metas', 'retos', 'perfil', 'sim', 'semanas']) if (!Array.isArray(d) && !d[c] || Array.isArray(d)) l[c] = mis[c]; // copias anteriores a esa función
     ajustes.close();
     if (!poseidas().size && !mis.favs.length || confirm(`Se sustituirán todos tus portafolios y tu colección por los de la copia (${n} cartas distintas)${sinc ? ', también en tus otros dispositivos' : ''}. ¿Seguir?`)) { mis = l; vista = 'todos'; ultima = mis.carteras[0].id; guardar('Copia restaurada'); }
   } catch { alert('Ese archivo no es una copia válida del portafolio.'); }
@@ -1056,7 +1061,7 @@ const leerSinc = () => { try { const s = JSON.parse(localStorage.getItem(SINC));
 const releer = () => { try { const d = localStorage.getItem(CLAVE); if (d && d !== JSON.stringify(mis)) { mis = leerDatos(JSON.parse(d)); previo = JSON.stringify(mis); return true; } } catch {} return false; };
 function pintarSinc() {
   if (cuenta) {
-    const q = cuenta.quien; if (!q) { $('#b-admin').hidden = true; if (paginaOtra === 'admin' && !$('#v-otra').hidden) irA('coleccion'); } $('#sinc').textContent = q ? q.usuario || q.correo || q.nombre || 'Mi cuenta' : 'Entrar'; $('#salir').hidden = $('#borrar-cuenta').hidden = $('#b-usuario').hidden = !q; $('#b-vincular').hidden = !q; $('#vincular-t').textContent = q?.google ? 'Correo vinculado' : 'Vincular correo electrónico'; $('#vincular-c').textContent = q?.google ? q.correo : 'Para no perder la cuenta si olvidas la contraseña'; $('#usuario-t').textContent = q?.usuario ? 'Cambiar contraseña' : 'Crear usuario y contraseña';
+    const q = cuenta.quien; if (!q) { $('#b-admin').hidden = true; if (paginaOtra === 'admin' && !$('#v-otra').hidden) irA('coleccion'); } $('#sinc').textContent = q ? q.usuario || q.correo || q.nombre || 'Mi cuenta' : 'Entrar'; $('#salir').hidden = $('#borrar-cuenta').hidden = $('#b-usuario').hidden = !q; $('#b-vincular').hidden = !q; $('#b-codigo').hidden = !q?.usuario || !config.codigo; $('#vincular-t').textContent = q?.google ? 'Correo vinculado' : 'Vincular correo electrónico'; $('#vincular-c').textContent = q?.google ? q.correo : 'Para no perder la cuenta si olvidas la contraseña'; $('#usuario-t').textContent = q?.usuario ? 'Cambiar contraseña' : 'Crear usuario y contraseña';
     $('#exportar').hidden = $('#importar').parentElement.hidden = !q; $('#sinc-estado').textContent = !q ? 'Para guardar tus cartas y tenerlas en todos tus dispositivos.' : aviso || (sinc?.hora ? `Guardado en la nube: ${new Date(sinc.hora).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}` : 'Guardando en la nube…'); return;
   }
   $('#sinc').textContent = sinc ? 'Sincronización activada' : 'Sincronizar móvil y ordenador';
@@ -1076,7 +1081,7 @@ async function sincronizar() {
     const bien = await vueltaNube(sinc, {
       leer: () => { if (ficha.open || !leerSinc()) return null; releer(); return mis; },
       poner: d => { mis = d; escribir(); pintar(); }, limpiar: leerDatos,
-      guardarEstado: s => { if (leerSinc()) localStorage.setItem(SINC, JSON.stringify({ ...s, hora: Date.now() })); }
+      guardarEstado: (s, antes) => { if (leerSinc()) localStorage.setItem(SINC, JSON.stringify(antes ? s : { ...s, hora: Date.now() })); }
     });
     if (bien && leerSinc()) { sinc.hora = Date.now(); localStorage.setItem(SINC, JSON.stringify(sinc)); social?.publicar(); if (cuenta && colector.viejos().length) cuenta.esAdmin().then(si => { if (si) colector.borraViejos(); }).catch(() => {}); if (cuenta) { const n = localStorage.getItem('op-mer-' + cuenta.quien?.uid); cuenta.marcar({ u: cuenta.quien?.usuario || '', g: mis.perfil?.alias || '', p: mis.perfil?.alias ? 1 : 0, m: n === null ? 0 : 1, a: Math.min(200, Number(n) || 0) }); localStorage.removeItem(SUELTOS); localStorage.removeItem(VIEJA); } }
     aviso = ''; sinPase = 0;
@@ -1129,20 +1134,20 @@ function reglas(f) {
   f.clave.oninput = ver; f.onreset = () => setTimeout(ver); ver();
 }
 function modoAcceso(crear) {
-  $('#f-usuario').hidden = $('#acceso-olvido').hidden = crear; $('#f-registro').hidden = !crear; $('#acceso-error').hidden = true; acceso.querySelector('h2').textContent = crear ? 'Crea tu cuenta' : 'Entra en CartDex';
+  $('#olvido-codigo').hidden = !config.codigo; $('#f-usuario').hidden = $('#acceso-olvido').hidden = crear; $('#f-registro').hidden = !crear; $('#acceso-error').hidden = true; acceso.querySelector('h2').textContent = crear ? 'Crea tu cuenta' : 'Entra en CartDex';
   for (const b of $('#acceso-modo').children) b.setAttribute('aria-pressed', (b.dataset.modo === 'crear') === crear);
 }
 // Solo se recuerda el nombre de usuario, nunca la contraseña
 const K_USUARIO = 'op-usuario-recordado', recordar = u => u ? localStorage.setItem(K_USUARIO, u.trim()) : localStorage.removeItem(K_USUARIO);
 const errorAcceso = e => { if (e.nada) return; const p = $('#acceso-error'); p.textContent = (e.red ? 'No hay conexión. Prueba más tarde' : e.message) + '.'; p.hidden = false; if (e.fuera) p.insertAdjacentHTML('beforeend', ` Estás en ${esc(location.host)}. <a href="https://cartdex.github.io/">Abre cartdex.github.io</a> y entra desde ahí.`); };
-function pedirCuenta(despues = null, crear = false) {
-  luego = despues; const b = $('#b-google'), r = $('#f-registro .pri'); modoAcceso(crear); $('#f-usuario').clave.value = $('#f-registro').clave.value = ''; reglas($('#f-registro')); b.disabled = r.disabled = true; b.innerHTML = 'Preparando…'; { const f = $('#f-usuario'), u = localStorage.getItem(K_USUARIO); f.recordar.checked = localStorage.getItem('op-no-recordar') !== '1'; if (u) f.usuario.value = u; } if (!acceso.open) acceso.showModal(); if (!crear && $('#f-usuario').usuario.value) $('#f-usuario').clave.focus();
+function pedirCuenta(despues = null, crear = false) { uso.paso('v');
+  luego = despues; const b = $('#b-google'), r = $('#f-registro .pri'); modoAcceso(crear); $('#f-usuario').clave.value = $('#f-registro').clave.value = ''; reglas($('#f-registro')); $('#f-recupera').reset(); reglas($('#f-recupera')); $('#acceso-olvido').open = false; b.disabled = r.disabled = true; b.innerHTML = 'Preparando…'; { const f = $('#f-usuario'), u = localStorage.getItem(K_USUARIO); f.recordar.checked = localStorage.getItem('op-no-recordar') !== '1'; if (u) f.usuario.value = u; } if (!acceso.open) acceso.showModal(); if (!crear && $('#f-usuario').usuario.value) $('#f-usuario').clave.focus();
   // Se prepara antes de pulsar: si no, el navegador bloquearía la ventana de Google
   cuenta.preparar().then(() => { b.disabled = r.disabled = false; b.innerHTML = `${GOOGLE}Continuar con Google`; }, e => { errorAcceso(e); b.innerHTML = 'Continuar con Google'; });
 }
 function alCambiarCuenta(q) {
   CLAVE = q ? 'op-datos-' + q.uid : SUELTOS; SINC = 'op-nube-' + (q?.uid || ''); aviso = ''; mis = deAqui(); previo = JSON.stringify(mis); vista = 'todos'; ultima = mis.carteras[0].id; sinc = leerSinc();
-  if (q) { anotar(); escribir(); } else if (!$('#v-perfil').hidden) irA('portafolio');
+  if (q) { localStorage.setItem('op-visto', '1'); document.documentElement.classList.remove('en-portada'); uso.paso('c'); anotar(); escribir(); } else if (!$('#v-perfil').hidden) irA('portafolio');
   ponerCuenta(); mercado.cambiaCuenta(); mazos.cambiaCuenta(); combate.cambiaCuenta(); pintar(); pintarLote(); pintarSinc();
   if (q) { if (acceso.open) acceso.close(); avisar(`Hola${q.nombre || q.usuario ? ', ' + (q.nombre.split(' ')[0] || q.usuario) : ''}. Tus cartas se guardan en tu cuenta`); const f = luego; luego = null; f ? f() : (!$('#v-escanear').hidden || !$('#v-coleccion').hidden) && !flujo && irA('portafolio'); sincronizar().finally(() => { if (!f && cuenta.quien?.uid === q.uid && !cuenta.quien.usuario && !localStorage.getItem('op-usuario-visto') && !document.querySelector('dialog[open]')) formUsuario(true); }); }
 }
@@ -1171,16 +1176,44 @@ function formUsuario(nuevo = false) {
       ${pide ? '<label>Contraseña actual<input name="actual" type="password" maxlength="100" required autocomplete="current-password"></label>' : ''}<label>Contraseña nueva<input name="clave" type="password" maxlength="100" required autocomplete="new-password"></label></div><ul class="reglas"></ul>
     <label class="ver"><input type="checkbox" data-ver> Ver contraseña</label><p class="baja" role="alert" hidden></p>
     <div class="acc"><button class="pri">${ya ? 'Cambiar contraseña' : 'Crear usuario'}</button>${nuevo ? '<button type="button" data-cerrar>Ahora no</button>' : ''}</div></form>
-    <p class="suave">${ya ? '' : 'El usuario no se puede cambiar después. '}No uses la contraseña de tu correo. ${pide ? 'Si la olvidas no podremos recuperarla, salvo que vincules un correo.' : 'Si la olvidas, entra con Google y pon otra aquí.'}</p>`;
+    <p class="suave">${ya ? '' : 'El usuario no se puede cambiar después. '}No uses la contraseña de tu correo. ${pide ? 'Después te damos un código de recuperación nuevo: el anterior deja de valer.' : 'Si la olvidas, entra con Google y pon otra aquí.'}</p>`;
   ficha.onclick = comunes; const f = ficha.querySelector('form'), p = f.querySelector('[role=alert]'), b = f.querySelector('.pri');
   f.querySelector('[data-ver]').onchange = e => { f.clave.type = e.target.checked ? 'text' : 'password'; };
   f.onsubmit = async e => {
     e.preventDefault(); p.hidden = true; b.disabled = true;
-    try { await cuenta.ponerClave(f.usuario.value, f.clave.value, f.actual?.value); pintarSinc(); ficha.close(); avisar(ya ? 'Contraseña cambiada' : `Usuario creado: ${cuenta.quien.usuario}`); }
+    try { await cuenta.ponerClave(f.usuario.value, f.clave.value, f.actual?.value); pintarSinc(); ficha.close(); avisar(ya ? 'Contraseña cambiada' : `Usuario creado: ${cuenta.quien.usuario}`); if (pide) formCodigo(f.clave.value); else sinCodigo(); }
     catch (e) { if (!e.nada) { p.textContent = e.message + '.'; p.hidden = false; } } finally { b.disabled = false; }
   };
   reglas(f);
   if (!ficha.open) ficha.showModal();
+}
+// Código de recuperación. Si se acaba de escribir la contraseña, sale directamente; si no, se pide
+const K_COD = () => 'op-codigo-' + cuenta.quien?.uid, diaN = () => Math.floor(Date.now() / 864e5), sinCodigo = (si = 0) => localStorage.setItem(K_COD(), `${si}|${diaN()}`);
+function ensenaCodigo(codigo) {
+  const q = cuenta.quien; sinCodigo(1);
+  ficha.innerHTML = `<div class="cab"><h2>Tu código de recuperación</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><p>Si olvidas la contraseña, con este código podrás poner otra. <b>Guárdalo ahora: no se puede volver a ver.</b></p><p class="codigo-r">${codigo}</p><div class="acc varias"><button class="pri" data-copia>Copiar</button><button data-baja>Guardar en un archivo</button></div><p class="suave">No lo compartas: quien lo tenga puede entrar en tu cuenta. Si lo pierdes, saca otro en Ajustes.</p><div class="acc"><button data-cerrar>Ya lo he guardado</button></div>`;
+  ficha.onclick = async e => {
+    if (e.target.closest('[data-copia]')) { try { await navigator.clipboard.writeText(codigo); avisar('Código copiado'); } catch { getSelection().selectAllChildren(ficha.querySelector('.codigo-r')); avisar('Cópialo a mano: está seleccionado'); } return; }
+    if (e.target.closest('[data-baja]')) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([`CartDex TCG - https://cartdex.github.io\r\nUsuario: ${q?.usuario || ''}\r\nCódigo de recuperación: ${codigo}\r\n`], { type: 'text/plain' })); a.download = 'cartdex-codigo-de-recuperacion.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return; }
+    if (e.target.closest('[data-cerrar]')) ficha.close(); // tocar fuera no lo cierra: aún no se ha guardado
+  };
+  mostrar();
+}
+async function formCodigo(clave, solo) {
+  if (!config.codigo) return; // hasta que las reglas de la base de datos lo admitan
+  if (clave) try { ensenaCodigo(await cuenta.crearCodigo(clave)); return pintar(); } catch (e) { console.warn('código', e.message); if (solo) return; /* recién registrado: no se molesta, Inicio lo recuerda más adelante */ }
+  ficha.innerHTML = `<div class="cab"><h2>Código de recuperación</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><p>Sirve para poner otra contraseña si olvidas la tuya, sin necesidad de correo.</p><form><div class="campos una"><label>Tu contraseña<input name="clave" type="password" required maxlength="100" autocomplete="current-password"></label></div><p class="baja" role="alert" hidden></p><div class="acc"><button class="pri">Sacar mi código</button></div></form><p class="suave">Si ya tenías uno, el anterior deja de valer. ${cuenta.quien?.google ? 'También puedes entrar siempre con tu correo.' : ''}</p>`;
+  ficha.onclick = comunes; const f = ficha.querySelector('form'), p = f.querySelector('[role=alert]'), b = f.querySelector('button');
+  f.onsubmit = async e => { e.preventDefault(); p.hidden = true; b.disabled = true; try { ensenaCodigo(await cuenta.crearCodigo(f.clave.value)); pintar(); } catch (e) { p.textContent = e.message + '.'; p.hidden = false; } finally { b.disabled = false; } };
+  mostrar();
+}
+// ¿Podría quedarse sin cuenta? Solo tiene contraseña, ni correo ni código. Se pregunta a la nube de vez en cuando
+let mirando = false;
+function sinRescate() {
+  if (!config?.codigo) return false;
+  const q = cuenta?.quien; if (!q?.usuario || q.google || localStorage.getItem('op-codigo-luego') > diaN()) return false;
+  const [s, d] = (localStorage.getItem(K_COD()) || '').split('|'); if (s === undefined || s === '' || diaN() - d > (s === '1' ? 7 : 1)) { if (!mirando) { mirando = true; cuenta.tieneCodigo().then(si => { if (cuenta.quien?.uid === q.uid) { sinCodigo(si ? 1 : 0); panel.pintar(); } }, () => {}).finally(() => { mirando = false; }); } return false; }
+  return s === '0';
 }
 // Lo que se quería guardar antes de tener cuenta, después de traer lo que ya hubiera en la nube
 async function alEntrar(f) { if (ficha.open) ficha.close(); sincronizar(); for (let i = 0; i < 60 && ocupado; i++) await espera(100); f(); }
@@ -1202,8 +1235,13 @@ if (cuenta) {
   $('#b-google').onclick = async () => { $('#acceso-error').hidden = true; try { await cuenta.entrar(); } catch (e) { errorAcceso(e); } };
   $('#f-registro [data-ver]').onchange = e => { $('#f-registro').clave.type = e.target.checked ? 'text' : 'password'; };
   $('#f-registro').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, b = f.querySelector('.pri'); $('#acceso-error').hidden = true; b.disabled = true; const clave = f.clave.value, sigue = !!luego;
+    try { await cuenta.registrar(f.usuario.value, clave); sinCodigo(); f.reset(); if (!sigue) (async () => { await espera(400); for (let i = 0; i < 60 && ocupado; i++) await espera(100); if (!document.querySelector('dialog[open]')) formCodigo(clave, true); })(); f.clave.type = 'password'; avisar(`Cuenta creada. Tu usuario es ${cuenta.quien.usuario}`); if (localStorage.getItem('op-no-recordar') !== '1') recordar(cuenta.quien.usuario); } catch (e) { errorAcceso(e); } finally { b.disabled = false; }
+  };
+  $('#b-codigo').onclick = () => { ajustes.close(); formCodigo(); };
+  $('#f-recupera').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = f.querySelector('.pri'); $('#acceso-error').hidden = true; b.disabled = true;
-    try { await cuenta.registrar(f.usuario.value, f.clave.value); f.reset(); f.clave.type = 'password'; avisar(`Cuenta creada. Tu usuario es ${cuenta.quien.usuario}`); if (localStorage.getItem('op-no-recordar') !== '1') recordar(cuenta.quien.usuario); } catch (e) { errorAcceso(e); } finally { b.disabled = false; }
+    try { const otro = await cuenta.recuperar(f.codigo.value, f.clave.value); f.reset(); recordar(cuenta.quien.usuario); if (acceso.open) acceso.close(); for (let i = 0; i < 60 && ocupado; i++) await espera(100); if (otro) ensenaCodigo(otro); avisar('Contraseña cambiada'); } catch (e) { errorAcceso(e); $('#acceso-error').scrollIntoView({ block: 'nearest' }); } finally { b.disabled = false; }
   };
   $('#b-vincular').onclick = () => { ajustes.close(); formCorreo(); };
   $('#f-usuario').onsubmit = async e => {
@@ -1218,7 +1256,7 @@ if (cuenta) {
   };
   $('#borrar-cuenta').onclick = () => {
     if (!confirm('¿Borrar tu cuenta? Se eliminan para siempre tus portafolios, tu colección, tus mazos y tu diario, aquí y en la nube. No se puede deshacer. Si quieres conservarlos, pulsa antes «Guardar copia».')) return;
-    const q = cuenta.quien, borrar = async actual => { await cuenta.borrar(actual, mis.perfil.alias); push.quitar().catch(() => {}); recordar(null); for (const k of ['op-datos-' + q.uid, 'op-nube-' + q.uid, 'op-pub-' + q.uid, 'op-mer-' + q.uid, 'op-mer-visto-' + q.uid]) localStorage.removeItem(k); ajustes.close(); avisar('Cuenta borrada'); };
+    const q = cuenta.quien, borrar = async actual => { await cuenta.borrar(actual, mis.perfil.alias); push.quitar().catch(() => {}); recordar(null); for (const k of ['op-codigo-' + q.uid, 'op-datos-' + q.uid, 'op-nube-' + q.uid, 'op-pub-' + q.uid, 'op-mer-' + q.uid, 'op-mer-visto-' + q.uid]) localStorage.removeItem(k); ajustes.close(); avisar('Cuenta borrada'); };
     if (q.google !== false) return borrar().catch(e => { if (!e.nada) alert(`No se ha podido borrar: ${e.message}.`); });
     ajustes.close();
     ficha.innerHTML = `<div class="cab"><h2>Borrar mi cuenta</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div><p>Escribe tu contraseña para confirmar que eres tú. Después no se puede deshacer.</p><form><div class="campos una"><label>Contraseña<input name="clave" type="password" required maxlength="100" autocomplete="current-password"></label></div><p class="baja" role="alert" hidden></p><div class="acc"><button class="baja">Borrar para siempre</button><button type="button" data-cerrar>Cancelar</button></div></form>`;
@@ -1237,7 +1275,7 @@ $('#privacidad').hidden = !cuenta; ponerCuenta();
 if (cuenta?.quien && (!location.hash || location.hash === '#')) irA('inicio');
 try {
   const r = await fetch('datos/cartas.json'); if (!r.ok) throw new Error('error ' + r.status); cargar(await r.json());
-  yaHay(); $('#fecha').textContent = `Precios de Cardmarket del ${new Date(fecha.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')).toLocaleDateString('es-ES', { dateStyle: 'long' })}.`;
+  yaHay(); $('#fecha').textContent = `Precios de Cardmarket del ${fechaP().toLocaleDateString('es-ES', { dateStyle: 'long' })}.${preciosViejos() ? ' Van con retraso: se pondrán al día solos.' : ''}`; $('#fecha').classList.toggle('vieja', !!preciosViejos());
 } catch (e) { noHay(e); $('#estado').textContent = 'No se pudieron cargar los precios: ' + e.message; }
 // Cartas traídas del enlace antiguo: llegan en la parte # de la dirección, que no se envía a ningún servidor
 if (location.hash.startsWith('#cartas=') && libre()) {
@@ -1276,7 +1314,7 @@ setTimeout(() => { mercado?.mirar(); push.repasa(); }, 4000); setTimeout(() => s
 const otraVez = !!navigator.serviceWorker?.controller, luegoSw = f => otraVez ? f() : setTimeout(f, 9000);
 luegoSw(() => navigator.serviceWorker?.register('sw.js').catch(() => {}));
 // Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'panel.js', 'interfaz.css', 'lector.js', 'ojo.js', 'nucleo.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'nuevo.js', 'qr.js', 'fallo.js', 'push.js', 'torneo.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
+const huellas = () => Promise.all(['app.js', 'panel.js', 'misiones.js', 'interfaz.css', 'lector.js', 'ojo.js', 'nucleo.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'nuevo.js', 'qr.js', 'fallo.js', 'push.js', 'torneo.js', 'mazos.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
 let huella = null, mirado = Date.now(); luegoSw(() => huellas().then(h => { huella = h; }, () => {}));
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();

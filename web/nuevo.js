@@ -1,6 +1,9 @@
 // Novedades de CartDex. Para anunciar algo: ponerlo arriba con una fecha nueva en v. El aviso sale una vez a quien ya conocía la app
 const K = 'op-nuevo';
 export const LISTA = [
+  { v: '2026-12-31c', t: 'Misiones semanales', d: 'Tres misiones cada lunes. Con ellas consigues títulos, un marco y un banner para tu perfil.', ir: 'inicio', b: 'Ver' },
+  { v: '2026-12-31b', t: 'Recupera tu cuenta sin correo', d: 'Saca un código y guárdalo: si olvidas la contraseña, podrás poner otra. Está en Ajustes.', ir: 'inicio', b: 'Ver', si: 'codigo' },
+  { v: '2026-12-31', t: 'Más cartas completas en Combate', d: 'Las 67 cartas que tenían una parte del efecto sin hacer ya hacen lo que dice su texto.', ir: 'combate', b: 'Jugar' },
   { v: '2026-12-30f', t: 'Nuevo aspecto', d: 'CartDex estrena logo, colores y pantalla de Inicio. Si prefieres el fondo claro, cámbialo en Ajustes.', ir: 'inicio', b: 'Ver' },
   { v: '2026-12-30e', t: 'Simulador de sobres', d: 'Abre 2 sobres al día y una caja a la semana, gratis. Es un juego: las cartas no son reales ni entran en tu colección.', ir: 'sobres', b: 'Abrir' },
   { v: '2026-12-30d', t: 'Más cartas con su efecto en Combate', d: 'Más de 110 cartas, casi todos los líderes entre ellas, ya hacen lo que dice su texto.', ir: 'combate', b: 'Jugar' },

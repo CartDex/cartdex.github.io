@@ -95,6 +95,20 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == uid && R().keys().hasOnly(['c', 't', 'p', 'm', 'a', 'u', 'g']) && R().t == request.time && R().c is int && R().c <= hoy()
         && R().p in [0, 1] && R().m in [0, 1] && R().a is int && R().a >= 0 && R().a <= 200 && R().get('u', '').matches('^[a-z0-9._-]{0,20}$') && R().get('g', '').matches('^[a-z0-9._-]{0,20}$');
     }
+    // Código de recuperación: la contraseña cifrada con un código que solo tiene la persona. El nombre del documento sale del código y no se puede adivinar ni pedir la lista
+    match /recupera/{id} {
+      function R() { return request.resource.data; }
+      allow get: if true;
+      allow list, delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if request.auth != null && id.matches('^[0-9a-f]{40}$') && R().keys().hasOnly(['uid', 'z', 't']) && R().uid == request.auth.uid && R().z is string && R().z.size() < 800 && R().t == request.time;
+    }
+    // Primeros pasos de los dispositivos nuevos, sin identificador: cada paso suma 1 una sola vez
+    match /embudo/{dia} {
+      function R() { return request.resource.data; }
+      function mas(k) { return R().get(k, 0) - (resource == null ? 0 : resource.data.get(k, 0)) in [0, 1]; }
+      allow get, list: if admin();
+      allow create, update: if dia == string(hoy()) && R().keys().hasOnly(['a', 'e', 'l', 'v', 'c', 'g', 'd']) && mas('a') && mas('e') && mas('l') && mas('v') && mas('c') && mas('g') && mas('d');
+    }
     // Contador anónimo: cada visita suma 1, solo en el día de hoy
     match /visitas/{dia} {
       function R() { return request.resource.data; }

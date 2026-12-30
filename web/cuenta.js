@@ -31,6 +31,13 @@ const TEXTOS = { 'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request'
   'permission-denied': 'la nube no deja guardar', 'resource-exhausted': 'hoy se ha llegado al límite de la nube, se guardará más tarde' };
 const traducir = e => { const c = String(e?.code || '').replace(/^firestore\//, ''); return Object.assign(new Error(TEXTOS[c] ?? (e?.message || 'Error desconocido')), { red: c === 'unavailable' || c === 'auth/network-request-failed' || e instanceof TypeError, nada: TEXTOS[c] === '', fuera: c === 'auth/unauthorized-domain', lleno: c === 'resource-exhausted' }); };
 
+// Código de recuperación: 100 bits al azar. De él salen el nombre del documento y la clave que cifra la contraseña; sin el código, lo guardado no se puede leer
+const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b64 = u => btoa(String.fromCharCode(...u)), deB64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+export const nuevoCodigo = () => [...crypto.getRandomValues(new Uint8Array(20))].map((n, i) => (i && i % 4 === 0 ? '-' : '') + LETRAS[n % 32]).join('');
+export const limpiarCodigo = t => { const s = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return s.length === 20 && [...s].every(c => LETRAS.includes(c)) ? s : ''; };
+const resumen = async t => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+const deCodigo = async s => ({ id: [...await resumen('cartdex-id:' + s)].slice(0, 20).map(b => b.toString(16).padStart(2, '0')).join(''), k: await crypto.subtle.importKey('raw', await resumen('cartdex-clave:' + s), 'AES-GCM', false, ['encrypt', 'decrypt']) });
+
 export function crearCuenta(config, alCambiar, almacen = localStorage) {
   const c = { quien: (() => { try { const q = JSON.parse(almacen.getItem(YO)); return q?.uid ? q : null; } catch { return null; } })() }; let motor = null;
   const BUZON = '@' + config.authDomain, deClave = u => u.providerData.find(p => p.providerId === 'password' && p.email?.endsWith(BUZON)), deGoogle = u => u.providerData.find(p => p.providerId === 'google.com');
@@ -82,7 +89,31 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
       if (!deGoogle(u) || Date.now() - Date.parse(u.metadata.lastSignInTime) > RECIENTE) await confirmar(U, u, actual);
       try { await hacer(); } catch (e) { if (e?.code !== 'auth/requires-recent-login') throw e; await confirmar(U, u, actual); await hacer(); }
       await u.reload(); if (!deClave(auth.currentUser)) throw new Error('No se ha podido crear el usuario'); poner(auth.currentUser);
+      await c.borrarCodigos().catch(() => {}); // guardaban la contraseña anterior
     } catch (e) { throw traducir(e); }
+  };
+  // Códigos de recuperación, para quien no tiene correo. Solo vale el último
+  const misCodigos = async () => { const { F, db, uid } = await c.nube(); return { F, db, uid, l: (await F.getDocs(F.query(F.collection(db, 'recupera'), F.where('uid', '==', uid)))).docs }; };
+  c.tieneCodigo = async () => { try { return (await misCodigos()).l.length > 0; } catch (e) { throw traducir(e); } };
+  c.borrarCodigos = async () => { try { const { F, l } = await misCodigos(); for (const d of l) await F.deleteDoc(d.ref); } catch (e) { if (e?.code !== 'permission-denied') throw traducir(e); } };
+  const guardaCodigo = async (u, p) => {
+    const { F, db, uid, l } = await misCodigos(), codigo = nuevoCodigo(), { id, k } = await deCodigo(limpiarCodigo(codigo)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const z = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify([u, p]))));
+    await F.setDoc(F.doc(db, 'recupera', id), { uid, z: b64(iv) + '.' + b64(z), t: F.serverTimestamp() }); for (const d of l) await F.deleteDoc(d.ref); return codigo;
+  };
+  c.crearCodigo = async clave => {
+    const { U, auth } = await c.preparar(), u = auth.currentUser, p = u && deClave(u); if (!u) throw new Error('Vuelve a entrar en tu cuenta'); if (!p) throw new Error('Antes crea tu usuario y contraseña');
+    try { await U.reauthenticateWithCredential(u, U.EmailAuthProvider.credential(p.email, clave || '')); return await guardaCodigo(p.email, clave); }
+    catch (e) { if (['auth/invalid-credential', 'auth/wrong-password', 'auth/missing-password'].includes(e?.code)) throw new Error('La contraseña no es correcta'); throw traducir(e); }
+  };
+  // Entra con el código, pone la contraseña nueva y devuelve otro código: el usado deja de valer
+  c.recuperar = async (codigo, nueva) => {
+    const s = limpiarCodigo(codigo); if (!s) throw new Error('El código tiene 20 letras y números. Revisa que esté entero'); const mal = claveMal(nueva); if (mal) throw new Error(mal);
+    const { U, F, auth, db } = await c.preparar(); let d; const { id, k } = await deCodigo(s);
+    try { d = await F.getDoc(F.doc(db, 'recupera', id)); } catch (e) { throw traducir(e); } if (!d.exists()) throw new Error('Ese código no existe o ya no vale');
+    let u, p; try { const [iv, z] = String(d.data().z).split('.').map(deB64); [u, p] = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, k, z))); } catch { throw new Error('Ese código no existe o ya no vale'); }
+    try { const q = (await U.signInWithEmailAndPassword(auth, u, p)).user; await U.updatePassword(q, nueva); } catch (e) { if (/invalid|wrong|not-found/.test(e?.code)) throw new Error('Ese código es de una contraseña anterior y ya no vale'); throw traducir(e); }
+    let otro = ''; try { otro = await guardaCodigo(u, nueva); } catch { /* la contraseña ya está cambiada: podrá sacar otro código en Ajustes */ } poner(auth.currentUser); return otro;
   };
   c.salir = async () => { const { U, auth } = await c.preparar(); await U.signOut(auth); poner(null); };
   // Se confirma quién es antes de borrar; los datos se borran antes que la cuenta
@@ -114,16 +145,18 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
     const { F, db, uid } = await c.nube(); try { for (const d of (await F.getDocs(F.query(F.collection(db, 'torneos'), F.where('p', 'array-contains', uid)))).docs) { const t = d.data(); if (t.a === uid) await F.deleteDoc(d.ref); else await F.updateDoc(d.ref, { ...(t.o.length ? { ['n.' + uid]: '-' } : { p: F.arrayRemove(uid), ['n.' + uid]: F.deleteField() }), t: F.serverTimestamp() }); } } catch (e) { throw traducir(e); }
   };
   c.despublicar = async a => { const { F, db } = await c.preparar(); try { await F.deleteDoc(F.doc(db, 'publicos', a)); } catch (e) { throw traducir(e); } };
-  c.borrar = async (actual, alias) => { const { U, F, auth, db } = await c.preparar(); try { const u = auth.currentUser; await confirmar(U, u, actual); await c.borrarMercado(); await c.borrarTorneos(); await c.borrarInvitaciones(); if (alias) await F.deleteDoc(F.doc(db, 'publicos', alias)); await F.deleteDoc(F.doc(db, 'usuarios', u.uid)); await F.deleteDoc(F.doc(db, 'altas', u.uid)); await U.deleteUser(u); poner(null); } catch (e) { throw traducir(e); } };
+  c.borrar = async (actual, alias) => { const { U, F, auth, db } = await c.preparar(); try { const u = auth.currentUser; await confirmar(U, u, actual); await c.borrarMercado(); await c.borrarTorneos(); await c.borrarInvitaciones(); await c.borrarCodigos(); if (alias) await F.deleteDoc(F.doc(db, 'publicos', alias)); await F.deleteDoc(F.doc(db, 'usuarios', u.uid)); await F.deleteDoc(F.doc(db, 'altas', u.uid)); await U.deleteUser(u); poner(null); } catch (e) { throw traducir(e); } };
   // Una vuelta de sincronización: mezcla lo de aquí con la nube sin perder cambios de ningún lado
   c.vuelta = async (st, { leer, poner: aplicar, limpiar, guardarEstado }) => {
     const { F, db } = await c.preparar(), sigue = () => c.quien?.uid === st.uid; if (!sigue()) return false;
     const l = leer(); if (!l) return false; const antes = JSON.parse(JSON.stringify(l)), ref = F.doc(db, 'usuarios', st.uid); let final, v;
     try {
       await F.runTransaction(db, async t => {
-        const s = await t.get(ref), d = s.exists() ? s.data() : null, nube = d && limpiar(await abrir(d.z)); final = nube ? limpiar(mezclar(st.base && limpiar(st.base), antes, nube)) : antes; v = d?.v || 0;
+        const s = await t.get(ref), d = s.exists() ? s.data() : null, leida = d && await abrir(d.z), nube = d && limpiar(leida);
+        // Si lo de la nube es justo lo último que mandó este dispositivo (se cortó antes de saberlo), eso es ya lo común a los dos lados
+        const base = leida && st.intento && leida.i === st.intento ? nube : st.base && limpiar(st.base); final = nube ? limpiar(mezclar(base, antes, nube)) : antes; v = d?.v || 0;
         if (nube && iguales(final, nube)) return;
-        const z = await comprimir(final); if (z.length > TOPE) throw new Error('Tienes demasiadas cartas para guardarlas en la nube'); t.set(ref, { v: ++v, z, t: F.serverTimestamp() });
+        st.intento = Math.random().toString(36).slice(2, 12); guardarEstado(st, true); const z = await comprimir({ ...final, i: st.intento }); if (z.length > TOPE) throw new Error('Tienes demasiadas cartas para guardarlas en la nube'); t.set(ref, { v: ++v, z, t: F.serverTimestamp() });
       });
     } catch (e) { throw traducir(e); }
     // Mientras tanto se puede haber cambiado algo aquí, o haber salido de la cuenta

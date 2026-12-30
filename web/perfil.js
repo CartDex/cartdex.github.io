@@ -2,6 +2,7 @@
 import { textoAEnlace, enlaceATexto } from './juego.js';
 import { leerImagen, propia, vars, encuadrar, reducir, pedir } from './imagenes.js';
 import { leerMesa } from './mesa.js';
+import { cumplidas } from './misiones.js';
 import { BANNERS, MARCOS, FONDOS, RANGOS, rango, titulos } from './adornos.js';
 export const TOPE = 9;
 const COLORES = { mar: ['Mar', '#1b7fc0', '#0b3a66'], fuego: ['Fuego', '#e0523a', '#7a1626'], bosque: ['Bosque', '#2f9e68', '#0f4a3a'], uva: ['Uva', '#8a5bd0', '#3a1d70'], noche: ['Noche', '#4a5668', '#141b26'], oro: ['Oro', '#b87a12', '#5c3403'], rosa: ['Rosa', '#d6539a', '#6d1c55'] };
@@ -34,9 +35,9 @@ export function iniciarPerfil(x) {
   function datos() {
     const m = x.mis(), t = poseidas(), mias = [...t].map(carta).filter(Boolean), suma = m.carteras.flatMap(c => c.cartas), copias = suma.reduce((s, y) => s + y.n, 0), en = new Set(suma.map(y => y.id)), van = new Map(), hechos = [];
     let pct = 0; for (const a of sets()) { const n = progreso(a.base, t); van.set(a.id, [n, progreso(a.esp, t)]); if (n === a.base.length) hechos.push(a.id); pct = Math.max(pct, n / a.base.length * 100); }
-    const d = { cartas: copias + [...t].filter(i => !en.has(i)).length, distintas: mias.length, valor: suma.reduce((s, y) => s + (carta(y.id)?.precio || 0) * y.n, 0), mejor: mias.reduce((s, c) => Math.max(s, c.precio || 0), 0), tipos: new Set(mias.map(c => c.tipo)), pct, sets: hechos, van, mazos: m.mazos.length, partidas: m.partidas.length, ganadas: m.partidas.filter(p => p.g && p.o !== 'f').length };
+    const d = { cartas: copias + [...t].filter(i => !en.has(i)).length, distintas: mias.length, valor: suma.reduce((s, y) => s + (carta(y.id)?.precio || 0) * y.n, 0), mejor: mias.reduce((s, c) => Math.max(s, c.precio || 0), 0), tipos: new Set(mias.map(c => c.tipo)), pct, sets: hechos, van, misiones: cumplidas(m.semanas), mazos: m.mazos.length, partidas: m.partidas.length, ganadas: m.partidas.filter(p => p.g && p.o !== 'f').length };
     d.logros = Object.keys(LOGROS).filter(k => LOGROS[k][3](d)); d.titulos = titulos(sets(), d);
-    d.puntos = d.distintas + d.logros.length * 25 + hechos.reduce((s, i) => s + (/-(ST|SD|LT)/.test(i) ? 25 : 150), 0); return d;
+    d.puntos = d.distintas + d.misiones * 10 + d.logros.length * 25 + hechos.reduce((s, i) => s + (/-(ST|SD|LT)/.test(i) ? 25 : 150), 0); return d;
   }
   const tiene = (o, k, d) => o[k].at(-1)(d) ? k : '';
   // Lo que se enseña: igual para el tuyo y para el que llega por un enlace. Solo sale lo que está desbloqueado
@@ -58,7 +59,7 @@ export function iniciarPerfil(x) {
     const cerca = mio ? S.filter(s => d.van.get(s.id)[0] && !d.sets.includes(s.id)).sort((a, b) => d.van.get(b.id)[0] / b.base.length - d.van.get(a.id)[0] / a.base.length).slice(0, 6) : [];
     return `${lona(v, mio ? '<p>Pulsa el lápiz: elige banner, título, marco y foto.</p>' : '')}
       <div class="panel"><p class="datos"><span><b>${n.toLocaleString('es-ES')}</b>${n === 1 ? 'carta' : 'cartas'}</span><span><b>${dis.toLocaleString('es-ES')}</b>distintas</span>${v.valor != null ? `<span><b>${eur(v.valor)}</b>valor</span>` : ''}${comp ? `<span><b>${comp}</b>${comp === 1 ? 'colección completa' : 'colecciones completas'}</span>` : ''}${par ? `<span><b>${Math.round(gan / par * 100)} %</b>victorias en ${par} ${par === 1 ? 'partida' : 'partidas'}</span>` : ''}</p>
-        ${mio ? `<p class="nivel"><b>${RANGOS[r][1]}</b><small>${sig ? `Te faltan ${(sig[0] - v.puntos).toLocaleString('es-ES')} puntos para ${sig[1]}` : 'Has llegado al rango más alto'}</small></p><span class="barra"><i style="width:${sig ? (v.puntos - RANGOS[r][0]) / (sig[0] - RANGOS[r][0]) * 100 : 100}%"></i></span><p class="suave mini">Cada carta distinta suma 1 punto, cada logro 25 y cada colección completa 150 (los mazos de inicio, 25).</p>` : ''}</div>
+        ${mio ? `<p class="nivel"><b>${RANGOS[r][1]}</b><small>${sig ? `Te faltan ${(sig[0] - v.puntos).toLocaleString('es-ES')} puntos para ${sig[1]}` : 'Has llegado al rango más alto'}</small></p><span class="barra"><i style="width:${sig ? (v.puntos - RANGOS[r][0]) / (sig[0] - RANGOS[r][0]) * 100 : 100}%"></i></span><p class="suave mini">Cada carta distinta suma 1 punto, cada misión semanal 10, cada logro 25 y cada colección completa 150 (los mazos de inicio, 25).</p>` : ''}</div>
       <div class="cols"><div><h2 class="sub">Vitrina${mio && v.vitrina.length ? ` <button class="llano" data-vitrina>Cambiar</button>` : ''}</h2>
       ${v.vitrina.length ? `<div class="rejilla vitrina${v.fondo ? ' f-' + v.fondo : ''}" ${tinte(v)}>${v.vitrina.map(i => carta(i)).map(k => `<button data-id="${k.id}" aria-label="${esc(k.nombre)}"><span class="cromo${k.tipo ? ' brilla' : ''}">${img(k, 400)}</span><b class="una">${esc(k.nombre)}</b><small class="suave">${esc([k.num, x.etiqueta(k)].filter(Boolean).join(' · '))}</small></button>`).join('')}${hueco ? `<button data-vitrina aria-label="Añadir a la vitrina"><span class="cromo hueco">${ico('mas')}</span></button>` : ''}</div>`
         : mio ? `<div class="panel muro">${ico('coleccion')}<h2>Enseña tus mejores cartas</h2><p>Elige hasta ${TOPE} y ordénalas como quieras.</p>${dis ? '<button class="pri" data-vitrina>Elegir cartas</button><button class="llano" data-valiosas>Poner las más valiosas</button>' : '<button class="pri" data-escanear>Añadir mi primera carta</button>'}</div>` : '<p class="suave">Aún no ha puesto cartas.</p>'}

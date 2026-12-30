@@ -3,7 +3,7 @@ on:
   push: { branches: [main] }
   schedule: [{ cron: '30 4 * * *' }]
   workflow_dispatch:
-permissions: { actions: write, contents: write, pages: write, id-token: write }
+permissions: { actions: write, contents: write, pages: write, id-token: write, issues: write }
 concurrency: { group: pages }
 jobs:
   publicar:
@@ -20,9 +20,18 @@ jobs:
       - continue-on-error: true
         timeout-minutes: 4
         run: node fotos.mjs historial/fotos.json
-      - run: node mazos.js
+      # Si fallan los mazos o los efectos se usan los últimos publicados: los precios salen igual
+      - id: maz
+        continue-on-error: true
+        run: node mazos.js
+      - if: steps.maz.outcome == 'failure'
+        run: curl -fsS --retry 3 https://cartdex.github.io/datos/mazos.json -o web/datos/mazos.json
       # Efectos de las cartas para la zona de combate
-      - run: node efectos.js
+      - id: efe
+        continue-on-error: true
+        run: node efectos.js
+      - if: steps.efe.outcome == 'failure'
+        run: curl -fsS --retry 3 https://cartdex.github.io/datos/efectos.json -o web/datos/efectos.json
       - id: h
         run: node historial.js historial
       # Fechas de lanzamiento; si la web oficial no responde se usa lo último guardado
@@ -63,6 +72,18 @@ jobs:
           git config user.email cartdex-bot@users.noreply.github.com
           git add -A
           git diff --cached --quiet || { git commit -qm "Precios"; git push; }
+      # Aviso a quien administra: una incidencia abierta mientras dure el fallo
+      - name: Avisar si algo falla
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env: { GH_TOKEN: '${{ github.token }}', MAL: "${{ job.status != 'success' || steps.maz.outcome == 'failure' || steps.efe.outcome == 'failure' }}", QUE: "mazos: ${{ steps.maz.outcome }}, efectos: ${{ steps.efe.outcome }}, publicación: ${{ job.status }}" }
+        run: |
+          T='La actualización diaria ha fallado'
+          N=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "$T in:title" --json number -q '.[0].number')
+          if [ "$MAL" = true ]; then
+            C="$QUE. Detalles: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            if [ -n "$N" ]; then gh issue comment "$N" -R "$GITHUB_REPOSITORY" -b "$C"; else gh issue create -R "$GITHUB_REPOSITORY" -t "$T" -b "$C"; fi
+          elif [ -n "$N" ]; then gh issue close "$N" -R "$GITHUB_REPOSITORY" -c 'Ya funciona otra vez.'; fi
       # GitHub apaga las tareas diarias tras 60 días sin cambios: esto pone el contador a cero
       - if: ${{ !cancelled() && github.event_name == 'schedule' }}
         continue-on-error: true

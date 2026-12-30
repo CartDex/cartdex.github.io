@@ -16,23 +16,34 @@ export function fuente(url, ref, ua) {
 }
 const lee = () => { const t = localStorage.getItem(K); if (t === 'no') return null; try { const o = JSON.parse(t); if (Number.isInteger(o?.d) && Array.isArray(o.s)) return o; } catch { /* estropeado: se empieza de cero */ } return { d: 0, s: [] }; };
 
+// Primeros pasos de un dispositivo nuevo: cada uno suma 1 una sola vez, sin saber de quién es
+const P = 'op-pasos', PASOS = { a: 'Abre CartDex', e: 'Abre el escáner', l: 'Ve una carta y su precio', v: 'Llega a la ventana de cuenta', c: 'Entra en una cuenta', g: 'Guarda su primera carta', d: 'Vuelve otro día' };
+const leePasos = () => { try { const o = JSON.parse(localStorage.getItem(P)); return Array.isArray(o?.s) ? o : null; } catch { return null; } };
+
 export function crearUso(config, conCuenta) {
   // No cuentan los robots, las copias de prueba ni quien pide al navegador que no le sigan
   const vale = config && (config.rest || location.hostname === 'cartdex.github.io' && !navigator.webdriver && !/bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent)) && !navigator.globalPrivacyControl && navigator.doNotTrack !== '1';
   const nuevo = !localStorage.getItem('op-visto') && !localStorage.getItem(K);
   const vino = nuevo ? fuente(location.href, document.referrer, navigator.userAgent) : ''; if (/[?&]de=/.test(location.search)) history.replaceState(history.state, '', location.pathname + location.hash);
+  const suma = (doc, campos) => { const base = `projects/${config.projectId}/databases/(default)/documents`; return fetch(`${config.rest || 'https://firestore.googleapis.com/v1/'}${base}:commit?key=${config.apiKey}`, { method: 'POST', keepalive: true, body: JSON.stringify({ writes: [{ transform: { document: `${base}/${doc}/${hoy()}`, fieldTransforms: campos.map(f => ({ fieldPath: f, increment: { integerValue: 1 } })) } }] }) }); };
+  if (nuevo && vale && !leePasos()) localStorage.setItem(P, JSON.stringify({ d: hoy(), s: [] }));
+  function paso(k) {
+    const o = vale && lee() && leePasos(); if (!o) return; const l = [...new Set(['a', k])].filter(y => !o.s.includes(y)); if (!l.length) return; o.s.push(...l); localStorage.setItem(P, JSON.stringify(o));
+    suma('embudo', l).catch(() => { const y = leePasos(); if (y) localStorage.setItem(P, JSON.stringify({ d: y.d, s: y.s.filter(z => !l.includes(z)) })); }); // sin conexión: otra vez será
+  }
   async function cuenta() {
+    const pr = !document.hidden && leePasos(); if (pr) paso(pr.d < hoy() ? 'd' : 'a');
     const o = lee(); if (!vale || !o || document.hidden || o.d === hoy()) return;
     const c = ['v', ...o.s.filter(k => k in APARTADOS)]; if (nuevo && !o.d) c.push('n', vino); if (conCuenta()) c.push('c'); if (matchMedia('(max-width:899px)').matches) c.push('m'); if (matchMedia('(display-mode:standalone)').matches) c.push('i'); if (document.documentElement.lang === 'en') c.push('e');
-    localStorage.setItem(K, JSON.stringify({ d: hoy(), s: [] })); const base = `projects/${config.projectId}/databases/(default)/documents`;
-    try { await fetch(`${config.rest || 'https://firestore.googleapis.com/v1/'}${base}:commit?key=${config.apiKey}`, { method: 'POST', body: JSON.stringify({ writes: [{ transform: { document: `${base}/visitas/${hoy()}`, fieldTransforms: [...new Set(c)].map(f => ({ fieldPath: f, increment: { integerValue: 1 } })) } }] }) }); }
+    localStorage.setItem(K, JSON.stringify({ d: hoy(), s: [] }));
+    try { await suma('visitas', [...new Set(c)]); }
     catch { const y = lee(); if (y) localStorage.setItem(K, JSON.stringify({ d: o.d, s: [...new Set([...o.s, ...y.s])] })); } // sin conexión: otra vez será
   }
   if (vale) { setTimeout(cuenta, 3000); document.addEventListener('visibilitychange', () => setTimeout(cuenta, 1500)); }
   return {
     puede: () => vale && lee() !== null,
-    abre(k) { const o = lee(); if (vale && o && k in APARTADOS && !o.s.includes(k)) { o.s.push(k); localStorage.setItem(K, JSON.stringify(o)); } },
-    activo: () => localStorage.getItem(K) !== 'no', poner(si) { si ? localStorage.removeItem(K) : localStorage.setItem(K, 'no'); }
+    paso, abre(k) { if (k === 'escanear') paso('e'); const o = lee(); if (vale && o && k in APARTADOS && !o.s.includes(k)) { o.s.push(k); localStorage.setItem(K, JSON.stringify(o)); } },
+    activo: () => localStorage.getItem(K) !== 'no', poner(si) { si ? localStorage.removeItem(K) : (localStorage.setItem(K, 'no'), localStorage.removeItem(P)); }
   };
 }
 
@@ -61,10 +72,12 @@ export function iniciarAdmin({ esc, ico, cuenta }) {
     let n; const F0 = hoy(), dias = Array.from({ length: 30 }, (_, i) => F0 - 29 + i);
     try {
       n = await cuenta.nube(); const { F, db } = n, A = F.collection(db, 'altas'), cuantas = (...w) => F.getCount(F.query(A, ...w)).then(s => s.data().count), desde = h => F.where('t', '>=', new Date(Date.now() - h * 36e5));
-      const [total, d1, d7, d30, pub, mer, anu, altas, vis] = await Promise.all([cuantas(), cuantas(desde(24)), cuantas(desde(168)), cuantas(desde(720)), cuantas(F.where('p', '==', 1)), cuantas(F.where('m', '==', 1)), F.getAggregate(A, { s: F.sum('a') }).then(s => s.data().s),
-        Promise.all(dias.map(d => cuantas(F.where('c', '==', d)))), F.getDocs(F.query(F.collection(db, 'visitas'), F.where(F.documentId(), '>=', String(dias[0]))))]);
+      const [total, d1, d7, d30, pub, mer, anu, altas, vis, emb] = await Promise.all([cuantas(), cuantas(desde(24)), cuantas(desde(168)), cuantas(desde(720)), cuantas(F.where('p', '==', 1)), cuantas(F.where('m', '==', 1)), F.getAggregate(A, { s: F.sum('a') }).then(s => s.data().s),
+        Promise.all(dias.map(d => cuantas(F.where('c', '==', d)))), F.getDocs(F.query(F.collection(db, 'visitas'), F.where(F.documentId(), '>=', String(dias[0])))),
+        F.getDocs(F.query(F.collection(db, 'embudo'), F.where(F.documentId(), '>=', String(dias[0])))).catch(() => null)]);
       if (!c.isConnected) return;
       const V = new Map(vis.docs.map(s => [Number(s.id), s.data()])), suma = (k, d = 30) => dias.slice(-d).reduce((s, x) => s + (V.get(x)?.[k] || 0), 0), v = suma('v'), pct = k => v ? `${Math.round(suma(k) / v * 100)} % de las visitas` : '', usos = Object.entries(APARTADOS).map(([k, t]) => [t, suma(k)]).sort((a, b) => b[1] - a[1]), U = Math.max(1, usos[0][1]), llegan = Object.entries(FUENTES).map(([k, t]) => [t, suma(k)]).filter(y => y[1]).sort((a, b) => b[1] - a[1]);
+      const E = Object.fromEntries(Object.keys(PASOS).map(k => [k, emb ? emb.docs.reduce((s, y) => s + (y.data()[k] || 0), 0) : 0])), EM = Math.max(1, E.a);
       const gv = dias.map(d => [d, V.get(d)?.v || 0]), ga = dias.map((d, i) => [d, altas[i]]);
       c.innerHTML = `<div class="adm"><h2 class="sub">Buzón</h2><div id="adm-z"><p class="suave">Cargando…</p></div><h2 class="sub">Cuentas</h2>${fichas([['Cuentas', total], ['Activas en 24 horas', d1], ['Activas en 7 días', d7], ['Activas en 30 días', d30], ['Con perfil público', pub], ['Con el mercado activado', mer], ['Anuncios en el mercado', anu]])}
         <p class="suave">Solo salen las cuentas que han abierto CartDex desde que existe este panel. La lista completa está en la consola de Firebase.</p>${barras('Cuentas nuevas por día', ga, 'cuentas')}
@@ -73,6 +86,7 @@ export function iniciarAdmin({ esc, ico, cuenta }) {
         <p class="suave">Cada dispositivo cuenta una vez al día. No se sabe quién es, así que una persona con móvil y ordenador cuenta dos veces.</p>${barras('Visitas por día', gv, 'visitas')}
         <h2 class="sub">De dónde llega la gente nueva</h2>${llegan.length ? `<div class="panel adm-u">${llegan.map(([t, k]) => `<div><span>${t}</span><i><u style="width:${k / llegan[0][1] * 100}%"></u></i><b>${num(k)}</b></div>`).join('')}</div>` : '<p class="suave">Todavía no hay datos.</p>'}<p class="suave">Dispositivos nuevos de los últimos 30 días. Muchas apps no dicen de dónde vienen: usa los enlaces de abajo en cada red para saberlo seguro.</p>
         <details><summary>Enlaces para cada red</summary><div class="enlaces">${Object.entries(ETIQUETA).map(([k, f]) => `<label>${FUENTES[f]}<input readonly value="https://cartdex.github.io/?de=${k}"></label>`).join('')}</div></details>
+        <h2 class="sub">Los primeros pasos de la gente nueva</h2>${E.a ? `<div class="panel adm-u">${Object.entries(PASOS).map(([k, t]) => `<div><span>${t}</span><i><u style="width:${Math.min(100, E[k] / EM * 100)}%"></u></i><b>${num(E[k])} <small>${Math.round(E[k] / EM * 100)} %</small></b></div>`).join('')}</div>` : '<p class="suave">Todavía no hay datos.</p>'}<p class="suave">Dispositivos nuevos de los últimos 30 días y hasta dónde llegan. Donde más baja la barra es donde más gente se va.</p>
         <h2 class="sub">Qué se usa</h2><div class="panel adm-u">${usos.map(([t, k]) => `<div><span>${t}</span><i><u style="width:${k / U * 100}%"></u></i><b>${num(k)}</b></div>`).join('')}</div><p class="suave">Visitas de los últimos 30 días en las que se abrió cada apartado. Se suma cuando el dispositivo vuelve otro día.</p>
         <details><summary>Ver los números por día</summary><table class="adm-t"><thead><tr><th>Día</th><th>Visitas</th><th>Cuentas nuevas</th></tr></thead><tbody>${dias.map((d, i) => `<tr><th>${fecha(d)}</th><td>${num(gv[i][1])}</td><td>${num(ga[i][1])}</td></tr>`).reverse().join('')}</tbody></table></details>
         <div class="acc"><a class="btn" target="_blank" rel="noopener" href="https://console.firebase.google.com/project/cartdex-4454e/firestore/databases/-default-/usage">Ver el gasto de Firebase</a><button data-adm="otra">${ico('sinc')}Actualizar</button></div></div>`;
