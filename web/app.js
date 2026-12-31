@@ -1030,7 +1030,7 @@ const fechaP = () => new Date(fecha.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')), prec
 const abreSobres = () => { uso.abre('sobres'); if (flujo) apagar(); sobres.abrir(); };
 $('#b-sobres').onclick = abreSobres; $('#reto-tira').addEventListener('click', e => { if (e.target.closest('[data-sobres]')) abreSobres(); });
 /* ---------- Guía para empezar ---------- */
-const empezar = iniciarEmpezar({ $, esc, ico, img, eur, irA, abrirCarta, avisar, sinTildes, hay: () => porId.size > 0, carta: n => { const l = porNum.get(n) || [], p = l.filter(c => c.idioma === 'EN' && c.img && c.precio > 0).sort((a, b) => a.precio - b.precio)[0]; return p || porId.get(preferida(n)); }, sellado: id => sellados[id] || 0,
+const empezar = iniciarEmpezar({ $, esc, ico, img, eur, irA, abrirCarta, avisar, sinTildes, hay: () => porId.size > 0, carta: n => { const l = porNum.get(n) || [], p = l.filter(c => c.idioma === 'EN' && c.img && c.precio > 0).sort((a, b) => a.precio - b.precio)[0]; return p || porId.get(preferida(n)); }, sellado: id => sellados[id] || 0, tcg: id => productos.get(id)?.tcg,
   trae: cod => copiasDe(cod) || new Set(cartas.filter(c => c.idioma === 'EN' && c.set.startsWith(cod + ':') && c.num).map(c => c.num)), tengo: () => { const m = new Map(); if (libre()) for (const k of mis.carteras) for (const y of k.cartas) { const n = porId.get(y.id)?.num; if (n) m.set(n, (m.get(n) || 0) + y.n); } return m; },
   barata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), e = l.filter(c => c.idioma === 'EN'); return Math.min(...(e.length ? e : l).map(c => c.precio), Infinity) === Infinity ? 0 : Math.min(...(e.length ? e : l).map(c => c.precio)); },
   mazos: () => mazos.datos(), verMeta: l => mazos.verMeta(l), alCambiar: () => { if (vista === 'avisos' || vista === 'ventas') vista = 'todos'; pintarPortafolio(); mazos.pintar(); } });
@@ -1097,7 +1097,11 @@ $('#b-nuevo').onclick = () => { ajustes.close(); nuevo.abrir(); };
 // Idioma de la app: se guarda en el dispositivo y se vuelve a cargar
 const marcarLengua = () => document.querySelectorAll('[data-lengua]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lengua === document.documentElement.lang));
 if (document.documentElement.lang === 'en') localStorage.setItem('op-lengua', 'en'); // elegido solo por el idioma del móvil: se mantiene en la siguiente visita
-for (const b of document.querySelectorAll('[data-moneda]')) { b.setAttribute('aria-pressed', b.dataset.moneda === 'USD' === USD); b.onclick = () => { if (b.dataset.moneda === 'USD' !== USD) eligeMoneda(b.dataset.moneda); }; }
+// En el móvil, un botón en las pantallas donde se miran precios: enseña la moneda y, al tocarlo, pasa a la otra
+for (const s of ['inicio', 'portafolio', 'sellado']) $(`#v-${s} .cabeza .b-lupa`).insertAdjacentHTML('beforebegin', `<button class="redondo mon-m" data-moneda="${USD ? 'EUR' : 'USD'}" aria-label="${USD ? 'Precios en dólares. Cambiar a euros' : 'Precios en euros. Cambiar a dólares'}"><b>${SIGNO}</b></button>`);
+// La app se recarga al cambiar: se vuelve a la misma pantalla
+const cambiaMoneda = m => { const v = document.querySelector('main>section:not([hidden])')?.id.slice(2); if (!location.hash && ['coleccion', 'portafolio', 'sellado', 'mazos', 'buscar', 'escanear'].includes(v)) history.replaceState(history.state, '', '#' + v); eligeMoneda(m); };
+for (const b of document.querySelectorAll('[data-moneda]')) { if (!b.matches('.mon-m')) b.setAttribute('aria-pressed', b.dataset.moneda === 'USD' === USD); b.onclick = () => { if (b.dataset.moneda === 'USD' !== USD) cambiaMoneda(b.dataset.moneda); }; }
 marcarLengua(); document.addEventListener('click', e => { const l = e.target.closest?.('[data-lengua]')?.dataset.lengua; if (!l || l === document.documentElement.lang) return; localStorage.setItem('op-lengua', l); location.reload(); });
 $('#ayuda').onclick = () => { ajustes.close(); bienvenida(); };
 // Portada: lo primero que ve quien entra por primera vez. El texto está en la página; aquí se ponen las cartas y los precios de hoy

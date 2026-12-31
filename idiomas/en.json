@@ -918,7 +918,6 @@
 "Tu primera compra": "Your first purchase",
 "Qué comprar con 15, 30 o 50 €": "What to buy with €15, €30 or €50",
 "De mazo de inicio a mazo bueno": "From starter deck to strong deck",
-"Mejoras de 10 en 10 €": "Upgrades in €10 steps",
 "Palabras raras": "Key terms",
 "Blocker, counter, SP… en una frase": "Blocker, counter, SP… in one sentence",
 "Cartas falsas y cuidado": "Fake cards and card care",
@@ -3605,12 +3604,17 @@
 "Es una estimación con los precios de hoy en §, sin gastos de envío.": "This is an estimate with today's § prices, without shipping.",
 "§Copiar esas para §": "§Copy those for §",
 "Precios en dólares": "Prices in dollars",
-"Elige entre euros con Cardmarket o dólares con TCGplayer, el que más se usa en América. Está en Ajustes, en Precios.": "Choose euros with Cardmarket or dollars with TCGplayer, the one most used in the Americas. It's in Settings, under Prices.",
 "Con los precios de § del día en que abriste cada sobre. Especial es una Alt Art o mejor.": "Using § prices from the day you opened each pack. Special means an Alt Art or better.",
 "Escáner, colección y portafolio de cartas con precios de Cardmarket y TCGplayer": "Card scanner, collection and portfolio with Cardmarket and TCGplayer prices",
 "Precios": "Prices",
 "Son precios de §, en inglés y sin el envío. Compara con tu tienda: a veces sale mejor.": "These are § prices, in English and without shipping. Compare with your local store: sometimes it's a better deal.",
 "Se pasa un poco de tus §, pero es el que mejor te encaja.": "It's a little over your §, but it's the best match for you.",
 "Un mazo de unos §, otros § en cartas sueltas para mejorarlo y el resto en fundas opacas, que necesitarás en torneos.": "A deck for about §, another § on single cards to improve it and the rest on opaque sleeves, which you'll need at tournaments.",
-"Si vale § y la venden por §, desconfía.": "If it's worth § and it's being sold for §, be suspicious."
+"Si vale § y la venden por §, desconfía.": "If it's worth § and it's being sold for §, be suspicious.",
+"Elige entre euros con Cardmarket o dólares con TCGplayer. Se cambia con un toque, arriba, en el botón de la moneda.": "Choose euros with Cardmarket or dollars with TCGplayer. Switch with one tap on the currency button at the top.",
+"Moneda de los precios": "Price currency",
+"Precios en euros": "Prices in euros",
+"Precios en dólares. Cambiar a euros": "Prices in dollars. Switch to euros",
+"Precios en euros. Cambiar a dólares": "Prices in euros. Switch to dollars",
+"Mejoras de 10 en §": "Upgrades in § steps"
 }
