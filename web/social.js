@@ -49,7 +49,7 @@ export function iniciarSocial(x) {
       }); if (x.quien()?.uid !== q) return;
       // Mientras tanto ha podido cambiar algo aquí: se conserva y se sube la próxima vez
       const N = mio(), F = igual(N, L) ? D : unir(L, N, D, ''), Z = leerMas(D.z), T = mas(), G = mismasMarcas(marcas(T), marcas(M)) ? Z : unirMas(marcas(M), T, Z, true);
-      localStorage.setItem(k, JSON.stringify({ h: Date.now(), d: { ...D, z: '' }, m: marcas(Z) }));
+      localStorage.setItem(k, JSON.stringify({ h: Date.now(), d: { ...D, z: '' }, m: marcas(Z) })); x.webs?.();
       const otro = !igual(N, F), otroM = !mismasMarcas(marcas(T), marcas(G)); if (!otro && !otroM) return;
       if (otro) { const antes = P().alias; P().alias = F.a; P().noCmp = F.n; P().liga = F.l; x.mis().amigos = F.am; if (antes && antes !== F.a) x.cuenta.soltar(antes).catch(() => {}); }
       if (otroM) ponMas(G); guardar(); pintar(); if (otro) x.alJuntar?.();

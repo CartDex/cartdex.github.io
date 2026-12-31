@@ -1040,7 +1040,14 @@ for (const c of document.querySelectorAll('#ajustes [data-sencillo]')) { c.check
 const perfil = iniciarPerfil({ $, repon, esc, ico, img, foto, eur, etiqueta, avisar, guardar, ficha, mostrar, comunes, irA, abrirCarta, albumes, progreso, poseidas, sinTildes, codigoSet, mis: () => mis, carta: id => porId.get(id), cartas: () => cartas, versiones: n => porNum.get(n), idioma: () => idiomaPref, quien: () => cuenta?.quien, vincular: () => vincular(), apodo: () => cuenta?.quien ? cuenta.quien.usuario || cuenta.quien.nombre.split(' ')[0] : '' });
 /* ---------- Amigos, resumen semanal y calendario ---------- */
 let paginaOtra = '', volverA = 'portafolio';
-const social = cuenta ? iniciarSocial({ pedir: (f, crear) => pedirCuenta(f, crear), alDia: () => sincronizar(), abrir: () => abrirOtra('amigos'), $, esc, ico, eur, avisar, guardar, fila, ficha, mostrar, comunes, cuenta, perfil, mis: () => mis, carta: id => porId.get(id), quien: () => cuenta.quien, sobre: () => sobres.publico(), alJuntar: () => mercado.refresca(), ajustes: {
+// Las otras webs de CartDex que ya usa esta cuenta, para cambiar con un toque. Salen de su ficha común; quien solo usa esta no ve nada
+const WEB = '/', nomWeb = w => w === '/' ? 'One Piece' : w.slice(7).toUpperCase();
+function pintaWebs() {
+  const n = $('#webs'); let l = []; try { l = JSON.parse(localStorage.getItem('op-comun-' + cuenta?.quien?.uid))?.d?.j || []; } catch { /* sin ficha */ }
+  l = [...new Set(['/', WEB, ...l])].filter(w => w === '/' || /^juegos\/[a-z]{2,8}$/.test(w)).sort(); n.hidden = l.length < 2 || !cuenta?.quien;
+  n.innerHTML = n.hidden ? '' : l.map(w => w === WEB ? `<span aria-current="true">${nomWeb(w)}</span>` : `<a href="${w === '/' ? 'https://cartdex.github.io/' : `https://cartdex-${w.slice(7)}-beta.cartdex.workers.dev/`}">${nomWeb(w)}</a>`).join('');
+}
+const social = cuenta ? iniciarSocial({ webs: () => pintaWebs(), pedir: (f, crear) => pedirCuenta(f, crear), alDia: () => sincronizar(), abrir: () => abrirOtra('amigos'), $, esc, ico, eur, avisar, guardar, fila, ficha, mostrar, comunes, cuenta, perfil, mis: () => mis, carta: id => porId.get(id), quien: () => cuenta.quien, sobre: () => sobres.publico(), alJuntar: () => mercado.refresca(), ajustes: {
     leer: () => ({ tema: localStorage.getItem('op-tema'), moneda: localStorage.getItem('op-moneda'), lengua: localStorage.getItem('op-lengua'), nuevo: localStorage.getItem('op-nuevo') }),
     poner: d => { let otra = false; for (const [k, v] of Object.entries(d)) { if (!v || localStorage.getItem('op-' + k) === v) continue; localStorage.setItem('op-' + k, v); if (k === 'moneda' ? (v === 'USD') !== USD : k === 'lengua' && v !== (document.documentElement.lang || 'es')) otra = true; } ponerTema(); if (otra && !document.querySelector('dialog[open]') && !enCombate()) setTimeout(() => location.reload(), 300); } }, alQuitar: a => mercado.dejar(a).catch(e => avisar(`@${a} ya no está en tus amigos, pero el mercado no se ha podido actualizar: ${e.message}`)), hay: () => porId.size > 0, muro: () => muro('portafolio'),
   mias: () => { const m = new Map(mis.album.map(i => [i, 1])), n = new Map(); for (const y of mis.carteras.flatMap(k => k.cartas)) n.set(y.id, (n.get(y.id) || 0) + y.n); for (const [i, k] of n) m.set(i, k); return m; } }) : null;
@@ -1323,7 +1330,7 @@ function guardaEsta(id) {
   const c = porId.get(id); if (!c || !libre()) return; if (enCartera(id)) { avisar('Esta carta ya la tenías guardada'); return abrirCarta(id); }
   const k = cartera(ultima) || mis.carteras[0]; meter(k, { id, n: 1, pagado: null, alta: Date.now(), nombre: c.nombre, estado: '' }); ultima = k.id; guardar(`${c.nombre}: guardada en «${k.nombre}»`); abrirCarta(id);
 }
-const ponerCuenta = () => { document.documentElement.classList.toggle('invitado', !libre()); };
+const ponerCuenta = () => { document.documentElement.classList.toggle('invitado', !libre()); pintaWebs(); };
 if (cuenta) {
   $('#muro-portafolio').innerHTML = muro('portafolio');
   // Sin cuenta, los botones que guardan algo piden entrar
