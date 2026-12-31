@@ -972,7 +972,7 @@ function irA(v) {
   $('#v-perfil').hidden = v !== 'perfil'; v === 'perfil' ? $('#b-yo').setAttribute('aria-current', 'page') : $('#b-yo').removeAttribute('aria-current');
   if ((v === 'perfil' || v === 'otra') && !matchMedia('(min-width:900px)').matches) document.querySelector('nav [data-v=portafolio]').setAttribute('aria-current', 'page');
   $('#v-empezar').hidden = v !== 'empezar'; $('#v-otra').hidden = v !== 'otra'; if (v !== 'escanear' && flujo) apagar();
-  scrollTo(0, 0); if (v === 'inicio') panel.pintar(); if (v === 'mazos') mazos.pintar(); if (v === 'sellado') colector.tienda(); if (v === 'buscar') { buscar(); if (matchMedia('(hover:hover)').matches) $('#q').focus(); }
+  scrollTo(0, 0); if (v === 'inicio') panel.pintar(); if (v === 'mazos') mazos.pintar(); if (v === 'portafolio' && !datosM && mis.carteras.some(c => c.cartas.length)) pideDatos(() => pintarPortafolio()); if (v === 'sellado') colector.tienda(); if (v === 'buscar') { buscar(); if (matchMedia('(hover:hover)').matches) $('#q').focus(); }
 }
 document.querySelector('nav').onclick = e => {
   const v = e.target.closest('[data-v]')?.dataset.v; if (!v) return;
