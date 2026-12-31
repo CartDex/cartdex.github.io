@@ -46,7 +46,7 @@ export function iniciarCombate(a) {
   addEventListener('pageshow', e => { if (e.persisted && G?.cerrada) { terminar(); pagina = 'inicio'; pintar(); } });
   // Cada partida acabada va sola al diario, si hay cuenta. o: contra quién ('p' una persona, 'f' 'n' 'd' la IA y su nivel)
   function apunta(gana) {
-    const g = G, v = g?.v; if (!g || g.guia || g.apuntada || gana == null || !v.turno && g.tipo !== 'online') return; g.apuntada = true; if (tor && g.tipo === 'online' && g.np === 1) TO.resultado(tor, gana === g.yo); const r = v.j[1 - g.yo].lider.n;
+    const g = G, v = g?.v; if (!g || g.guia || g.apuntada || gana == null || !v.turno && g.tipo !== 'online') return; g.apuntada = true; if (g.tipo === 'ia') a.dentro?.('pi'); else if (g.yo === 0) a.dentro?.('pp'); /* solo uno de los dos, para no contarla dos veces */ if (tor && g.tipo === 'online' && g.np === 1) TO.resultado(tor, gana === g.yo); const r = v.j[1 - g.yo].lider.n;
     g.enDiario = a.apuntar({ m: g.mio.m, l: g.mio.l, nombre: g.mio.nombre, r, p: g.primero == null ? 0 : g.primero === g.yo ? 1 : 2, g: gana === g.yo ? 1 : 0, o: g.tipo === 'ia' ? g.nivel[0] : 'p', ...(g.pid && g.rivalAlias && a.alias() && { u: g.pid, a: g.rivalAlias }) });
   }
   // Dejar a otra persona a medias cuenta como derrota desde el principio; contra la IA, a partir del turno 3

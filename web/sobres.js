@@ -69,6 +69,7 @@ export function iniciarSobres(a) {
     if (n <= ya) return; S.x = Math.min(10, (S.x || 0) + n - ya); S.xd = d; S.xn = n; guarda(); avisar(n - ya === 1 ? '¡Has ganado un sobre extra!' : '¡Has ganado dos sobres extra!');
   }
   function apunta(l, c, coste) {
+    a.dentro?.('so');
     const v = suma(l), m = l.reduce((x, y) => nivel(y) > nivel(x) ? y : x); for (const y of l) S['c' + y.id] = (S['c' + y.id] || 0) + 1;
     S.n = (S.n || 0) + 1; S['p:' + c] = (S['p:' + c] || 0) + 5; S.g = red((S.g || 0) + coste); S.v = red((S.v || 0) + v); S.mp = Math.max(S.mp || 0, red(v));
     const cara = l.reduce((x, y) => (y.precio || 0) > (x.precio || 0) ? y : x); if ((cara.precio || 0) > (a.carta(S.mc)?.precio || 0)) S.mc = cara.id;

@@ -109,6 +109,17 @@ service cloud.firestore {
       allow get, list: if admin();
       allow create, update: if dia == string(hoy()) && R().keys().hasOnly(['a', 'e', 'l', 'v', 'c', 'g', 'd']) && mas('a') && mas('e') && mas('l') && mas('v') && mas('c') && mas('g') && mas('d');
     }
+    // Uso por dentro, sin identificador: fotos, cartas leídas y guardadas, partidas, sobres y la hora. Totales del día de hoy
+    match /dentro/{dia} {
+      // Solo se miran los campos que cambian: comprobarlos todos pasa del máximo de Firebase
+      function sube(a, b, n) { return b is int && b >= a && b <= a + n; }
+      function mas(c, r, d, k, n) { return !(k in c) || sube(d.get(k, 0), r[k], n); }
+      function vale(r, d) { let c = r.diff(d).affectedKeys(); return dia == string(hoy()) && r.keys().hasOnly(['f', 's', 'x', 'k', 'g', 'pi', 'pp', 'so', 'h00', 'h01', 'h02', 'h03', 'h04', 'h05', 'h06', 'h07', 'h08', 'h09', 'h10', 'h11', 'h12', 'h13', 'h14', 'h15', 'h16', 'h17', 'h18', 'h19', 'h20', 'h21', 'h22', 'h23'])
+        && mas(c, r, d, 'f', 500) && mas(c, r, d, 's', 500) && mas(c, r, d, 'x', 500) && mas(c, r, d, 'k', 500) && mas(c, r, d, 'g', 500) && mas(c, r, d, 'pi', 500) && mas(c, r, d, 'pp', 500) && mas(c, r, d, 'so', 500)
+        && mas(c, r, d, 'h00', 1) && mas(c, r, d, 'h01', 1) && mas(c, r, d, 'h02', 1) && mas(c, r, d, 'h03', 1) && mas(c, r, d, 'h04', 1) && mas(c, r, d, 'h05', 1) && mas(c, r, d, 'h06', 1) && mas(c, r, d, 'h07', 1) && mas(c, r, d, 'h08', 1) && mas(c, r, d, 'h09', 1) && mas(c, r, d, 'h10', 1) && mas(c, r, d, 'h11', 1) && mas(c, r, d, 'h12', 1) && mas(c, r, d, 'h13', 1) && mas(c, r, d, 'h14', 1) && mas(c, r, d, 'h15', 1) && mas(c, r, d, 'h16', 1) && mas(c, r, d, 'h17', 1) && mas(c, r, d, 'h18', 1) && mas(c, r, d, 'h19', 1) && mas(c, r, d, 'h20', 1) && mas(c, r, d, 'h21', 1) && mas(c, r, d, 'h22', 1) && mas(c, r, d, 'h23', 1); }
+      allow create: if vale(request.resource.data, {});
+      allow update: if vale(request.resource.data, resource.data);
+    }
     // Contador anónimo: cada visita suma 1, solo en el día de hoy
     match /visitas/{dia} {
       function R() { return request.resource.data; }

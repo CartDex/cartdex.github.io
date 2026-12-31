@@ -128,7 +128,7 @@ function meter(k, y) {
 // Con mensaje, enseña un aviso con «Deshacer»
 function guardar(mensaje) {
   if (!libre()) { mis = leerDatos(null); pintar(); return pedirCuenta(); }
-  const antes = previo, logro = apuntar(mis); copiaHoy(antes); anotar(); escribir(); const despues = previo; if (poseidas().size) uso.paso('g');
+  const antes = previo, logro = apuntar(mis); { const n = d => d.carteras.reduce((a, c) => a + c.cartas.reduce((b, x) => b + x.n, 0), 0); try { uso.dentro('g', n(mis) - n(JSON.parse(antes))); } catch { /* sin datos de antes */ } } copiaHoy(antes); anotar(); escribir(); const despues = previo; if (poseidas().size) uso.paso('g');
   navigator.storage?.persist?.(); pintar(); programar();
   // Se deshace solo ese cambio: lo que haya llegado después de otro dispositivo se conserva
   const cumple = logro ? 'Misión de la semana cumplida' : ''; if (cumple && !mensaje) avisar(cumple, 'Ver', () => irA('inicio'));
@@ -770,6 +770,8 @@ function preferida(num) {
   if (!porNum.has(num)) return 0; return [...porNum.get(num)].sort((a, b) => p(b) - p(a) || Math.abs(a.id) - Math.abs(b.id) || b.id - a.id)[0].id;
 }
 // Cada foto es una copia: repetirla a propósito suma otra
+// Para el contador: una foto y cuántas cartas se han reconocido en ella
+const contada = n => { uso.dentro('f'); n ? uso.dentro('s', n) : uso.dentro('x'); }, deUna = num => { contada(1); leida(num); };
 function leida(num) { uso.paso('l');
   if (!rapido()) { navigator.vibrate?.(60); $('#estado').textContent = `Leída: ${num}`; return abrirNumero(num); }
   navigator.vibrate?.(60);
@@ -872,7 +874,7 @@ async function disparar() {
     navigator.vibrate?.(30); const v = $('#visor'); v.classList.remove('flash'); void v.offsetWidth; v.classList.add('flash');
     if (rapido()) { carrete.push({ id: ++disparo, lz, mini: copia(lz, 96 / Math.max(lz.width, lz.height)).toDataURL('image/jpeg', .7), e: 'lee' }); pintarCarrete(); revelar(); return; }
     leyendo = true; $('#b-disparo').disabled = true; const q = $('#quieta'); q.width = lz.width; q.height = lz.height; q.getContext('2d').drawImage(lz, 0, 0); q.hidden = false; preguntar([]); $('#estado').textContent = 'Leyendo…';
-    try { const r = await todasEn(lz); if (yo !== vuelta) return; if (r.v) { marcar(null); return hojas.abrir(lz, r.v, meterHoja); } marcar(r.q, r.n); if (r.n) { await espera(180); leida(r.n); } else sinLeer(r.l); } finally { leyendo = false; $('#b-disparo').disabled = false; setTimeout(() => { if (!leyendo) { q.hidden = true; marcar(null); } }, 700); }
+    try { const r = await todasEn(lz); if (yo !== vuelta) return; if (r.v) { contada(r.v.filter(o => o.ok).length); marcar(null); return hojas.abrir(lz, r.v, meterHoja); } marcar(r.q, r.n); if (r.n) { await espera(180); deUna(r.n); } else { contada(0); sinLeer(r.l); } } finally { leyendo = false; $('#b-disparo').disabled = false; setTimeout(() => { if (!leyendo) { q.hidden = true; marcar(null); } }, 700); }
   } catch (e) { console.error(e); $('#estado').textContent = 'Fallo del lector: ' + e.message; } finally { tirando = false; }
 }
 function sinLeer(l) { preguntar(l); $('#estado').textContent = l.length ? 'No estoy seguro. ¿Es una de estas?' : 'No reconozco la carta. Acércala, evita los reflejos y repite la foto, o escribe el código abajo.'; }
@@ -905,7 +907,7 @@ async function revelar() {
   if (revelando) return; revelando = true;
   try {
     for (let x; x = carrete.find(y => y.e === 'lee');) {
-      try { const r = await todasEn(x.lz); if (r.v) { const si = r.v.filter(o => o.ok); si.forEach(o => leida(o.num || o.l[0][0])); x.e = 'ok'; x.k = si.length; x.n = `${si.length} cartas`; for (const o of r.v) if (!o.ok) carrete.push({ id: ++disparo, mini: recorta(x.lz, o.q), e: 'duda', l: o.l.slice(0, 4).map(y => y[0]) }); $('#estado').textContent = `✓ Cartas añadidas: ${si.length}. Siguiente foto.`; } else if (r.n) { x.e = 'ok'; x.n = r.n; leida(r.n); } else { x.e = 'duda'; x.l = r.l; } } catch (e) { console.error(e); x.e = 'duda'; x.l = []; }
+      try { const r = await todasEn(x.lz); if (r.v) { const si = r.v.filter(o => o.ok); contada(si.length); si.forEach(o => leida(o.num || o.l[0][0])); x.e = 'ok'; x.k = si.length; x.n = `${si.length} cartas`; for (const o of r.v) if (!o.ok) carrete.push({ id: ++disparo, mini: recorta(x.lz, o.q), e: 'duda', l: o.l.slice(0, 4).map(y => y[0]) }); $('#estado').textContent = `✓ Cartas añadidas: ${si.length}. Siguiente foto.`; } else if (r.n) { x.e = 'ok'; x.n = r.n; deUna(r.n); } else { contada(0); x.e = 'duda'; x.l = r.l; } } catch (e) { console.error(e); x.e = 'duda'; x.l = []; }
       x.lz = null; pintarCarrete();
     }
     const d = carrete.filter(x => x.e === 'duda').length; if (d) $('#estado').textContent = d === 1 ? 'Hay 1 foto sin reconocer. Tócala para decir cuál es.' : `Hay ${d} fotos sin reconocer. Tócalas para decir cuáles son.`;
@@ -938,22 +940,22 @@ async function deFoto(f, hoja) {
   $('#estado').textContent = 'Leyendo la foto…';
   try {
     const lz = await lienzoDe(f); preguntar([]);
-    if (hoja) { $('#estado').textContent = 'Buscando todas las cartas…'; const l = await mirarHoja(lz); if (l.length > 1) { $('#estado').textContent = 'Foto leída'; return hojas.abrir(lz, l, meterHoja); } if (!l.length) { $('#estado').textContent = NO_HOJA; return; } }
-    const ve = await preparaOjo(), r = await ve(reducida(lz, 180), [0, ...VUELTAS]); if (segura(r) && ocupa(r, lz) > .5) return leida(r.l[0][0]);
+    if (hoja) { $('#estado').textContent = 'Buscando todas las cartas…'; const l = await mirarHoja(lz); if (l.length > 1) { contada(l.filter(o => o.ok).length); $('#estado').textContent = 'Foto leída'; return hojas.abrir(lz, l, meterHoja); } if (!l.length) { contada(0); $('#estado').textContent = NO_HOJA; return; } }
+    const ve = await preparaOjo(), r = await ve(reducida(lz, 180), [0, ...VUELTAS]); if (segura(r) && ocupa(r, lz) > .5) return deUna(r.l[0][0]);
     // Por trozos: varias cartas, o una pequeña
-    const l1 = hoja ? [] : await mirarHoja(lz); if (l1.filter(o => o.ok).length > 1) { $('#estado').textContent = 'Foto leída'; return hojas.abrir(lz, l1, meterHoja); }
-    if (segura(r)) return leida(r.l[0][0]); const una = l1.find(o => o.ok); if (una) return leida(una.l[0][0]);
-    const mejor = [r, ...l1].filter(posible).sort((a, b) => b.l[0][1] - a.l[0][1])[0]; if (mejor) { const c = await leerCodigo(lz, mejor.q); if (c && mejor.l.some(x => x[0] === c)) return leida(c); }
-    const votos = {}; for (const k of [1, .92, .85, .77, .7]) { const c = await leerCodigo(lz, centrada(lz, k)); if (c && (votos[c] = (votos[c] || 0) + 1) >= 2) return leida(c); }
+    const l1 = hoja ? [] : await mirarHoja(lz); if (l1.filter(o => o.ok).length > 1) { contada(l1.filter(o => o.ok).length); $('#estado').textContent = 'Foto leída'; return hojas.abrir(lz, l1, meterHoja); }
+    if (segura(r)) return deUna(r.l[0][0]); const una = l1.find(o => o.ok); if (una) return deUna(una.l[0][0]);
+    const mejor = [r, ...l1].filter(posible).sort((a, b) => b.l[0][1] - a.l[0][1])[0]; if (mejor) { const c = await leerCodigo(lz, mejor.q); if (c && mejor.l.some(x => x[0] === c)) return deUna(c); }
+    const votos = {}; for (const k of [1, .92, .85, .77, .7]) { const c = await leerCodigo(lz, centrada(lz, k)); if (c && (votos[c] = (votos[c] || 0) + 1) >= 2) return deUna(c); }
     const l = [...new Set([...Object.keys(votos), ...(mejor && mejor.l[0][1] >= .45 ? mejor.l.slice(0, 4).map(x => x[0]) : [])])].slice(0, 4);
-    if (l.length) { preguntar(l); $('#estado').textContent = 'No estoy seguro. ¿Es una de estas?'; }
+    contada(0); if (l.length) { preguntar(l); $('#estado').textContent = 'No estoy seguro. ¿Es una de estas?'; }
     else $('#estado').textContent = 'No encuentro la carta en la foto. Prueba con más luz y sin reflejos, o escribe el código abajo.';
   } catch (err) { $('#estado').textContent = 'No se pudo leer la foto: ' + err.message; }
 }
 $('#b-camara').onclick = encender;
 $('#manual').onsubmit = e => {
   e.preventDefault(); const t = $('#codigo').value.toUpperCase().replace(/[^A-Z0-9]/g, ''), c = t.replace(/(\d{3})$/, '-$1');
-  if (porNum.has(c)) { $('#codigo').blur(); leida(c); if (rapido()) $('#codigo').value = ''; } else $('#estado').textContent = `No encuentro «${$('#codigo').value}». Ejemplo de código: OP05-119.`;
+  if (porNum.has(c)) { $('#codigo').blur(); uso.dentro('k'); leida(c); if (rapido()) $('#codigo').value = ''; } else $('#estado').textContent = `No encuentro «${$('#codigo').value}». Ejemplo de código: OP05-119.`;
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden && flujo) apagar(); });
 
@@ -998,7 +1000,7 @@ const mazos = iniciarMazos({ jugarCon: id => { if (flujo) apagar(); combate.juga
   deSet: (s, n) => { const l = (porNum.get(n) || []).filter(c => c.idioma === 'EN'), p = l.filter(c => c.set.startsWith(s + ':')); return [...(p.length ? p : l.filter(c => c.precio > 0))].sort((x, y) => !!x.tipo - !!y.tipo || (x.precio || 1e9) - (y.precio || 1e9))[0]?.id ?? (porNum.has(n) ? preferida(n) : null); },
   masBarata: n => { const l = (porNum.get(n) || []).filter(c => c.precio > 0), m = l.filter(c => c.idioma === idiomaPref), x = (m.length ? m : l).sort((a, b) => a.precio - b.precio)[0]; return x ? x.id : porNum.has(n) ? preferida(n) : null; } });
 /* ---------- Combate ---------- */
-const combate = iniciarCombate({ usa: k => uso.abre(k), fallo: () => avisarFallo(), $, esc, ico, avisar, foto, libre, datos: () => mazos.datos(), mis: () => mis, cuenta: () => cuenta, carta: (n, id) => { const c = id && porId.get(id); return c?.num === n && c.img ? c : porNum.has(n) ? porId.get(preferida(n)) : null; },
+const combate = iniciarCombate({ usa: k => uso.abre(k), dentro: k => uso.dentro(k), fallo: () => avisarFallo(), $, esc, ico, avisar, foto, libre, datos: () => mazos.datos(), mis: () => mis, cuenta: () => cuenta, carta: (n, id) => { const c = id && porId.get(id); return c?.num === n && c.img ? c : porNum.has(n) ? porId.get(preferida(n)) : null; },
   // Diseño de la mesa: en la cuenta si la hay y, si no, en este dispositivo
   mesa: { leer: () => { let l = null; if (libre() && mis.perfil.mesa) return mis.perfil.mesa; try { l = leerMesa(JSON.parse(localStorage.getItem('op-mesa'))); } catch { /* nada guardado */ } return l; }, poner: m => { if (libre()) { localStorage.removeItem('op-mesa'); mis.perfil.mesa = m; guardar(); } else try { m ? localStorage.setItem('op-mesa', JSON.stringify(m)) : localStorage.removeItem('op-mesa'); } catch { avisar('El navegador no deja guardar el diseño'); } } },
   fotoDe: (id, t) => { const c = porId.get(id); return !c?.img ? '' : t > 400 ? c.jp ? foto(c, 400) : fotoEn(c, 1000) : foto(c, t); },
@@ -1012,7 +1014,7 @@ const combate = iniciarCombate({ usa: k => uso.abre(k), fallo: () => avisarFallo
 $('#b-mas-p').onclick = e => { const b = e.currentTarget, si = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', si); $('#mas-p').classList.toggle('todo', si); b.querySelector('b').textContent = si ? 'Menos' : 'Más'; b.querySelector('use').setAttribute('href', si ? '#i-menos' : '#i-mas'); };
 $('#b-combate2').onclick = $('#b-combate').onclick = () => { uso.abre('combate'); if (flujo) apagar(); combate.abrir(); };
 /* ---------- Simulador de sobres: otra zona aparte ---------- */
-const sobres = iniciarSobres({ $, esc, ico, eur, fotoEn, repon, avisar, ficha, mostrar: () => mostrar(), comunes: e => comunes(e), cartas: () => cartas, carta: id => porId.get(id), productos: () => [...productos.values()], datos: () => mazos.datos(), mis: () => mis, guardar: () => guardar(), quien: libre, conCuenta: !!cuenta, esAdmin: () => cuenta?.quien ? cuenta.esAdmin() : Promise.resolve(false), reto: f => { let v = 0; try { v = leerRetos(JSON.parse(localStorage.getItem('op-retos')))[f] || 0; } catch { /* sin datos */ } return Math.max(v, libre() && mis.retos[f] || 0); },
+const sobres = iniciarSobres({ dentro: k => uso.dentro(k), $, esc, ico, eur, fotoEn, repon, avisar, ficha, mostrar: () => mostrar(), comunes: e => comunes(e), cartas: () => cartas, carta: id => porId.get(id), productos: () => [...productos.values()], datos: () => mazos.datos(), mis: () => mis, guardar: () => guardar(), quien: libre, conCuenta: !!cuenta, esAdmin: () => cuenta?.quien ? cuenta.esAdmin() : Promise.resolve(false), reto: f => { let v = 0; try { v = leerRetos(JSON.parse(localStorage.getItem('op-retos')))[f] || 0; } catch { /* sin datos */ } return Math.max(v, libre() && mis.retos[f] || 0); },
   traer: x => social.traer(x), postal: d => postal.abrir(d), pedirCuenta: luego => pedirCuenta(luego), desea: id => { if (!libre()) return pedirCuenta(); if (mis.deseos.includes(id)) return avisar('Ya la tienes en Deseos'); mis.deseos.push(id); guardar('Añadida a tus deseos'); } });
 if (location.hash === '#sobres-prueba') { history.replaceState(null, '', location.pathname + '#sobres'); }
 $('#b-sobres').hidden = false;

@@ -3536,5 +3536,22 @@
 "Visitas de gente que vuelve": "Visits from returning people",
 "§ de las visitas": "§ of visits",
 "Dispositivos nuevos por día": "New devices per day",
-"Visitas de gente que vuelve, por día": "Returning visits per day"
+"Visitas de gente que vuelve, por día": "Returning visits per day",
+"Fotos hechas al escanear": "Scanner photos taken",
+"Cartas reconocidas": "Cards recognized",
+"Fotos sin reconocer": "Photos not recognized",
+"Códigos escritos a mano": "Codes typed by hand",
+"Cartas guardadas": "Cards saved",
+"Partidas contra la IA": "Matches against the AI",
+"Sobres del simulador": "Simulator packs",
+"Qué hace la gente dentro": "What people do inside",
+"De los últimos 30 días, contado desde el 31 de diciembre de 2026. La hora es la del dispositivo de cada persona.": "From the last 30 days, counted since December 31, 2026. The time is that of each person's device.",
+"A qué horas se usa más": "Busiest times of day",
+"§ de las fotos": "§ of photos",
+"§ por visita": "§ per visit",
+"Cartas reconocidas por día": "Cards recognized per day",
+"Cartas guardadas por día": "Cards saved per day",
+"La que más: las §:00": "Busiest: §:00",
+"§:00: § usos": "§:00: § uses",
+"Una vez al día, cada dispositivo suma uno a un contador, con o sin cuenta. Solo dice si es una visita nueva, si es desde el móvil, si la app está instalada, si está en inglés, si se ha entrado con cuenta, qué apartados se abrieron la vez anterior y, la primera vez, de qué sitio se llega (por ejemplo, TikTok o Google), nunca la página exacta. En los dispositivos nuevos se cuenta también, una sola vez, si se abre el escáner, se ve una carta, se llega a la ventana de cuenta, se entra, se guarda la primera carta y se vuelve otro día. Mientras se usa, se suman también cuántas fotos se hacen al escanear y cuántas se reconocen, cuántos códigos se escriben a mano, cuántas cartas se guardan, cuántas partidas se juegan, cuántos sobres del simulador se abren y a qué hora del día, nunca qué cartas son ni las fotos. Se guardan totales por día, sin ningún identificador, y no podemos saber quién eres. Para no contar dos veces, tu dispositivo recuerda el último día que sumó. La petición llega a Google, que recibe tu dirección IP. Puedes quitarlo en Ajustes → Contar mis visitas y avisar de errores, y no se cuenta si tu navegador pide que no te sigan.": "Once a day, each device adds one to a counter, with or without an account. It only says whether it's a first visit, whether it's on mobile, whether the app is installed, whether it's in English, whether you're logged in, which sections were opened last time and, the first time, which site you come from (for example, TikTok or Google), never the exact page. On new devices it also counts, only once, whether the scanner is opened, a card is viewed, the account window is reached, someone signs in, the first card is saved and they come back another day. While you use it, we also add up how many photos are taken when scanning and how many are recognized, how many codes are typed by hand, how many cards are saved, how many matches are played, how many simulator packs are opened and at what time of day, never which cards they are or the photos. Only daily totals are stored, with no identifier, and we can't tell who you are. To avoid counting twice, your device remembers the last day it was counted. The request goes to Google, which receives your IP address. You can turn it off in Settings → Count my visits and report errors, and you aren't counted if your browser asks not to be tracked."
 }
