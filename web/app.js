@@ -1041,7 +1041,7 @@ const novedades = iniciarNovedades({ $, esc, ico, eur, signo, signoPct, fila, ca
 const metas = iniciarMetas({ $, esc, ico, eur, fila, barra, avisar, guardar, mis: () => mis, albumes: () => albumes(idiomaPref), poseidas, quien: libre, muro: () => muro('portafolio'), pedirCuenta: () => pedirCuenta(), pagina: () => paginaOtra, abrir: () => abrirOtra('objetivos'), paraCardmarket: colector.paraCardmarket });
 const reto = iniciarReto({ $, esc, ico, eur, fotoEn, etiqueta, avisar, sinTildes, guardar: () => guardar(), mis: () => mis, quien: libre, conCuenta: !!cuenta, cartas: () => cartas, carta: id => porId.get(id), abrirCarta: id => abrirCarta(id), datos: () => mazos.datos() });
 const postal = iniciarPostal({ esc, ico, foto, repon, ficha, mostrar, comunes, avisar });
-const admin = cuenta ? iniciarAdmin({ esc, ico, cuenta }) : null;
+const admin = cuenta ? iniciarAdmin({ uso, esc, ico, cuenta }) : null;
 const OTRAS = { admin: ['Panel de administrador', c => admin.pagina(c)], mercado: ['Mercado', c => mercado.pagina(c)], chats: ['Chats', c => mercado.pagina(c, true)], reto: ['Reto diario', c => reto.pagina(c)], amigos: ['Amigos', c => { c.id = 'amigos'; social.pintar(); }], semana: ['Tu semana', c => novedades.resumen(c)], objetivos: ['Objetivos', () => metas.pintar()], calendario: ['Calendario', c => novedades.calendario(c)], archivador: ['Archivador', () => colector.pintarArchivador()], centrado: ['Medir centrado', c => pantallaCentrado(c, { esc, ico, avisar, detectar: detectarCarta })] };
 // Esquinas de la carta en una foto (de 0 a 1), si se reconoce
 async function detectarCarta(lz) { const r = await (await preparaOjo())(reducida(lz, 180), [0, ...VUELTAS]); return posible(r) ? r.q : null; }
@@ -1398,12 +1398,16 @@ setTimeout(() => { mercado?.mirar(); push.repasa(); }, 4000); setTimeout(() => s
 // La primera vez, guardar la app para usarla sin conexión espera a que se haya abierto todo
 const otraVez = !!navigator.serviceWorker?.controller, luegoSw = f => otraVez ? f() : setTimeout(f, 9000);
 luegoSw(() => navigator.serviceWorker?.register('sw.js').catch(() => {}));
-// Si se publica una versión nueva con la app abierta, se ofrece recargar
-const huellas = () => Promise.all(['app.js', 'panel.js', 'copias.js', 'eventos.js', 'packs.js', 'misiones.js', 'interfaz.css', 'lector.js', 'ojo.js', 'nucleo.js', 'varias.js', 'reto.js', 'liga.js', 'postal.js', 'filtros.js', 'mercado.js', 'uso.js', 'nuevo.js', 'qr.js', 'fallo.js', 'push.js', 'torneo.js', 'mazos.js', 'inicios.js', 'extras.js', 'juego.js', 'cuenta.js', 'perfil.js', 'adornos.js', 'imagenes.js', 'inicio.js', 'empezar.js', 'social.js', 'novedades.js', 'colector.js', 'listas.js', 'centrado.js', 'simulador.js', 'motor.js', 'rival.js', 'sonido.js', 'sala.js', 'mesa.js', 'combate.js', 'sobres.js', 'sobres.css', 'combate.css', 'estilo.css', 'index.html'].map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || '' : Promise.reject()))).then(l => l.join());
-let huella = null, mirado = Date.now(); luegoSw(() => huellas().then(h => { huella = h; }, () => {}));
+// Si se publica una versión nueva con la app abierta, se ofrece recargar, una sola vez por versión. Cuenta el número de sw.js y no la fecha de los archivos, que cambia cada día con los precios
+const publicada = () => fetch('sw.js', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => Number(t.match(/'op-(\d+)'/)?.[1]) || 0), AVISADA = 'op-version-avisada', abiertaDesde = Date.now();
+let enUso = 0, mirado = Date.now(), precios = false; luegoSw(() => publicada().then(v => { enUso = v; }, () => {}));
 async function hayNueva() {
   if (document.hidden || Date.now() - mirado < 12e4) return; mirado = Date.now();
-  try { const h = await huellas(); if (huella && h !== huella) avisar('Hay una versión nueva', 'Actualizar', () => location.reload()); else huella = h; } catch { /* sin conexión */ }
+  try {
+    const v = await publicada(); if (!enUso) enUso = v;
+    if (v > enUso && v > (Number(localStorage.getItem(AVISADA)) || 0)) { localStorage.setItem(AVISADA, v); return avisar('Hay una versión nueva', 'Actualizar', () => location.reload()); }
+    if (!precios && Date.now() - abiertaDesde > 72e6) { precios = true; avisar('Llevas un día con la app abierta: hay precios nuevos', 'Actualizar', () => location.reload()); }
+  } catch { /* sin conexión */ }
 }
 document.addEventListener('visibilitychange', hayNueva); setInterval(hayNueva, 3e5);
 

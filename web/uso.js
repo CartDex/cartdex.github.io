@@ -48,17 +48,19 @@ export function crearUso(config, conCuenta) {
 }
 
 const AUTO = '[auto] ', CLASE = { f: 'Fallo', i: 'Idea', o: 'Opinión' };
-export function iniciarAdmin({ esc, ico, cuenta }) {
+export function iniciarAdmin({ esc, ico, cuenta, uso }) {
   const num = n => Number(n || 0).toLocaleString('es-ES'), fecha = (d, o) => new Date(d * DIA).toLocaleDateString('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'short', ...o });
-  const fichas = l => `<div class="adm-f">${l.map(([t, n, s]) => `<div><span>${t}</span><b>${num(n)}</b>${s ? `<small>${s}</small>` : ''}</div>`).join('')}</div>`;
+  const fichas = l => `<div class="adm-f">${l.map(([t, n, s, ir]) => `<${ir ? 'button' : 'div'}${ir ? ` data-pest="${ir}"` : ''}><span>${t}</span><b>${num(n)}</b>${s ? `<small>${s}</small>` : ''}</${ir ? 'button' : 'div'}>`).join('')}</div>`;
+  const filas = l => { const M = Math.max(1, ...l.map(x => x[1])); return `<div class="panel adm-u">${l.map(([t, n, s]) => `<div><span>${t}</span><i><u style="width:${n / M * 100}%"></u></i><b>${num(n)}${s ? ` <small>${s}</small>` : ''}</b></div>`).join('')}</div>`; }, nada = '<p class="suave">Todavía no hay datos.</p>';
+  const hace = t => { const n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / DIA); return n < 1 ? 'Hoy' : n === 1 ? 'Ayer' : `Hace ${n} días`; };
   const barras = (t, l, que) => {
-    const M = Math.max(1, ...l.map(x => x[1])); return `<figure class="adm-g"><figcaption><b>${t}</b><output>${num(l.reduce((s, x) => s + x[1], 0))} en 30 días</output></figcaption><div class="adm-max">${num(M)}</div>
+    const M = Math.max(1, ...l.map(x => x[1])); return `<figure class="adm-g"><figcaption><b>${t}</b><output>${num(l.reduce((s, x) => s + x[1], 0))} en ${l.length} días</output></figcaption><div class="adm-max">${num(M)}</div>
       <div class="adm-b">${l.map(([d, n]) => `<button aria-label="${fecha(d)}: ${num(n)} ${que}" data-dice="${fecha(d)}: ${num(n)} ${que}"><i style="height:${n ? Math.max(3, n / M * 100) : 0}%"></i></button>`).join('')}</div><p class="ejes-a"><span>${fecha(l[0][0])}</span><span>${fecha(l.at(-1)[0])}</span></p></figure>`;
   };
   // Lista de cuentas, de la más nueva a la más antigua. Solo nombres y fechas
   async function lista(c, n, tras) {
     const { F, db } = n, r = await F.getDocs(F.query(F.collection(db, 'altas'), F.orderBy('c', 'desc'), ...(tras ? [F.startAfter(tras)] : []), F.limit(50))), t = c.querySelector('#adm-c'), mas = c.querySelector('[data-adm=mas]'); if (!t) return;
-    t.insertAdjacentHTML('beforeend', r.docs.map(s => { const d = s.data(); return `<tr><th>${d.u ? esc(d.u) : '<span class="suave">Sin usuario</span>'}${d.g ? `<small>Perfil público: @${esc(d.g)}</small>` : ''}</th><td>${fecha(d.c, { year: 'numeric' })}</td><td>${d.t?.toDate ? d.t.toDate().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</td></tr>`; }).join(''));
+    t.insertAdjacentHTML('beforeend', r.docs.map(s => { const d = s.data(); return `<tr><th>${d.u ? esc(d.u) : '<span class="suave">Sin usuario</span>'}${d.g ? `<small>Perfil público: @${esc(d.g)}</small>` : ''}</th><td>${fecha(d.c, { year: 'numeric' })}</td><td>${d.t?.toDate ? hace(d.t.toDate()) : ''}</td></tr>`; }).join(''));
     mas.hidden = r.docs.length < 50; mas.onclick = () => { mas.hidden = true; lista(c, n, r.docs.at(-1)).catch(() => { mas.hidden = false; }); };
   }
   // Buzón: lo que escribe la gente desde «Escríbenos» y los errores que manda la propia app. Texto de cualquiera: siempre escapado
@@ -68,31 +70,53 @@ export function iniciarAdmin({ esc, ico, cuenta }) {
     z.onclick = async e => { const b = e.target.closest('[data-borra-b]'); if (!b || !confirm('¿Borrar este mensaje? No se puede recuperar.')) return; b.disabled = true; try { await F.deleteDoc(refs[b.dataset.borraB]); b.closest('article').remove(); if (!z.querySelector('article')) z.innerHTML = '<p class="suave">No hay mensajes.</p>'; } catch { b.disabled = false; } };
   }
   const pendientes = async () => { const { F, db } = await cuenta.nube(); return (await F.getCount(F.collection(db, 'buzon'))).data().count; };
+  let pest = 'resumen', rango = 7;
   async function pagina(c) {
     let n; const F0 = hoy(), dias = Array.from({ length: 30 }, (_, i) => F0 - 29 + i);
     try {
-      n = await cuenta.nube(); const { F, db } = n, A = F.collection(db, 'altas'), cuantas = (...w) => F.getCount(F.query(A, ...w)).then(s => s.data().count), desde = h => F.where('t', '>=', new Date(Date.now() - h * 36e5));
-      const [total, d1, d7, d30, pub, mer, anu, altas, vis, emb] = await Promise.all([cuantas(), cuantas(desde(24)), cuantas(desde(168)), cuantas(desde(720)), cuantas(F.where('p', '==', 1)), cuantas(F.where('m', '==', 1)), F.getAggregate(A, { s: F.sum('a') }).then(s => s.data().s),
-        Promise.all(dias.map(d => cuantas(F.where('c', '==', d)))), F.getDocs(F.query(F.collection(db, 'visitas'), F.where(F.documentId(), '>=', String(dias[0])))),
-        F.getDocs(F.query(F.collection(db, 'embudo'), F.where(F.documentId(), '>=', String(dias[0])))).catch(() => null)]);
+      n = await cuenta.nube(); const { F, db } = n, A = F.collection(db, 'altas'), cuantas = (...w) => F.getCount(F.query(A, ...w)).then(s => s.data().count), desde = h => F.where('t', '>=', new Date(Date.now() - h * 36e5)), de30 = k => F.getDocs(F.query(F.collection(db, k), F.where(F.documentId(), '>=', String(dias[0]))));
+      const [total, d1, d7, d30, pub, mer, anu, altas, vis, emb, cartas] = await Promise.all([cuantas(), cuantas(desde(24)), cuantas(desde(168)), cuantas(desde(720)), cuantas(F.where('p', '==', 1)), cuantas(F.where('m', '==', 1)), F.getAggregate(A, { s: F.sum('a') }).then(s => s.data().s),
+        Promise.all(dias.map(d => cuantas(F.where('c', '==', d)))), de30('visitas'), de30('embudo').catch(() => null), pendientes().catch(() => 0)]);
       if (!c.isConnected) return;
-      const V = new Map(vis.docs.map(s => [Number(s.id), s.data()])), suma = (k, d = 30) => dias.slice(-d).reduce((s, x) => s + (V.get(x)?.[k] || 0), 0), v = suma('v'), pct = k => v ? `${Math.round(suma(k) / v * 100)} % de las visitas` : '', usos = Object.entries(APARTADOS).map(([k, t]) => [t, suma(k)]).sort((a, b) => b[1] - a[1]), U = Math.max(1, usos[0][1]), llegan = Object.entries(FUENTES).map(([k, t]) => [t, suma(k)]).filter(y => y[1]).sort((a, b) => b[1] - a[1]);
-      const E = Object.fromEntries(Object.keys(PASOS).map(k => [k, emb ? emb.docs.reduce((s, y) => s + (y.data()[k] || 0), 0) : 0])), EM = Math.max(1, E.a);
-      const gv = dias.map(d => [d, V.get(d)?.v || 0]), ga = dias.map((d, i) => [d, altas[i]]);
-      c.innerHTML = `<div class="adm"><h2 class="sub">Buzón</h2><div id="adm-z"><p class="suave">Cargando…</p></div><h2 class="sub">Cuentas</h2>${fichas([['Cuentas', total], ['Activas en 24 horas', d1], ['Activas en 7 días', d7], ['Activas en 30 días', d30], ['Con perfil público', pub], ['Con el mercado activado', mer], ['Anuncios en el mercado', anu]])}
-        <p class="suave">Solo salen las cuentas que han abierto CartDex desde que existe este panel. La lista completa está en la consola de Firebase.</p>${barras('Cuentas nuevas por día', ga, 'cuentas')}
-        <details open><summary>Lista de cuentas</summary><table class="adm-t"><thead><tr><th>Usuario</th><th>Creada</th><th>Último uso</th></tr></thead><tbody id="adm-c"></tbody></table><button data-adm="mas" hidden>Ver más</button><p class="suave">«Sin usuario» es quien entra solo con Google o aún no ha abierto la última versión.</p></details>
-        <h2 class="sub">Visitas</h2>${fichas([['Hoy', suma('v', 1)], ['7 días', suma('v', 7)], ['30 días', v], ['Dispositivos nuevos', suma('n'), 'en 30 días'], ['Con cuenta', suma('c'), pct('c')], ['Desde el móvil', suma('m'), pct('m')], ['App instalada', suma('i'), pct('i')], ['En inglés', suma('e'), pct('e')]])}
-        <p class="suave">Cada dispositivo cuenta una vez al día. No se sabe quién es, así que una persona con móvil y ordenador cuenta dos veces.</p>${barras('Visitas por día', gv, 'visitas')}
-        <h2 class="sub">De dónde llega la gente nueva</h2>${llegan.length ? `<div class="panel adm-u">${llegan.map(([t, k]) => `<div><span>${t}</span><i><u style="width:${k / llegan[0][1] * 100}%"></u></i><b>${num(k)}</b></div>`).join('')}</div>` : '<p class="suave">Todavía no hay datos.</p>'}<p class="suave">Dispositivos nuevos de los últimos 30 días. Muchas apps no dicen de dónde vienen: usa los enlaces de abajo en cada red para saberlo seguro.</p>
-        <details><summary>Enlaces para cada red</summary><div class="enlaces">${Object.entries(ETIQUETA).map(([k, f]) => `<label>${FUENTES[f]}<input readonly value="https://cartdex.github.io/?de=${k}"></label>`).join('')}</div></details>
-        <h2 class="sub">Los primeros pasos de la gente nueva</h2>${E.a ? `<div class="panel adm-u">${Object.entries(PASOS).map(([k, t]) => `<div><span>${t}</span><i><u style="width:${Math.min(100, E[k] / EM * 100)}%"></u></i><b>${num(E[k])} <small>${Math.round(E[k] / EM * 100)} %</small></b></div>`).join('')}</div>` : '<p class="suave">Todavía no hay datos.</p>'}<p class="suave">Dispositivos nuevos de los últimos 30 días y hasta dónde llegan. Donde más baja la barra es donde más gente se va.</p>
-        <h2 class="sub">Qué se usa</h2><div class="panel adm-u">${usos.map(([t, k]) => `<div><span>${t}</span><i><u style="width:${k / U * 100}%"></u></i><b>${num(k)}</b></div>`).join('')}</div><p class="suave">Visitas de los últimos 30 días en las que se abrió cada apartado. Se suma cuando el dispositivo vuelve otro día.</p>
-        <details><summary>Ver los números por día</summary><table class="adm-t"><thead><tr><th>Día</th><th>Visitas</th><th>Cuentas nuevas</th></tr></thead><tbody>${dias.map((d, i) => `<tr><th>${fecha(d)}</th><td>${num(gv[i][1])}</td><td>${num(ga[i][1])}</td></tr>`).reverse().join('')}</tbody></table></details>
-        <div class="acc"><a class="btn" target="_blank" rel="noopener" href="https://console.firebase.google.com/project/cartdex-4454e/firestore/databases/-default-/usage">Ver el gasto de Firebase</a><button data-adm="otra">${ico('sinc')}Actualizar</button></div></div>`;
+      const tabla = q => new Map((q?.docs || []).map(s => [Number(s.id), s.data()])), V = tabla(vis), E = tabla(emb), suma = (T, k, d, salta = 0) => dias.slice(30 - d - salta, 30 - salta).reduce((s, x) => s + (T.get(x)?.[k] || 0), 0);
+      const nuevas = d => altas.slice(-d).reduce((a, b) => a + b, 0), antes = suma(V, 'v', 7, 7), ayer = suma(V, 'v', 1, 1), dia = new Map(dias.map((d, i) => [d, altas[i]]));
+      const elige = () => `<div class="idioma adm-r" role="group" aria-label="Periodo">${[7, 30].map(d => `<button data-rango="${d}" aria-pressed="${rango === d}">${d} días</button>`).join('')}</div>`;
+      const serie = f => dias.slice(-rango).map(d => [d, f(d)]);
+      const vistas = {
+        resumen: () => `${fichas([['Cuentas registradas', total, `Nuevas en 7 días: ${num(nuevas(7))}`, 'cuentas'], ['Visitas de hoy', suma(V, 'v', 1), `Ayer: ${num(ayer)}`, 'visitas'], ['Visitas en 7 días', suma(V, 'v', 7), antes ? `Los 7 días antes: ${num(antes)}` : '', 'visitas'], ['Dispositivos nuevos', suma(V, 'n', 7), 'en 7 días', 'visitas'], ['Mensajes en el buzón', cartas, cartas ? 'Toca para leerlos' : 'Vacío', 'buzon']])}
+          <div class="panel adm-que"><p><b>Una cuenta</b> es una persona registrada, con su usuario.</p><p><b>Una visita</b> es un dispositivo que abre CartDex ese día, con cuenta o sin ella. Si tú entras hoy con el móvil y el ordenador, son 2 visitas y 1 cuenta.</p></div>
+          ${barras('Visitas por día', dias.map(d => [d, V.get(d)?.v || 0]), 'visitas')}`,
+        cuentas: () => `${fichas([['Registradas', total], ['Han entrado en 24 horas', d1], ['Han entrado en 7 días', d7], ['Han entrado en 30 días', d30], ['Con perfil público', pub], ['Con el mercado activado', mer], ['Anuncios en el mercado', anu]])}
+          <h2 class="sub">Lista de cuentas</h2><div class="panel"><table class="adm-t"><thead><tr><th>Usuario</th><th>Creada</th><th>Último uso</th></tr></thead><tbody id="adm-c"></tbody></table><button data-adm="mas" hidden>Ver más</button></div>
+          <p class="suave">«Sin usuario» es quien entra solo con Google. Si alguien se registró antes del 29 de diciembre de 2026 y no ha vuelto, no sale aquí: está en la consola de Firebase.</p><p><a class="btn" target="_blank" rel="noopener" href="https://console.firebase.google.com/project/cartdex-4454e/authentication/users">Ver todas en Firebase</a></p>
+          ${barras('Cuentas nuevas por día', dias.map(d => [d, dia.get(d)]), 'cuentas')}`,
+        visitas: () => {
+          const v = suma(V, 'v', rango), pct = k => v ? `${Math.round(suma(V, k, rango) / v * 100)} % de las visitas` : '', orden = o => Object.entries(o).map(([k, t]) => [t, suma(V, k, rango)]).sort((a, b) => b[1] - a[1]), llegan = orden(FUENTES).filter(x => x[1]), a = Math.max(1, suma(E, 'a', rango));
+          return `${elige()}${fichas([['Visitas', v, `en ${rango} días`], ['Dispositivos nuevos', suma(V, 'n', rango), 'la primera vez que entran'], ['Visitas con sesión iniciada', suma(V, 'c', rango), pct('c')], ['Visitas desde el móvil', suma(V, 'm', rango), pct('m')], ['Visitas con la app instalada', suma(V, 'i', rango), pct('i')], ['Visitas en inglés', suma(V, 'e', rango), pct('e')]])}
+          <p class="suave">Son visitas, no personas ni cuentas: el mismo dispositivo suma 1 cada día que entra.</p>
+          ${uso.puede() || !uso.activo() ? `<div class="panel adm-que"><p>${uso.activo() ? 'Las tuyas también cuentan. Si no quieres que se mezclen con las de la gente, quita este dispositivo.' : 'Este dispositivo no cuenta como visita.'}</p><button data-adm="yo">${uso.activo() ? 'No contar este dispositivo' : 'Volver a contarlo'}</button></div>` : ''}
+          ${barras('Visitas por día', serie(d => V.get(d)?.v || 0), 'visitas')}
+          <h2 class="sub">De dónde llega la gente nueva</h2>${llegan.length ? filas(llegan) : nada}<p class="suave">Muchas apps no dicen de dónde vienen: usa los enlaces de abajo en cada red para saberlo seguro.</p>
+          <details><summary>Enlaces para cada red</summary><div class="enlaces">${Object.entries(ETIQUETA).map(([k, f]) => `<label>${FUENTES[f]}<input readonly value="https://cartdex.github.io/?de=${k}"></label>`).join('')}</div></details>
+          <h2 class="sub">Hasta dónde llega la gente nueva</h2>${suma(E, 'a', rango) ? filas(Object.entries(PASOS).map(([k, t]) => [t, suma(E, k, rango), `${Math.round(suma(E, k, rango) / a * 100)} %`])) : nada}<p class="suave">Donde más baja la barra es donde más gente se va.</p>
+          <h2 class="sub">Qué se usa</h2>${filas(orden(APARTADOS))}<p class="suave">Visitas en las que se abrió cada apartado. Se suma cuando el dispositivo vuelve otro día.</p>
+          <details><summary>Ver los números por día</summary><table class="adm-t"><thead><tr><th>Día</th><th>Visitas</th><th>Cuentas nuevas</th></tr></thead><tbody>${serie(d => V.get(d)?.v || 0).reverse().map(([d, x]) => `<tr><th>${fecha(d)}</th><td>${num(x)}</td><td>${num(dia.get(d))}</td></tr>`).join('')}</tbody></table></details>`;
+        },
+        buzon: () => '<div id="adm-z"><p class="suave">Cargando…</p></div>'
+      };
+      const pinta = () => {
+        c.innerHTML = `<div class="adm"><div class="idioma" role="group" aria-label="Apartados del panel">${[['resumen', 'Resumen'], ['cuentas', 'Cuentas'], ['visitas', 'Visitas'], ['buzon', 'Buzón']].map(([k, t]) => `<button data-pest="${k}" aria-pressed="${pest === k}">${t}${k === 'buzon' && cartas ? ` <b class="adm-n">${num(cartas)}</b>` : ''}</button>`).join('')}</div>${vistas[pest]()}
+          <div class="acc"><button data-adm="otra">${ico('sinc')}Actualizar</button><a class="btn" target="_blank" rel="noopener" href="https://console.firebase.google.com/project/cartdex-4454e/firestore/databases/-default-/usage">Ver el gasto de Firebase</a></div></div>`;
+        const mal = e => { const z = c.querySelector('#adm-z,#adm-c'); if (z) z.insertAdjacentHTML('afterbegin', z.id === 'adm-c' ? `<tr><td colspan="3">${esc(n.traducir(e).message)}</td></tr>` : `<p>${esc(n.traducir(e).message)}</p>`); };
+        if (pest === 'cuentas') lista(c, n).catch(mal); if (pest === 'buzon') buzon(c, n).catch(mal);
+      };
+      pinta();
       const dice = e => { const b = e.target.closest?.('[data-dice]'), g = e.target.closest?.('.adm-g'); if (b) g.querySelector('output').textContent = b.dataset.dice; }; c.onpointerover = dice; c.addEventListener('focusin', dice);
-      c.onclick = e => { dice(e); if (e.target.matches('.enlaces input')) e.target.select(); if (e.target.closest('[data-adm=otra]')) { c.innerHTML = '<p class="suave">Cargando…</p>'; pagina(c); } };
-      await Promise.all([lista(c, n), buzon(c, n)]);
+      c.onclick = e => {
+        dice(e); if (e.target.matches('.enlaces input')) e.target.select();
+        if (e.target.closest('[data-pest]')) { pest = e.target.closest('[data-pest]').dataset.pest; pinta(); scrollTo(0, 0); } else if (e.target.closest('[data-rango]')) { rango = Number(e.target.closest('[data-rango]').dataset.rango); pinta(); }
+        else if (e.target.closest('[data-adm=yo]')) { uso.poner(!uso.activo()); pinta(); } else if (e.target.closest('[data-adm=otra]')) { c.innerHTML = '<p class="suave">Cargando…</p>'; pagina(c); }
+      };
     } catch (e) { if (c.isConnected) c.innerHTML = `<div class="panel"><p>No se ha podido abrir el panel: ${esc((n ? n.traducir(e) : e).message)}</p></div>`; }
   }
   return { pagina, pendientes };
