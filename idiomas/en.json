@@ -2792,7 +2792,7 @@
 "Tienes 2 sobres al día y una caja a la semana. Todo es gratis y nunca se podrá pagar por abrir más.": "You get 2 packs a day and one box a week. Everything is free and you'll never be able to pay to open more.",
 "Entendido": "Got it",
 "Un juego aparte, con su propio álbum": "A separate game with its own album",
-"Lo que apuntas en la app: cartas, portafolios, lo que pagaste, ventas, deseos, avisos, mazos, partidas (las de Combate se apuntan solas en tu diario), tu álbum del simulador de sobres y tu perfil.": "What you record in the app: cards, portfolios, what you paid, sales, wishlist, alerts, decks, games (Battle games are logged automatically), your pack simulator album and your profile.",
+"Lo que apuntas en la app: cartas, portafolios, lo que pagaste, ventas, deseos, avisos, mazos, partidas (las de Combate se apuntan solas en tu diario), tu álbum del simulador de sobres, tu perfil, las personas que bloqueas y el aspecto, la moneda y el idioma que eliges.": "What you record in the app: cards, portfolios, what you paid, sales, wishlist, alerts, decks, games (Battle games are logged automatically), your pack simulator album, your profile, the people you block, and the theme, currency and language you choose.",
 "Los demás usuarios no pueden ver tus datos, salvo que actives tu perfil público. Si lo activas, cualquiera que sepa tu nombre público puede ver tu perfil (nombre, vitrina, medallas, logros y números) y, si dejas comparar, qué cartas tienes y cuántas. Si además te unes a la liga entre amigos, también se ven tus partidas privadas de Combate: contra quién fueron, qué día y quién ganó. Si usas el simulador de sobres, también se ven las cartas de tu último sobre bueno del simulador. No se ven lo que pagaste, tus ventas, tu correo ni tus imágenes. Puedes dejar de ser público cuando quieras en Portafolio → Amigos, y entonces se borra. Quien administra CartDex puede acceder a la base de datos para mantenerla. Si compartes tu perfil, un portafolio o un mazo con un enlace, quien lo tenga verá lo que incluye.": "Other users can't see your data unless you turn on your public profile. If you do, anyone who knows your public name can see your profile (name, showcase, medals, achievements and numbers) and, if you allow comparison, which cards you have and how many. If you also join the friends league, your private Battle games are visible too: who you played, which day and who won. If you use the pack simulator, the cards from your latest good simulator pack are visible too. What you paid, your sales, your email and your images are not shown. You can stop being public whenever you like in Portfolio → Friends, and then it's deleted. Whoever administers CartDex can access the database to maintain it. If you share your profile, a portfolio or a deck with a link, anyone who has it will see what it includes.",
 "Panel de administrador": "Admin panel",
 "Torneos creados": "Tournaments created",
@@ -3616,5 +3616,15 @@
 "Precios en euros": "Prices in euros",
 "Precios en dólares. Cambiar a euros": "Prices in dollars. Switch to euros",
 "Precios en euros. Cambiar a dólares": "Prices in euros. Switch to dollars",
-"Mejoras de 10 en §": "Upgrades in § steps"
+"Mejoras de 10 en §": "Upgrades in § steps",
+"Avisos activados en tu cuenta": "Alerts are on for your account",
+"Te llegan donde ya los activaste. Si los activas también aquí, te llegarán a los dos sitios.": "You get them where you already turned them on. If you turn them on here too, you will get them in both places.",
+"Activar también aquí": "Turn on here too",
+"Personas bloqueadas (§)": "Blocked people (§)",
+"@§ ya no está en tus bloqueados": "@§ is no longer blocked",
+"Desbloquear": "Unblock",
+"Tus ajustes van contigo": "Your settings go with you",
+"El aspecto, la moneda y el idioma que elijas se guardan en tu cuenta y salen en todos tus dispositivos. También las personas que bloqueas.": "The theme, currency and language you choose are saved to your account and appear on all your devices. So are the people you block.",
+"Has bloqueado a esta persona.": "You have blocked this person.",
+"Si quieres volver a añadirla, desbloquéala abajo del todo, en Amigos.": "If you want to add them again, unblock them at the bottom of Friends."
 }

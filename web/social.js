@@ -1,5 +1,7 @@
 // Amigos: perfiles públicos y comparación de repetidas y faltantes. Solo compara, no gestiona cambios.
 import { dibujaQr } from './qr.js';
+import { unir, igual, limpio, leerMas, juntaMas, aTexto, marcas, mismasMarcas, unirMas } from './comun.js';
+import { leerPerfil } from './perfil.js';
 import { publica, leer as leerLiga, tabla, mesDe } from './liga.js';
 export const ALIAS = /^[a-z0-9._-]{3,20}$/;
 export const limpiarAlias = t => String(t || '').trim().toLowerCase().replace(/^@/, '');
@@ -27,6 +29,35 @@ export function iniciarSocial(x) {
     if (!ya && localStorage.getItem(k) === h) return; const falta = ultimo + 12e4 - Date.now(); if (!ya && falta > 0) { clearTimeout(reloj); reloj = setTimeout(publicar, falta); return; }
     ultimo = Date.now(); try { await x.cuenta.publicar(a, d, !ya && localStorage.getItem(k)?.startsWith(a + ' ')); localStorage.setItem(k, h); pub = ''; } catch (e) { pub = e.message; if (ya) throw e; }
   }
+  /* ---------- Lo mismo en todas las webs de CartDex ---------- */
+  // Solo después de sincronizar: así lo de aquí está al día. Sin cambios, como mucho cada 10 minutos
+  let juntando = false, primera = true; const mio = () => limpio({ a: P().alias, am: x.mis().amigos, n: P().noCmp, l: P().liga }), json = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+  const bloq = () => json('op-bloq-' + x.quien()?.uid) || {}, ponBloq = d => localStorage.setItem('op-bloq-' + x.quien().uid, JSON.stringify(d)), leidos = () => json('op-mer-visto-' + x.quien()?.uid) || {};
+  const mas = () => { const p = P(), d = x.ajustes.leer(), con = (l, o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [l + k, v])); return juntaMas({ ...con('p.', { nombre: p.nombre, lema: p.lema, color: p.color === 'oro' ? '' : p.color, iCara: p.iCara, iBanner: p.iBanner }), ...con('a.', d), ...con('b.', bloq()), ...con('v.', leidos()), n: d.nuevo }); };
+  // Pone aquí lo que ha llegado de la nube
+  function ponMas(D) {
+    const p = P(), t = k => D.get('p.' + k), n = leerPerfil({ ...p, nombre: t('nombre'), lema: t('lema'), color: t('color'), iCara: t('iCara'), iBanner: t('iBanner') }), de = l => Object.fromEntries([...D].filter(([k]) => k.startsWith(l + '.')).map(([k, v]) => [k.slice(2), v]));
+    for (const k of ['nombre', 'lema', 'color', 'iCara', 'iBanner']) p[k] = n[k]; ponBloq(de('b')); localStorage.setItem('op-mer-visto-' + x.quien().uid, JSON.stringify(de('v'))); x.ajustes.poner({ ...de('a'), nuevo: D.get('n') });
+  }
+  async function juntar(ya) {
+    const q = x.quien()?.uid; if (!q || juntando) return; const k = 'op-comun-' + q, g = json(k), base = g ? limpio(g.d) : null, bm = g?.m || null, L = mio(), M = mas();
+    if (base && igual(base, L) && mismasMarcas(bm || {}, marcas(M)) && Date.now() - g.h < (primera ? 0 : ya ? 2e4 : 6e5)) return;
+    juntando = true; primera = false;
+    try {
+      const D = await x.cuenta.comun((R, web) => {
+        if (!R && !L.a && !L.am.length && !M.size) return null; const d = unir(base, L, R, web); d.z = aTexto(unirMas(bm, M, leerMas(R?.z), R?.j.includes(web))); return R && igual(R, d) && R.z === d.z && R.j.includes(web) ? null : d;
+      }); if (x.quien()?.uid !== q) return;
+      // Mientras tanto ha podido cambiar algo aquí: se conserva y se sube la próxima vez
+      const N = mio(), F = igual(N, L) ? D : unir(L, N, D, ''), Z = leerMas(D.z), T = mas(), G = mismasMarcas(marcas(T), marcas(M)) ? Z : unirMas(marcas(M), T, Z, true);
+      localStorage.setItem(k, JSON.stringify({ h: Date.now(), d: { ...D, z: '' }, m: marcas(Z) }));
+      const otro = !igual(N, F), otroM = !mismasMarcas(marcas(T), marcas(G)); if (!otro && !otroM) return;
+      if (otro) { const antes = P().alias; P().alias = F.a; P().noCmp = F.n; P().liga = F.l; x.mis().amigos = F.am; if (antes && antes !== F.a) x.cuenta.soltar(antes).catch(() => {}); }
+      if (otroM) ponMas(G); guardar(); pintar(); if (otro) x.alJuntar?.();
+    } catch { /* sin conexión: ya se juntará */ } finally { juntando = false; }
+  }
+  /* ---------- Personas bloqueadas ---------- */
+  function bloquear(u, a) { ponBloq({ ...bloq(), [u]: a }); juntar(); }
+  const bloqueado = u => Object.hasOwn(bloq(), u), pintaBloq = () => { const l = Object.entries(bloq()); return l.length ? `<details class="mer-falta"><summary>Personas bloqueadas (${l.length})</summary>${l.map(([u, a]) => `<div class="panel llega"><b>@${esc(a)}</b><button data-desbloquea="${esc(u)}">Desbloquear</button></div>`).join('')}</details>` : ''; };
   let trasAlias = null;
   function formAlias(tras = null, porque = '') {
     trasAlias = tras; const p = P(), ya = p.alias; ficha.innerHTML = `${cab(ya ? 'Mi perfil público' : 'Activar mi perfil público')}${porque && `<p><b>${porque}</b></p>`}<p>Cualquiera que sepa tu nombre público podrá ver tu perfil, siempre al día: nombre, vitrina, medallas, logros y números. <b>Nunca se ve lo que pagaste, tus ventas ni tu correo.</b></p>
@@ -63,7 +94,7 @@ export function iniciarSocial(x) {
     const q = x.quien()?.uid; if (!q || !P().alias) { llegan = []; return; }
     // Al abrir la app, como mucho cada 10 minutos
     if (suave && Date.now() - (Number(localStorage.getItem('op-inv')) || 0) < 6e5) return; localStorage.setItem('op-inv', Date.now());
-    try { const { F, db, uid } = await x.cuenta.nube(), r = await F.getDocs(F.query(F.collection(db, 'invitaciones'), F.where('a', '==', uid), F.limit(20))); if (x.quien()?.uid !== q) return; llegan = r.docs.map(d => ({ n: String(d.data().n), ref: d.ref })).filter(i => ALIAS.test(i.n)); for (const i of llegan.filter(y => x.mis().amigos.includes(y.n))) tira(i); } catch { return; }
+    try { const { F, db, uid } = await x.cuenta.nube(), r = await F.getDocs(F.query(F.collection(db, 'invitaciones'), F.where('a', '==', uid), F.limit(20))); if (x.quien()?.uid !== q) return; const t = r.docs.map(d => ({ n: String(d.data().n), u: String(d.data().b), ref: d.ref })); for (const i of t.filter(y => bloqueado(y.u))) tira(i); llegan = t.filter(i => ALIAS.test(i.n) && !bloqueado(i.u)); for (const i of llegan.filter(y => x.mis().amigos.includes(y.n))) tira(i); } catch { return; }
     pintarInvitaciones(); if (avisa && llegan.length) avisar(llegan.length === 1 ? `@${llegan[0].n} ha aceptado tu invitación` : `${llegan.length} personas han aceptado tu invitación`, 'Ver', () => x.abrir());
   }
   function pintarInvitaciones() { const c = $('#invitaciones'); if (c) c.innerHTML = llegan.length ? `<h2 class="sub">Han aceptado tu invitación <small>${llegan.length}</small></h2>${llegan.map((i, k) => `<div class="panel llega"><button class="llano" data-ver="${esc(i.n)}">@${esc(i.n)}</button><button class="pri" data-acepta="${k}">Añadir</button><button data-ignora="${k}">Ignorar</button></div>`).join('')}` : ''; }
@@ -74,7 +105,7 @@ export function iniciarSocial(x) {
     c.innerHTML = `<div class="panel publico">${a ? `<p><b>Tu nombre público es @${esc(a)}</b><small class="suave">${P().noCmp ? 'No dejas comparar tus cartas' : 'Tus amigos pueden comparar cartas contigo'}${pub ? `. No se ha podido actualizar: ${esc(pub)}` : ''}</small></p><div class="acc varias"><button data-compartir-yo class="pri">Compartir</button><button data-alias>Cambiar</button></div>` : `<p><b>Tu perfil es privado</b><small class="suave">Actívalo para que tus amigos te encuentren y comparen cartas contigo.</small></p><div class="acc"><button class="pri" data-alias>Activar perfil público</button></div>`}</div>
       <button class="opc invita" data-invitar>${ico('mas')}<span>Invitar a un amigo<small>Con un enlace o un código QR</small></span></button><div id="invitaciones"></div>
       <form id="f-amigo"><input name="a" placeholder="Nombre público de tu amigo" autocapitalize="none" spellcheck="false" autocomplete="off" maxlength="21" aria-label="Nombre público de tu amigo" required><button class="pri">Buscar</button></form>
-      <div id="liga"></div><h2 class="sub">Mis amigos <small>${l.length}</small></h2><div class="amigos">${l.map(i => `<button class="amigo" data-ver="${esc(i)}"><span class="suave">@${esc(i)}</span></button>`).join('') || '<p class="suave">Todavía no sigues a nadie. Pídele a un amigo su nombre público y búscalo aquí. No se le avisa de que lo añades.</p>'}</div>`;
+      <div id="liga"></div><h2 class="sub">Mis amigos <small>${l.length}</small></h2><div class="amigos">${l.map(i => `<button class="amigo" data-ver="${esc(i)}"><span class="suave">@${esc(i)}</span></button>`).join('') || '<p class="suave">Todavía no sigues a nadie. Pídele a un amigo su nombre público y búscalo aquí. No se le avisa de que lo añades.</p>'}</div>${pintaBloq()}`;
     pintarInvitaciones(); pintarLiga(c.querySelector('#liga'));
     for (const b of c.querySelectorAll('.amigo')) traer(b.dataset.ver).then(d => { if (d) b.innerHTML = perfil.mini(d.v, '@' + b.dataset.ver, d.cartas ? (k => `${k.tiene.length} repetidas que te faltan · ${k.tengo.length} tuyas que le faltan`)(comparar(x.mias(), d.cartas)) : 'No comparte sus cartas'); else b.innerHTML = `<span><b>@${esc(b.dataset.ver)}</b><small>Ya no es público</small></span>`; }, e => { b.innerHTML = `<span><b>@${esc(b.dataset.ver)}</b><small>${esc(e.message)}</small></span>`; });
   }
@@ -92,6 +123,7 @@ export function iniciarSocial(x) {
     a = limpiarAlias(a); if (!ALIAS.test(a)) return avisar('Ese nombre no es válido'); ficha.innerHTML = `${cab('@' + a)}<p class="suave">Buscando…</p>`; ficha.onclick = comunes; mostrar(); let d;
     try { d = await traer(a, true); } catch (e) { ficha.innerHTML = `${cab('@' + a)}<p class="aviso">No se ha podido abrir: ${esc(e.message)}.</p>`; return; }
     if (!d) { ficha.innerHTML = `${cab('@' + a)}<p>No hay ningún perfil público con ese nombre.</p><p class="suave">Comprueba que está bien escrito y que esa persona ha activado su perfil público en Portafolio → Amigos.</p>${x.mis().amigos.includes(a) ? '<div class="acc"><button data-quitar>Quitar de mis amigos</button></div>' : ''}`; ficha.onclick = e => e.target.closest('[data-quitar]') ? quitar(a) : comunes(e); return; }
+    if (Object.values(bloq()).includes(a)) { ficha.innerHTML = `${cab('@' + esc(a))}<p><b>Has bloqueado a esta persona.</b></p><p class="suave">Si quieres volver a añadirla, desbloquéala abajo del todo, en Amigos.</p>`; return; }
     const yo = P().alias === a, sin = !x.quien(), es = x.mis().amigos.includes(a);
     ficha.innerHTML = `${cab('@' + esc(a), d.f ? `Al día del ${new Date(d.f + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}` : '')}${invita && !yo ? `<p class="te-invita"><b>@${esc(a)} te invita a CartDex</b> ${es ? 'Ya está en tus amigos.' : sin ? 'Crea tu cuenta gratis para añadiros. No hace falta correo.' : 'Añádele para comparar cartas y jugar juntos.'}</p>` : ''}<div class="acc varias">${yo ? '<p class="suave">Así te ven los demás.</p>' : invita && sin ? '<button class="pri" data-entra="1">Crear cuenta</button><button data-entra>Ya tengo cuenta</button>' : `${invita && !es ? '<button class="pri" data-seguir>Añadir a amigos</button>' : ''}${d.cartas ? `<button${invita && !es ? '' : ' class="pri"'} data-comparar${x.quien() ? '' : ' data-acceso'}>Comparar cartas</button>` : ''}${invita && !es ? '' : `<button data-${es ? 'quitar' : 'seguir'}${x.quien() ? '' : ' data-acceso'}>${es ? 'Quitar de amigos' : 'Añadir a amigos'}</button>`}`}</div><div class="ajeno">${perfil.ajeno(d.v)}</div>`;
     ficha.onclick = e => { const n = e.target.closest('[data-entra]'); if (n) { ficha.close(); return x.pedir(() => ver(a, true), n.dataset.entra === '1'); } if (e.target.closest('[data-seguir]')) { if (x.mis().amigos.length >= 100) return avisar('Puedes tener hasta 100 amigos'); x.mis().amigos.push(a); ficha.close(); guardar(); pintar(); for (const i of llegan.filter(y => y.n === a)) tira(i).then(pintarInvitaciones); return invita ? contesta(a) : avisar(`@${a} está en tus amigos`); } if (e.target.closest('[data-quitar]')) return quitar(a); if (e.target.closest('[data-comparar]')) return verComparacion(a, d); comunes(e); };
@@ -110,10 +142,10 @@ export function iniciarSocial(x) {
     };
     ficha.onclick = e => { const b = e.target.closest('button'); if (b?.dataset.lado) { lado = b.dataset.lado; tope = 40; return dibujar(); } if (b && 'mas' in b.dataset) { tope += 100; return dibujar(); } if (b && 'volver' in b.dataset) return ver(a); comunes(e); }; dibujar(); mostrar();
   }
-  $('#v-otra').addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (!d) return; if (d.liga) { mes = d.liga === '1'; return pintarLiga($('#liga')); } if ('alias' in d) { x.unirse = d.alias === 'liga'; formAlias(); } if ('compartirYo' in d) compartir(); if (d.ver) ver(d.ver); if ('invitar' in d) invitar();
+  $('#v-otra').addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (!d) return; if (d.liga) { mes = d.liga === '1'; return pintarLiga($('#liga')); } if ('alias' in d) { x.unirse = d.alias === 'liga'; formAlias(); } if ('compartirYo' in d) compartir(); if (d.ver) ver(d.ver); if ('invitar' in d) invitar(); if (d.desbloquea) { const l = bloq(), a = l[d.desbloquea]; delete l[d.desbloquea]; ponBloq(l); juntar(); pintar(); avisar(`@${a} ya no está en tus bloqueados`); }
     const i = llegan[d.acepta ?? d.ignora]; if (i) { if (d.acepta) { if (x.mis().amigos.length >= 100) return avisar('Puedes tener hasta 100 amigos'); if (!x.mis().amigos.includes(i.n)) x.mis().amigos.push(i.n); guardar(`@${i.n} está en tus amigos`); } tira(i); pintar(); } });
   $('#v-otra').addEventListener('submit', e => { if (e.target.id !== 'f-amigo') return; e.preventDefault(); ver(e.target.a.value); });
   function desdeEnlace() { const inv = location.hash.startsWith('#amigo='); if (!inv && !location.hash.startsWith('#u=') || !x.hay()) return false; let a = ''; try { a = decodeURIComponent(location.hash.slice(inv ? 7 : 3)); } catch { /* no vale */ } history.replaceState(null, '', location.pathname); if (!x.cuenta) return false; ver(a, inv); return true; }
   addEventListener('hashchange', desdeEnlace);
-  return { invitar, mirarInvitaciones, pintar, publicar, desdeEnlace, ver, quitar, traer };
+  return { juntar, bloquear, bloqueado, invitar, mirarInvitaciones, pintar, publicar, desdeEnlace, ver, quitar, traer };
 }

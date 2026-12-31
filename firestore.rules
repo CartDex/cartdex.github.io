@@ -53,6 +53,13 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == uid && request.resource.data.keys().hasOnly(['l', 't']) && request.resource.data.l is list
         && request.resource.data.l.size() <= 5 && request.resource.data.l.join('').size() < 5000 && request.resource.data.t == request.time;
     }
+    // Lo que es de la cuenta y no de cada juego: nombre público, amigos, foto, ajustes, bloqueados y lo ya leído. Solo lo ve y lo cambia su dueño
+    match /comun/{uid} {
+      function R() { return request.resource.data; }
+      allow get, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid && R().keys().hasOnly(['a', 'am', 'n', 'l', 'j', 'z', 't']) && R().a is string && R().a.matches('^[a-z0-9._-]{0,20}$')
+        && R().am is list && R().am.size() <= 100 && R().am.join('').size() <= 2000 && R().n in [0, 1] && R().l in [0, 1] && R().j is list && R().j.size() <= 4 && R().j.join('').size() <= 80 && R().z is string && R().z.size() < 250000 && R().t == request.time;
+    }
     // Un chat por pareja (uid menor_uid mayor). Cada persona solo puede escribir o borrar lo suyo: ma es de p[0] y mb de p[1]
     match /chats/{id} {
       function yo() { return request.auth.uid; }

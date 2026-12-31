@@ -1,6 +1,7 @@
 // Novedades de CartDex. Para anunciar algo: ponerlo arriba con una fecha nueva en v. El aviso sale una vez a quien ya conocía la app
 const K = 'op-nuevo';
 export const LISTA = [
+  { v: '2026-12-31n', t: 'Tus ajustes van contigo', d: 'El aspecto, la moneda y el idioma que elijas se guardan en tu cuenta y salen en todos tus dispositivos. También las personas que bloqueas.', ir: 'inicio', b: 'Ver' },
   { v: '2026-12-31m', t: 'Precios en dólares', d: 'Elige entre euros con Cardmarket o dólares con TCGplayer. Se cambia con un toque, arriba, en el botón de la moneda.', ir: 'inicio', b: 'Ver' },
   { v: '2026-12-31l', t: 'Más de mil promos identificadas', d: 'Ahora se sabe de qué pack o evento son muchas más, con su foto exacta. Las japonesas y las asiáticas van aparte.', ir: 'coleccion', b: 'Ver' },
   { v: '2026-12-31k', t: 'Más fotos en Sellado', d: 'Latas, tapetes, cofres, packs y colecciones que salían sin imagen ya tienen la suya.', ir: 'sellado', b: 'Ver' },

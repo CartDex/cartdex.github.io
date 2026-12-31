@@ -1,4 +1,5 @@
 // Cuenta con usuario y contraseña, con Google o con las dos cosas, y copia en la nube (Firebase). Un documento por persona, con todos sus datos comprimidos.
+import { limpio } from './comun.js';
 import { mezclar, iguales } from './sync.js';
 const SDK = 'https://www.gstatic.com/firebasejs/12.8.0/', YO = 'op-cuenta', TOPE = 950000, RECIENTE = 4 * 60e3;
 // Firebase identifica las contraseñas por correo: cada usuario tiene uno interno que no existe como buzón
@@ -123,6 +124,15 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
     const { F, db } = await c.preparar(), uid = c.quien?.uid; if (!uid) throw new Error('Entra en tu cuenta'); const ref = F.doc(db, 'publicos', a), z = await comprimir(datos); if (z.length > 390000) throw new Error('Tienes demasiadas cartas para publicarlas');
     try { const s = mio ? null : await F.getDoc(ref); if (s?.exists() && s.data().uid !== uid) throw new Error('Ese nombre ya está cogido, prueba otro'); await F.setDoc(ref, { uid, v: 1, z, t: F.serverTimestamp() }); } catch (e) { throw traducir(e); }
   };
+  // Lo de la cuenta entera (comun.js). fn recibe lo que hay y devuelve lo que debe quedar, o null para no tocar nada
+  const WEB = '/', enWeb = (F, db, w, ...p) => F.doc(db, ...(w === '/' ? [] : w.split('/')), ...p);
+  let webs = null; // las otras webs de CartDex que usa esta cuenta
+  const otras = async () => { const { F, db, uid } = await c.nube(); if (webs?.uid !== uid || !webs.l.length && Date.now() - webs.h > 6e4) { const s = await F.getDoc(F.doc(db, 'comun', uid)); webs = { uid, h: Date.now(), l: limpio(s.data()).j.filter(w => w !== WEB) }; } return webs.l; };
+  c.comun = async fn => { const { F, db, uid } = await c.nube(), r = F.doc(db, 'comun', uid); try { return await F.runTransaction(db, async t => { const s = await t.get(r), hay = s.exists() ? limpio(s.data()) : null, d = fn(hay, WEB); if (d) t.set(r, { ...d, t: F.serverTimestamp() }); const f = d || hay || limpio(); webs = { uid, h: Date.now(), l: f.j.filter(w => w !== WEB) }; return f; }); } catch (e) { throw traducir(e); } };
+  // En las otras webs: ¿tengo (o tiene un amigo) activado el mercado?, y borrar algo mío. Si no deja, es que esa web no se usa
+  c.mercadoFuera = async u => { if (!u && !webs?.l.length) webs = null; try { const { F, db, uid } = await c.nube(); for (const w of await otras()) if ((await F.getDoc(enWeb(F, db, w, 'mercado', u || uid))).exists()) return true; } catch { /* sin permiso o sin conexión */ } return false; };
+  const borrarFuera = async (...p) => { const { F, db } = await c.nube(); for (const w of await otras().catch(() => [])) await F.deleteDoc(enWeb(F, db, w, ...p)).catch(e => { if (!String(e?.code).endsWith('permission-denied')) throw e; }); };
+  c.avisosEn = async () => { const { F, db, uid } = await c.nube(); const s = await F.getDoc(F.doc(db, 'avisos', uid)); return s.exists() ? s.data().l.length : 0; };
   // Mercado entre amigos (mercado.js)
   c.nube = async () => { const { F, db, auth } = await c.preparar(); if (!auth.currentUser) throw new Error('Vuelve a entrar en tu cuenta'); return { F, db, uid: auth.currentUser.uid, traducir }; };
   c.uidDe = async a => { const { F, db } = await c.preparar(); const s = await F.getDoc(F.doc(db, 'publicos', a)); return s.exists() ? String(s.data().uid) : ''; };
@@ -136,7 +146,7 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
   c.borrarInvitaciones = async () => { const { F, db, uid } = await c.nube(); for (const k of ['a', 'b']) for (const d of (await F.getDocs(F.query(F.collection(db, 'invitaciones'), F.where(k, '==', uid)))).docs) await F.deleteDoc(d.ref); };
   c.borrarMercado = async () => {
     const { F, db, uid } = await c.nube(); try {
-      await F.deleteDoc(F.doc(db, 'avisos', uid)); await F.deleteDoc(F.doc(db, 'mercado', uid)); for (const d of (await F.getDocs(F.collection(db, 'sigue', uid, 'a'))).docs) await F.deleteDoc(d.ref);
+      await F.deleteDoc(F.doc(db, 'avisos', uid)); await borrarFuera('mercado', uid); await F.deleteDoc(F.doc(db, 'mercado', uid)); for (const d of (await F.getDocs(F.collection(db, 'sigue', uid, 'a'))).docs) await F.deleteDoc(d.ref);
       for (const d of (await F.getDocs(F.query(F.collection(db, 'chats'), F.where('p', 'array-contains', uid)))).docs) { const [mio, suyo] = d.data().p[0] === uid ? ['ma', 'mb'] : ['mb', 'ma']; if (!d.data()[suyo]) await F.deleteDoc(d.ref); else if (d.data()[mio]) await F.updateDoc(d.ref, { [mio]: '', t: F.serverTimestamp() }); }
     } catch (e) { throw traducir(e); }
   };
@@ -144,8 +154,12 @@ export function crearCuenta(config, alCambiar, almacen = localStorage) {
   c.borrarTorneos = async () => {
     const { F, db, uid } = await c.nube(); try { for (const d of (await F.getDocs(F.query(F.collection(db, 'torneos'), F.where('p', 'array-contains', uid)))).docs) { const t = d.data(); if (t.a === uid) await F.deleteDoc(d.ref); else await F.updateDoc(d.ref, { ...(t.o.length ? { ['n.' + uid]: '-' } : { p: F.arrayRemove(uid), ['n.' + uid]: F.deleteField() }), t: F.serverTimestamp() }); } } catch (e) { throw traducir(e); }
   };
-  c.despublicar = async a => { const { F, db } = await c.preparar(); try { await F.deleteDoc(F.doc(db, 'publicos', a)); } catch (e) { throw traducir(e); } };
-  c.borrar = async (actual, alias) => { const { U, F, auth, db } = await c.preparar(); try { const u = auth.currentUser; await confirmar(U, u, actual); await c.borrarMercado(); await c.borrarTorneos(); await c.borrarInvitaciones(); await c.borrarCodigos(); if (alias) await F.deleteDoc(F.doc(db, 'publicos', alias)); await F.deleteDoc(F.doc(db, 'usuarios', u.uid)); await F.deleteDoc(F.doc(db, 'altas', u.uid)); await U.deleteUser(u); poner(null); } catch (e) { throw traducir(e); } };
+  // El nombre ha cambiado en otra web: aquí se quita el perfil con el nombre viejo
+  // Borrar algo que ya no está (se quitó desde otra web) da «sin permiso»: no es un fallo
+  const quita = async r => { const { F } = await c.preparar(); await F.deleteDoc(r).catch(async e => { if (!String(e?.code).endsWith('permission-denied') || (await F.getDoc(r)).exists()) throw e; }); };
+  c.soltar = async a => { const { F, db } = await c.preparar(); await F.deleteDoc(F.doc(db, 'publicos', a)); };
+  c.despublicar = async a => { const { F, db } = await c.preparar(); try { await borrarFuera('publicos', a); await quita(F.doc(db, 'publicos', a)); } catch (e) { throw traducir(e); } };
+  c.borrar = async (actual, alias) => { const { U, F, auth, db } = await c.preparar(); try { const u = auth.currentUser; await confirmar(U, u, actual); await c.borrarMercado(); await c.borrarTorneos(); await c.borrarInvitaciones(); await c.borrarCodigos(); if (alias) { await borrarFuera('publicos', alias); await quita(F.doc(db, 'publicos', alias)); } await borrarFuera('usuarios', u.uid); await F.deleteDoc(F.doc(db, 'comun', u.uid)); await F.deleteDoc(F.doc(db, 'usuarios', u.uid)); await F.deleteDoc(F.doc(db, 'altas', u.uid)); await U.deleteUser(u); poner(null); } catch (e) { throw traducir(e); } };
   // Una vuelta de sincronización: mezcla lo de aquí con la nube sin perder cambios de ningún lado
   c.vuelta = async (st, { leer, poner: aplicar, limpiar, guardarEstado }) => {
     const { F, db } = await c.preparar(), sigue = () => c.quien?.uid === st.uid; if (!sigue()) return false;
