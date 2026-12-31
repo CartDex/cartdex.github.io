@@ -879,5 +879,19 @@
 "data-pest=\"§\"",
 "App",
 "text/csv",
-"cartdex-uso.csv"
+"cartdex-uso.csv",
+"datos/hist§/§.json",
+"-usd",
+"TCGplayer",
+"USD",
+"datos/usd.json",
+"https://www.tcgplayer.com/product/§",
+"Cardmarket",
+"Add to Cart",
+"US$",
+"es-MX",
+"§US$ §",
+"US$ §",
+"€ Cardmarket",
+"US$ TCGplayer"
 ]

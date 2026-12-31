@@ -33,9 +33,9 @@ import { crearUso, iniciarAdmin } from './uso.js';
 import { iniciarPush } from './push.js';
 import { iniciarInstalar } from './instalar.js';
 import { crearCuenta, REGLAS } from './cuenta.js';
+import { USD, TIENDA, SIGNO, eur, enEuros, alCampo, delCampo, aDolares, elige as eligeMoneda } from './moneda.js';
 
 const $ = s => document.querySelector(s), ficha = $('#ficha');
-const eur = n => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const ico = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const espera = ms => new Promise(r => setTimeout(r, ms));
@@ -51,7 +51,8 @@ const ACABADO = { N: 'Normal', F: 'Foil', G: 'Gold' };
 const etiqueta = c => [c.version, c.version.includes(ACABADO[c.ac]) ? '' : ACABADO[c.ac]].filter(Boolean).join(' · ');
 // La misma carta de la misma colección en otro acabado
 const hermanas = c => cartas.filter(x => x.set === c.set && x.idioma === c.idioma && x.set !== 'Promos y especiales' && (c.tipo === 'don' ? x.tipo === 'don' && x.nombre === c.nombre : c.num && x.num === c.num && ['', 'foil'].includes(x.tipo) && ['', 'foil'].includes(c.tipo)) && x.ac);
-function cargar(d) {
+let cambioU = 1;
+function cargar(d, u) {
   sellados = d.sellados || {}; exps = d.exps; fecha = d.fecha;
   cartas = d.cartas.flatMap(([id, num, nombre, e, trend, low, m7, m30, img, seguro, version, tipo = '', ac = '']) => { const c = { id, num, nombre: nombre.replaceAll('""', '"'), set: exps[e][0], idioma: exps[e][1], grupo: exps[e][2] || '', trend, low, m7, m30, img, seguro, version, tipo, ac, precio: trend || m30 || low };
     // Normal y foil en un mismo producto de Cardmarket: se separan aquí; la foil lleva el id en negativo
@@ -70,6 +71,7 @@ function cargar(d) {
     c.imgJp = J.imgs[c.img] || ''; c.busca += ' ' + sinTildes(c.nomJp);
   }
   productos = new Map((d.sell || []).map(([id, nombre, clase, idioma, set, precio, m7, img]) => [id, { id, nombre, clase, idioma, set, precio, m7, img: img || FOTO_ST[id] || FOTO_SET[`${set} ${/ Booster$/.test(nombre) ? 's' : / Booster Box$/.test(nombre) ? 'c' : ''}`] || 0, busca: sinTildes(`${nombre} ${set} ${{ s: 'sobre', c: 'caja', m: 'mazo', o: 'pack' }[clase]} ${idioma === 'JP' ? 'japones' : ''}`) }]));
+  if (u) { cambioU = aDolares(cartas, productos, u); for (const [id, v] of Object.entries(sellados)) sellados[id] = productos.get(Number(id))?.precio ?? v * cambioU; }
   // Packs sin foto de los que sí se sabe qué cartas traen: se enseña la mejor
   { const sin = [...productos.values()].filter(p => !p.img && p.idioma === 'EN'), por = new Map(); for (const c of cartas) if (c.ev?.pack && c.img && c.seguro && (c.precio || 0) >= (por.get(c.ev.pack)?.precio || 0)) por.set(c.ev.pack, c); for (const [k, c] of por) { const p = sobreDePack(k, sin); if (p) p.img = 'c' + c.img; } }
   segunIdioma();
@@ -100,7 +102,7 @@ function leerDatos(d) {
     const k = nuevaCartera(c?.nombre, limpiar(c?.cartas)); if (/^[a-z0-9]{6,24}$/.test(c?.id) && !usados.has(c.id)) k.id = c.id; // el mismo id en todos los dispositivos
     usados.add(k.id); return k;
   });
-  const hist = Object.fromEntries(Object.entries(d?.hist || {}).filter(([f, v]) => /^\d{4}-\d\d-\d\d$/.test(f) && Number.isFinite(v)).sort().slice(-1500));
+  const hist = Object.fromEntries(Object.entries(d?.hist || {}).filter(([f, v]) => /^u?\d{4}-\d\d-\d\d$/.test(f) && Number.isFinite(v)).sort().slice(-3000));
   const alertas = Object.fromEntries(Object.entries(d?.alertas || {}).filter(([i, a]) => /^-?\d+$/.test(i) && a?.p > 0 && Number.isFinite(a.p)).map(([i, a]) => [i, { d: a.d === 's' ? 's' : 'b', p: a.p }]));
   const ventas = [...new Map((Array.isArray(d?.ventas) ? d.ventas : []).filter(v => /^[a-z0-9]{6,24}$/.test(v?.v) && Number.isInteger(v.id) && v.n >= 1 && euros(v.precio) != null)
     .map(v => [v.v, { v: v.v, id: v.id, n: Math.floor(v.n), precio: v.precio, pagado: euros(v.pagado), fecha: Number(v.fecha) || 0, nombre: String(v.nombre || ''), estado: Object.hasOwn(ESTADOS, v.estado) ? v.estado : '', k: String(v.k || '') }])).values()];
@@ -123,7 +125,7 @@ const pintar = () => { dejarAvisos(); colector.refresca(); mercado?.dibujar(); i
 // Añade un lote a un portafolio; si ya había uno igual, se suman
 function meter(k, y) {
   const x = k.cartas.find(m => m.id === y.id && m.estado === y.estado); if (!x) return k.cartas.push(y);
-  x.pagado = x.pagado != null && y.pagado != null ? Math.round((x.pagado * x.n + y.pagado * y.n) / (x.n + y.n) * 100) / 100 : x.pagado ?? y.pagado; x.n = Math.min(9999, x.n + y.n);
+  x.pagado = x.pagado != null && y.pagado != null ? Math.round((x.pagado * x.n + y.pagado * y.n) / (x.n + y.n) * 1e4) / 1e4 : x.pagado ?? y.pagado; x.n = Math.min(9999, x.n + y.n);
 }
 // Con mensaje, enseña un aviso con «Deshacer»
 function guardar(mensaje) {
@@ -161,7 +163,7 @@ function avisar(texto, boton, alPulsar) {
 // Apunta el valor total de hoy para la gráfica
 function anotar() {
   const todas = mis.carteras.flatMap(c => c.cartas); if (!porId.size || !todas.length && !mis.sellado.length && !mis.graduadas.length && !Object.keys(mis.hist).length) return false;
-  const h = new Date(), f = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`, v = Math.round((valorDe(todas) + colector.total()) * 100) / 100;
+  const h = new Date(), f = `${USD ? 'u' : ''}${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`, v = Math.round((valorDe(todas) + colector.total()) * 100) / 100;
   if (mis.hist[f] === v) return false; mis.hist[f] = v; return true;
 }
 
@@ -204,19 +206,21 @@ function curva(l, tono = 'oro') {
   return `<svg viewBox="0 0 600 140" preserveAspectRatio="none" role="img" aria-label="${esc(`De ${eur(v[0])} a ${eur(v.at(-1))}`)}"><polygon fill="url(#g-${tono})" points="0,140 ${p.join(' ')} 600,140"/><polyline points="${p.join(' ')}"/></svg>
     <p class="suave ejes"><span>${d(t[0])}</span><span>de ${eur(min)} a ${eur(max)}</span><span>${d(t.at(-1))}</span></p>`;
 }
+// El valor de cada día, en la moneda elegida: los de TCGplayer llevan una «u» delante y no se mezclan con los de Cardmarket
+const valores = () => Object.entries(mis.hist).filter(([f]) => f[0] === 'u' === USD).map(([f, v]) => [f.replace('u', ''), v]);
 function grafica() {
-  const l = Object.entries(mis.hist).sort(([a], [b]) => a < b ? -1 : 1).slice(-90);
+  const l = valores().sort(([a], [b]) => a < b ? -1 : 1).slice(-90);
   return l.length < 2 ? '<p class="suave">La gráfica de tu valor empieza hoy: verás la línea a partir de mañana.</p>' : curva(l);
 }
 // Precio de una carta día a día (lo guarda la tarea diaria desde el 27-12-2026)
 async function historia(id) {
-  const n = Math.abs(id), r = await fetch(`datos/hist/${n % 100}.json`); if (!r.ok) throw 0;
-  const d = await r.json(); return (d.p[n] || []).map((v, i) => [d.f[i], v / 100]).filter(x => x[1]);
+  const n = Math.abs(id), r = await fetch(`datos/hist${USD && porId.get(id)?.tcg ? '-usd' : ''}/${n % 100}.json`), tcg = USD && (porId.get(id) || productos.get(id))?.tcg; if (!r.ok) throw 0;
+  const d = await r.json(); return (d.p[tcg ? id : n] || []).map((v, i) => [d.f[i], v / 100 * (tcg ? delCampo(1) : cambioU)]).filter(x => x[1]);
 }
 const valorDe = l => l.reduce((s, x) => s + (porId.get(x.id)?.precio || 0) * x.n, 0);
 const LISTAS = { deseos: ['corazon', 'Deseos'], avisos: ['campana', 'Avisos'], cambios: ['cambio', 'Cambios'], sellado: ['caja', 'Sellado'], graduadas: ['medalla', 'Gradeadas'], ventas: ['venta', 'Ventas'] };
 const cumplida = ([id, a]) => { const p = porId.get(Number(id))?.precio; return !!p && (a.d === 'b' ? p <= a.p : p >= a.p); };
-const perdida = (x, extra = '') => `<div class="carta"><span class="sin"></span><span class="t"><b>${esc(x.nombre || x.id)}</b><small>Ya no aparece en Cardmarket</small></span>${extra}</div>`;
+const perdida = (x, extra = '') => `<div class="carta"><span class="sin"></span><span class="t"><b>${esc(x.nombre || x.id)}</b><small>Ya no está a la venta</small></span>${extra}</div>`;
 // Clase y color de cada carta: están en los datos de los mazos, que se piden una vez
 let datosM = null, pedidos = false; const usoFiltro = () => ({ esc, ico, llano: sinTildes, codigo: codigoSet, titulo: n => nomSet(n, idiomaPref), dato: n => datosM?.cartas[n] });
 const pideDatos = luego => { if (pedidos) return; pedidos = true; mazos.datos().then(d => { if (d) { datosM = d; luego(); } else pedidos = false; }).catch(() => { pedidos = false; }); };
@@ -233,7 +237,7 @@ function pintarPortafolio() {
   $('#editar').hidden = vista === 'todos' || !!lista; $('#compartir').hidden = !!lista || !todas.length; $('#orden').hidden = $('#anadir').hidden = !!lista && lista !== 'deseos'; $('#grafica').hidden = !!lista; $('#vista-p').hidden = $('#filtro-p').hidden = !!lista;
   if (lista && lista !== 'deseos') { $('#grafica').innerHTML = ''; return { avisos: pintarAvisos, cambios: pintarCambios, sellado: colector.pintarSellado, graduadas: colector.pintarGraduadas, ventas: pintarVentas }[lista](); }
   const deseos = lista === 'deseos';
-  $('#etiqueta').textContent = deseos ? 'Lo que costaría tu lista de deseos' : 'Valor según Cardmarket';
+  $('#etiqueta').textContent = deseos ? 'Lo que costaría tu lista de deseos' : `Valor según ${TIENDA}`;
   $('#grafica').innerHTML = deseos ? '' : grafica();
   // La misma carta en varios portafolios o estados sale una sola vez
   const suma = new Map();
@@ -253,7 +257,7 @@ function pintarPortafolio() {
   const nota = filtroP.activo() ? `<p class="suave f-nota" role="status">${l.length ? `${l.length} de ${enteras} cartas · ${eur(l.reduce((s, i) => s + i.v, 0))}` : 'Ninguna de tus cartas coincide. Prueba a quitar filtros.'}</p>` : '';
   const enCarpeta = !deseos && l.length > 0 && vistaP === 'carpeta', deEsta = vista === 'todos' ? null : cartera(vista); $('#vista-p').hidden = deseos || !enteras; for (const b of $('#vista-p').children) b.setAttribute('aria-pressed', b.dataset.vp === vistaP);
   if (enCarpeta) { $('#orden').hidden = !nota && colector.conOrden(deEsta); return colector.carpeta($('#lista'), deEsta, l.map(i => i.x.id), new Map(l.map(i => [i.x.id, i.x.n])), nota); }
-  $('#lista').innerHTML = nota + (deseos && l.length ? `<div class="acc ancha"><button data-col="cm">${ico('compartir')}Lista para Cardmarket</button></div>` : '') + (l.map(({ x, c, v, g }) => c
+  $('#lista').innerHTML = nota + (deseos && l.length ? `<div class="acc ancha"><button data-col="cm">${ico('compartir')}Lista para ${TIENDA}</button></div>` : '') + (l.map(({ x, c, v, g }) => c
     ? fila(c, `${c.precio ? eur(v) : 'Sin precio'}${pct(c) == null ? '' : `<br><small>${signoPct(pct(c))}</small>`}${g == null ? '' : `<br><small>${signo(g)}</small>`}`, x.n > 1 || x.estados.size ? `<small>${[x.n > 1 && `${x.n} × ${eur(c.precio)}`, [...x.estados].join(', ')].filter(Boolean).join(' · ')}</small>` : '')
     : perdida(x)).join('') || nota && ' ' || `<p class="suave">${deseos ? 'Abre cualquier carta y pulsa «La quiero» para apuntarla aquí.' : 'Aún no hay cartas aquí. Escanéalas o pulsa «Añadir carta» para buscarlas a mano.'}</p>`);
 }
@@ -272,7 +276,7 @@ function pintarAvisos() {
 const NOTIS = 'op-notis', notis = () => localStorage.getItem(NOTIS) === '1' && globalThis.Notification?.permission === 'granted';
 let copiado = '';
 async function dejarAvisos() {
-  if (!globalThis.caches || !porId.size) return; const l = notis() ? Object.entries(mis.alertas).map(([id, a]) => ({ id: Number(id), d: a.d, p: a.p, n: porId.get(Number(id))?.nombre || 'Una carta' })) : [], vistos = l.filter(a => cumplida([a.id, a])).map(a => a.id + a.d + a.p), t = JSON.stringify({ l, vistos, en: document.documentElement.lang === 'en' });
+  if (!globalThis.caches || !porId.size) return; const l = notis() ? Object.entries(mis.alertas).map(([id, a]) => ({ id: Number(id), d: a.d, p: a.p, n: porId.get(Number(id))?.nombre || 'Una carta' })) : [], vistos = l.filter(a => cumplida([a.id, a])).map(a => a.id + a.d + a.p), t = JSON.stringify({ l, vistos, usd: USD, en: document.documentElement.lang === 'en' });
   if (t === copiado) return; copiado = t; try { const k = await caches.open('op-avisos'); l.length ? await k.put('./_avisos', new Response(t)) : await k.delete('./_avisos'); } catch { /* incógnito */ }
 }
 async function ponerNotis(si) {
@@ -297,7 +301,7 @@ function pintarVentas() {
 function formVenta(k, x, c) {
   ficha.innerHTML = `<div class="cab"><h2>Vender ${esc(c.nombre)}<small class="suave">${datos(c)}${x.estado ? ' · ' + x.estado : ''}</small></h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>
     <form><div class="campos"><label>Cantidad (tienes ${x.n})<input name="n" type="number" inputmode="numeric" min="1" max="${x.n}" step="1" required value="1"></label>
-    <label>Precio por carta (€)<input name="precio" inputmode="decimal" required value="${c.precio ? String(c.precio).replace('.', ',') : ''}"></label></div>
+    <label>Precio por carta (${SIGNO})<input name="precio" inputmode="decimal" required value="${c.precio ? alCampo(c.precio) : ''}"></label></div>
     <p class="suave">Pon lo que recibes de verdad, ya quitadas comisiones y envío.${x.pagado == null ? ' No apuntaste lo que pagaste, así que no se podrá calcular la ganancia.' : ` Pagaste ${eur(x.pagado)} por carta.`}</p>
     <div class="acc"><button class="pri">Apuntar venta</button><button type="button" data-atras>Volver</button></div></form>`;
   const f = ficha.querySelector('form');
@@ -312,8 +316,9 @@ function formVenta(k, x, c) {
 }
 // Número escrito a la española: null si está vacío, undefined (y lo señala) si no vale
 function leerEuros(campo) {
-  const t = campo.value.trim().replace(/[€\s]/g, ''), p = t ? Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t) : null;
-  if (p === null || p >= 0 && Number.isFinite(p)) return p;
+  // El último punto o coma es el de los decimales: vale 1.250,50 y también 1,250.50
+  const t = campo.value.trim().replace(/[€$\s]|US/gi, ''), i = Math.max(t.lastIndexOf(','), t.lastIndexOf('.')), p = t ? Number(i < 0 ? t : t.slice(0, i).replace(/[.,]/g, '') + '.' + t.slice(i + 1)) : null;
+  if (p === null) return p; if (p >= 0 && Number.isFinite(p)) return delCampo(p);
   campo.setCustomValidity('Escribe un precio, por ejemplo 3,50'); campo.reportValidity(); campo.oninput = () => campo.setCustomValidity('');
 }
 
@@ -364,7 +369,7 @@ async function imagenLista({ t, b }) {
     });
     y += filas(l) * alto; if (l.length > MAX) { letra(`…y ${l.length - MAX} cartas más`, M, y, '400 24px', '#a9b8c6'); y += 40; }
   }
-  letra(`Precios de Cardmarket · ${location.host}`, M, z.height - 46, '400 22px', '#a9b8c6');
+  letra(`Precios de ${TIENDA} · ${location.host}`, M, z.height - 46, '400 22px', '#a9b8c6');
   return new Promise((r, x) => z.toBlob(o => o ? r(o) : x(new Error('imagen')), 'image/png'));
 }
 // Lista que alguien te ha pasado por enlace
@@ -492,7 +497,7 @@ let faltanCM = [[], false];
 // Una carta con su precio de hoy, para mandarla por WhatsApp o ponerla en una historia
 function postalCarta(c) {
   const dia = new Date(fecha.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
-  postal.abrir({ antes: c.nombre, grande: c.precio ? eur(c.precio) : c.num || 'Sin precio', debajo: [c.precio && c.num, etiqueta(c), c.precio && `Cardmarket, ${dia}`].filter(Boolean).join(' · '), cartas: [c], ...(c.num && { enlace: `${location.origin}${location.pathname}#carta=${c.num}` }) });
+  postal.abrir({ antes: c.nombre, grande: c.precio ? eur(c.precio) : c.num || 'Sin precio', debajo: [c.precio && c.num, etiqueta(c), c.precio && `${TIENDA}, ${dia}`].filter(Boolean).join(' · '), cartas: [c], ...(c.num && { enlace: `${location.origin}${location.pathname}#carta=${c.num}` }) });
 }
 function postalValor(k) {
   const l = k ? k.cartas : mis.carteras.flatMap(c => c.cartas), n = l.reduce((s, y) => s + y.n, 0), top = [...new Set(l.map(y => y.id))].map(i => porId.get(i)).filter(c => c?.img).sort((a, b) => (b.precio || 0) - (a.precio || 0));
@@ -515,7 +520,7 @@ function detalle(titulo, grupos, tengo, especial, cabecera = '', extra = '', art
   const coste = h.filter(l => !tiene(l)).reduce((s, l) => { const p = l.map(c => c.precio).filter(Boolean); return s + (p.length ? Math.min(...p) : 0); }, 0);
   const ver = grupos.map(([t, l]) => [t, l, l.filter(x => filtro === 'todas' || tiene(x) === (filtro === 'tengo'))]).filter(g => g[2].length);
   // Lo que se usa de vez en cuando va plegado, para que las cartas queden cerca
-  const opc = [libre() && n < h.length && `<button data-cm>${ico('compartir')}Lo que me falta, para Cardmarket</button>`, libre() && n < h.length && meta && `<button data-meta="${esc(meta)}">${ico('ok')}${metas.es(meta) ? 'Ver mi objetivo' : 'Ponerla como objetivo'}</button>`,
+  const opc = [libre() && n < h.length && `<button data-cm>${ico('compartir')}Lo que me falta, para ${TIENDA}</button>`, libre() && n < h.length && meta && `<button data-meta="${esc(meta)}">${ico('ok')}${metas.es(meta) ? 'Ver mi objetivo' : 'Ponerla como objetivo'}</button>`,
     libre() && meta && n && `<button data-postal-set="${esc(meta)}">${ico('imagen')}Imagen para compartir</button>`, meta && `<button data-enlace>${ico('compartir')}Enviar enlace de esta colección</button>`].filter(Boolean).join('');
   const dentroMas = acabados + (opc ? `<div class="acc varias">${opc}</div>` : '');
   return `<div class="portada${arte === null ? ' lisa' : ''}">${arte === null ? '' : `${arte}<div class="sup"><button class="redondo" data-volver aria-label="Volver">${ico('volver')}</button>${pulsa('idioma', [['EN', 'Inglés'], ['JP', 'Japonés']], idiomaPref)}${extra || '<span class="redondo"></span>'}</div>${meta ? sobreDe(meta) : ''}`}${rotulo(titulo, 'h2')}
@@ -643,25 +648,26 @@ function abrirCarta(id, idCartera, estado) {
   const otra = gemela(c), grad = mis.graduadas.filter(y => y.id === id);
   ficha.innerHTML = `<div class="cab"><h2>${esc(c.nombre)}<small class="suave">${[c.en !== c.nombre && c.en, c.num, etiqueta(c)].filter(Boolean).map(esc).join(' · ')}</small><small class="suave">${esc(nomSet(c.set, c.idioma))}</small></h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>${pos < 0 ? '' : `<div class="pasa-c"><button class="redondo" data-pasar="-1" aria-label="Carta anterior"${pos ? '' : ' disabled'}>${ico('volver')}</button><span>${pos + 1} de ${vecinas.length}</span><button class="redondo" data-pasar="1" aria-label="Carta siguiente"${pos < vecinas.length - 1 ? '' : ' disabled'}>${ico('volver')}</button></div>`}
     <div class="det">${c.img ? `<div class="foto">${img(c, 200).replace('<img', '<img class="halo"')}${img(c, 400).replace('<img', `<img style="background:center/cover url(${esc(foto(c, 200)).replace(/[()]/g, '')})"`)}${sello(c)}</div>` : '<span></span>'}<div>
-    ${otra ? pulsa('gemela', [['EN', 'Inglés'], ['JP', 'Japonés']], c.idioma) : ''}<div class="linea-p"><div><p class="precio">${c.precio ? eur(c.precio) : 'Sin precio'}</p><small class="suave">Tendencia ${pct(c) == null ? '' : `${signoPct(pct(c))} en 7 días`}</small></div><button data-deseo data-privado aria-pressed="${mis.deseos.includes(id)}">${ico('corazon')}La quiero</button></div>
+    ${otra ? pulsa('gemela', [['EN', 'Inglés'], ['JP', 'Japonés']], c.idioma) : ''}<div class="linea-p"><div><p class="precio">${c.precio ? eur(c.precio) : 'Sin precio'}</p><small class="suave">${USD ? c.aprox ? 'Aproximado' : 'TCGplayer' : 'Tendencia'} ${pct(c) == null ? '' : `${signoPct(pct(c))} en 7 días`}</small></div><button data-deseo data-privado aria-pressed="${mis.deseos.includes(id)}">${ico('corazon')}La quiero</button></div>
     <p class="vale v${veredicto(c)[0]}"><b>${veredicto(c)[1]}</b> ${veredicto(c)[2]}</p>
     <dl><div><dt>Desde</dt><dd>${v(c.low)}</dd></div><div><dt>7 días</dt><dd>${v(c.m7)}</dd></div><div><dt>30 días</dt><dd>${v(c.m30)}</dd></div></dl>
     <p class="solo-mio tengo ${total || album || grad.length ? 'sube' : 'suave'}">${total || album || grad.length ? ico('ok') : ''}${grad.length && !total ? 'La tienes gradeada' : total ? `La tienes (${total} en portafolios)` : album ? 'Registrada en tu colección' : 'Te falta en la colección'}</p>
     ${hermanas(c).length > 1 ? `<div class="tipos" role="group" aria-label="Acabado">${hermanas(c).map(h => `<button data-hermana="${h.id}" aria-pressed="${h.id === id}">${esc(etiqueta(h))} <small>${h.precio ? eur(h.precio) : 'Sin precio'}</small></button>`).join('')}</div>` : ''}
+    ${c.aprox && c.precio ? `<p class="aviso">${c.idioma === 'JP' ? 'TCGplayer no vende cartas japonesas.' : 'No tenemos el precio de esta versión en TCGplayer.'} Es el de Cardmarket pasado a dólares.</p>` : ''}
     ${c.junto ? '<p class="aviso">Cardmarket da un solo precio para la normal y la foil de esta carta: la foil suele valer más.</p>' : ''}
     ${c.idioma === 'JP' && c.img && !c.jp ? '<p class="aviso">Imagen de la versión inglesa: la japonesa aún no está identificada.</p>' : ''}
     ${c.ev ? `<p class="es-ev"><b>${esc(c.ev.sello)}</b> ${esc(nombreEvento(c.ev.ev))}${c.ev.pack ? ` · ${esc(c.ev.pack)}` : ''}${c.ev.igual ? '. Tiene el mismo dibujo que la normal, con el sello del evento.' : ''}</p>` : ''}
-    ${c.img && !c.seguro ? '<p class="aviso">Imagen orientativa: comprueba la versión en Cardmarket antes de fiarte del precio.</p>' : ''}
+    ${c.img && !c.seguro ? `<p class="aviso">Imagen orientativa: comprueba la versión en ${TIENDA} antes de fiarte del precio.</p>` : ''}
     ${origen(c) ? `<div class="consigue"><h3>Cómo conseguirla</h3><p class="suave">${esc(origen(c).t)}</p>${tiraProducto(origen(c).p)}</div>` : ''}
     <div id="hist-carta" hidden></div>
     <div class="acc solo-inv"><button class="pri" data-acceso="${id}">${ico('portafolio')}Guardar en mi portafolio</button></div><p class="suave solo-inv">Te pedirá una cuenta gratis. No hace falta correo.</p>
     <div class="panel solo-mio">    ${lotes.length ? `<div class="tipos" role="group" aria-label="Tus cartas">${lotes.map(m => `<button data-lote="${m.estado}" aria-pressed="${m === x}">${ESTADOS[m.estado]} <small>×${m.n}</small></button>`).join('')}<button data-otro aria-pressed="${!x}">+ En otro estado</button></div>` : ''}<form><div class="campos"><label class="ancho">Portafolio<select name="cartera">${mis.carteras.map(m => `<option value="${m.id}"${m === k ? ' selected' : ''}>${esc(m.nombre)}</option>`).join('')}</select></label>
     <label class="ancho">Estado<select name="estado">${Object.entries(ESTADOS).map(([e, t]) => `<option value="${e}"${(x?.estado || '') === e ? ' selected' : ''}>${e ? `${t} (${e})` : t}</option>`).join('')}</select></label>
     <label>Cantidad<input name="n" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="${x?.n || 1}"></label>
-    <label>Pagado por carta (€)<input name="pagado" inputmode="decimal" placeholder="Opcional" value="${x?.pagado != null ? String(x.pagado).replace('.', ',') : ''}"></label></div>
+    <label>Pagado por carta (${SIGNO})<input name="pagado" inputmode="decimal" placeholder="Opcional" value="${alCampo(x?.pagado)}"></label></div>
     <div class="acc varias"><button class="pri">${x ? 'Guardar cambios' : 'Añadir al portafolio'}</button>${x ? '<button type="button" data-vender>Vender</button><button type="button" data-quitar>Quitar</button>' : ''}</div></form>${total ? '' : `<div class="acc"><button data-album class="llano">${album ? 'Quitar de la colección' : 'Registrar solo en la colección'}</button></div>`}${total || album ? `<div class="acc"><button data-a-vitrina class="llano">${ico('imagen')}${perfil.enVitrina(id) ? 'Quitar de mi vitrina' : 'Poner en mi vitrina'}</button></div>` : ''}<div class="acc">${grad.map(y => `<button data-graduada="${y.g}" class="llano">${colector.sello(y)} Ver</button>`).join('')}<button data-graduada="" class="llano">${ico('medalla')}Tengo una gradeada</button></div>${mercado ? `<div class="acc"><button data-anunciar class="llano">${ico('venta')}Anunciar en el mercado</button></div>` : ''}</div>
-    <details class="solo-mio"${alerta ? ' open' : ''}><summary>${ico('campana')}Avisarme del precio</summary><form id="f-alerta"><div class="campos"><label>Cuando<select name="d"><option value="b">baje de</option><option value="s"${alerta?.d === 's' ? ' selected' : ''}>suba de</option></select></label><label>Precio (€)<input name="p" inputmode="decimal" required value="${alerta ? String(alerta.p).replace('.', ',') : ''}"></label></div><div class="acc"><button>${alerta ? 'Cambiar aviso' : 'Crear aviso'}</button>${alerta ? '<button type="button" data-sin-alerta>Quitar aviso</button>' : ''}</div></form></details>
-    <div class="acc"><a class="btn" target="_blank" rel="noopener" href="https://www.cardmarket.com/es/OnePiece/Products?idProduct=${Math.abs(c.id)}">Ver en Cardmarket</a>${c.img ? `<button data-manda-carta>${ico('compartir')}Compartir</button>` : ''}${porNum.get(c.num)?.length > 1 ? '<button data-otras>Otras versiones</button>' : ''}</div></div></div>`;
+    <details class="solo-mio"${alerta ? ' open' : ''}><summary>${ico('campana')}Avisarme del precio</summary><form id="f-alerta"><div class="campos"><label>Cuando<select name="d"><option value="b">baje de</option><option value="s"${alerta?.d === 's' ? ' selected' : ''}>suba de</option></select></label><label>Precio (${SIGNO})<input name="p" inputmode="decimal" required value="${alerta ? String(alerta.p).replace('.', ',') : ''}"></label></div><div class="acc"><button>${alerta ? 'Cambiar aviso' : 'Crear aviso'}</button>${alerta ? '<button type="button" data-sin-alerta>Quitar aviso</button>' : ''}</div></form></details>
+    <div class="acc">${c.tcg ? `<a class="btn" target="_blank" rel="noopener" href="https://www.tcgplayer.com/product/${c.tcg}">Ver en TCGplayer</a>` : `<a class="btn" target="_blank" rel="noopener" href="https://www.cardmarket.com/es/OnePiece/Products?idProduct=${Math.abs(c.id)}">Ver en Cardmarket</a>`}${c.img ? `<button data-manda-carta>${ico('compartir')}Compartir</button>` : ''}${porNum.get(c.num)?.length > 1 ? '<button data-otras>Otras versiones</button>' : ''}</div></div></div>`;
   const f = ficha.querySelector('.panel form');
   ficha.onclick = e => {
     const pa = e.target.closest('[data-pasar]'); if (pa) { const n = Number(pa.dataset.pasar); abrirCarta(vecinas[pos + n]); const b = ficha.querySelector(`[data-pasar="${n}"]`); return (b?.disabled ? ficha.querySelector('[data-cerrar]') : b)?.focus({ preventScroll: true }); }
@@ -1018,7 +1024,7 @@ const sobres = iniciarSobres({ dentro: k => uso.dentro(k), $, esc, ico, eur, fot
   traer: x => social.traer(x), postal: d => postal.abrir(d), pedirCuenta: luego => pedirCuenta(luego), desea: id => { if (!libre()) return pedirCuenta(); if (mis.deseos.includes(id)) return avisar('Ya la tienes en Deseos'); mis.deseos.push(id); guardar('Añadida a tus deseos'); } });
 if (location.hash === '#sobres-prueba') { history.replaceState(null, '', location.pathname + '#sobres'); }
 $('#b-sobres').hidden = false;
-const panel = iniciarPanel({ $, esc, ico, eur, img, foto, curva, pct, signoPct, irA: v => { if (v !== 'reto') return irA(v); irA('coleccion'); abrirOtra('reto'); }, dentro: () => !!cuenta?.quien || !cuenta, mis: () => mis, cartas: () => cartas, carta: id => porId.get(id), lider: n => porId.get(preferida(n)), total: () => valorDe(mis.carteras.flatMap(c => c.cartas)) + colector.total(), meta: () => mazos.datos(), abrir: id => abrirCarta(id), viejos: () => preciosViejos(), sinRescate: () => sinRescate(), rescate: si => { if (si) return formCodigo(); localStorage.setItem('op-codigo-luego', diaN() + 14); panel.pintar(); }, zona: z => z === 'sobres' ? abreSobres() : $('#b-combate').click() });
+const panel = iniciarPanel({ valores, $, esc, ico, eur, img, foto, curva, pct, signoPct, irA: v => { if (v !== 'reto') return irA(v); irA('coleccion'); abrirOtra('reto'); }, dentro: () => !!cuenta?.quien || !cuenta, mis: () => mis, cartas: () => cartas, carta: id => porId.get(id), lider: n => porId.get(preferida(n)), total: () => valorDe(mis.carteras.flatMap(c => c.cartas)) + colector.total(), meta: () => mazos.datos(), abrir: id => abrirCarta(id), viejos: () => preciosViejos(), sinRescate: () => sinRescate(), rescate: si => { if (si) return formCodigo(); localStorage.setItem('op-codigo-luego', diaN() + 14); panel.pintar(); }, zona: z => z === 'sobres' ? abreSobres() : $('#b-combate').click() });
 // Día de los precios si llevan más de dos sin actualizarse; vacío si están al día
 const fechaP = () => new Date(fecha.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')), preciosViejos = () => { const d = fecha && fechaP(); return d && Date.now() - d > 60 * 36e5 ? d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }) : ''; };
 const abreSobres = () => { uso.abre('sobres'); if (flujo) apagar(); sobres.abrir(); };
@@ -1041,7 +1047,9 @@ const mercado = cuenta ? iniciarMercado({ $, push, esc, ico, eur, avisar, fila, 
   mias: () => new Set(poseidas()), quitarAmigo: a => social.quitar(a), alDia: async () => { await sincronizar(); return !aviso && !!sinc?.hora && Date.now() - sinc.hora < 6e4; } }) : null;
 const novedades = iniciarNovedades({ $, esc, ico, eur, signo, signoPct, fila, carta: id => porId.get(id), mis: () => mis, idioma: () => idiomaPref === 'JP' ? 'JP' : 'EN', quien: libre, muro: () => muro('portafolio'), pagina: () => paginaOtra, nombre: n => porId.get(preferida(n))?.nombre || n });
 const metas = iniciarMetas({ $, esc, ico, eur, fila, barra, avisar, guardar, mis: () => mis, albumes: () => albumes(idiomaPref), poseidas, quien: libre, muro: () => muro('portafolio'), pedirCuenta: () => pedirCuenta(), pagina: () => paginaOtra, abrir: () => abrirOtra('objetivos'), paraCardmarket: colector.paraCardmarket });
-const reto = iniciarReto({ $, esc, ico, eur, fotoEn, etiqueta, avisar, sinTildes, guardar: () => guardar(), mis: () => mis, quien: libre, conCuenta: !!cuenta, cartas: () => cartas, carta: id => porId.get(id), abrirCarta: id => abrirCarta(id), datos: () => mazos.datos() });
+let retoC = null, retoI = null; // el reto va siempre con los precios de Cardmarket: así es el mismo para todo el mundo
+const paraReto = () => { if (!USD) return cartas; if (retoC?.de !== cartas) { retoC = cartas.map(c => ({ ...c, precio: c.enEur })); retoC.de = cartas; retoI = new Map(retoC.map(c => [c.id, c])); } return retoC; };
+const reto = iniciarReto({ $, esc, ico, eur: enEuros, fotoEn, etiqueta, avisar, sinTildes, guardar: () => guardar(), mis: () => mis, quien: libre, conCuenta: !!cuenta, cartas: paraReto, carta: id => USD ? (paraReto(), retoI.get(id)) : porId.get(id), abrirCarta: id => abrirCarta(id), datos: () => mazos.datos() });
 const postal = iniciarPostal({ esc, ico, foto, repon, ficha, mostrar, comunes, avisar });
 const admin = cuenta ? iniciarAdmin({ uso, esc, ico, cuenta }) : null;
 const OTRAS = { admin: ['Panel de administrador', c => admin.pagina(c)], mercado: ['Mercado', c => mercado.pagina(c)], chats: ['Chats', c => mercado.pagina(c, true)], reto: ['Reto diario', c => reto.pagina(c)], amigos: ['Amigos', c => { c.id = 'amigos'; social.pintar(); }], semana: ['Tu semana', c => novedades.resumen(c)], objetivos: ['Objetivos', () => metas.pintar()], calendario: ['Calendario', c => novedades.calendario(c)], archivador: ['Archivador', () => colector.pintarArchivador()], centrado: ['Medir centrado', c => pantallaCentrado(c, { esc, ico, avisar, detectar: detectarCarta })] };
@@ -1089,6 +1097,7 @@ $('#b-nuevo').onclick = () => { ajustes.close(); nuevo.abrir(); };
 // Idioma de la app: se guarda en el dispositivo y se vuelve a cargar
 const marcarLengua = () => document.querySelectorAll('[data-lengua]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lengua === document.documentElement.lang));
 if (document.documentElement.lang === 'en') localStorage.setItem('op-lengua', 'en'); // elegido solo por el idioma del móvil: se mantiene en la siguiente visita
+for (const b of document.querySelectorAll('[data-moneda]')) { b.setAttribute('aria-pressed', b.dataset.moneda === 'USD' === USD); b.onclick = () => { if (b.dataset.moneda === 'USD' !== USD) eligeMoneda(b.dataset.moneda); }; }
 marcarLengua(); document.addEventListener('click', e => { const l = e.target.closest?.('[data-lengua]')?.dataset.lengua; if (!l || l === document.documentElement.lang) return; localStorage.setItem('op-lengua', l); location.reload(); });
 $('#ayuda').onclick = () => { ajustes.close(); bienvenida(); };
 // Portada: lo primero que ve quien entra por primera vez. El texto está en la página; aquí se ponen las cartas y los precios de hoy
@@ -1361,8 +1370,8 @@ $('#privacidad').hidden = !cuenta; ponerCuenta();
 // Con la sesión abierta, lo primero que se ve es tu portafolio
 if (cuenta?.quien && (!location.hash || location.hash === '#')) irA('inicio');
 try {
-  const r = await fetch('datos/cartas.json'); if (!r.ok) throw new Error('error ' + r.status); cargar(await r.json());
-  yaHay(); $('#fecha').textContent = `Precios de Cardmarket del ${fechaP().toLocaleDateString('es-ES', { dateStyle: 'long' })}.${preciosViejos() ? ' Van con retraso: se pondrán al día solos.' : ''}`; $('#fecha').classList.toggle('vieja', !!preciosViejos());
+  const [r, ru] = await Promise.all([fetch('datos/cartas.json'), USD && fetch('datos/usd.json')]); if (!r.ok || USD && !ru.ok) throw new Error('error ' + (r.ok ? ru : r).status); cargar(await r.json(), USD ? await ru.json() : null);
+  yaHay(); $('#fecha').textContent = `Precios de ${TIENDA} del ${fechaP().toLocaleDateString('es-ES', { dateStyle: 'long' })}.${preciosViejos() ? ' Van con retraso: se pondrán al día solos.' : ''}`; $('#fecha').classList.toggle('vieja', !!preciosViejos());
 } catch (e) { noHay(e); $('#estado').textContent = 'No se pudieron cargar los precios: ' + e.message; }
 // Cartas traídas del enlace antiguo: llegan en la parte # de la dirección, que no se envía a ningún servidor
 if (location.hash.startsWith('#cartas=') && libre()) {

@@ -4,7 +4,9 @@ const cumple = (a, p) => p > 0 && (a.d === 'b' ? p <= a.p : p >= a.p);
 async function mirarPrecios() {
   const k = await caches.open(NOTAS), r = await k.match(SITIO); if (!r) return; const d = await r.json(); if (!d.l?.length) return;
   const w = await fetch('datos/cartas.json', { cache: 'no-cache' }); if (!w.ok) throw new Error('precios'); const hoy = new Map((await w.json()).cartas.map(c => [c[0], c[4] || c[7] || c[5]]));
-  const ok = d.l.filter(a => cumple(a, hoy.get(a.id))), nuevos = ok.filter(a => !d.vistos.includes(a.id + a.d + a.p)); const euros = n => n.toLocaleString(d.en ? 'en-GB' : 'es-ES', { style: 'currency', currency: 'EUR' });
+  // En dólares: K es la misma de moneda.js
+  const K = 1.06; if (d.usd) { const v = await fetch('datos/usd.json', { cache: 'no-cache' }); if (!v.ok) throw new Error('precios'); const u = await v.json(); for (const [i, p] of hoy) hoy.set(i, p * u.cambio / K); for (const [i, q] of Object.entries(u.c)) hoy.set(Number(i), q[0] / K); }
+  const ok = d.l.filter(a => cumple(a, hoy.get(a.id))), nuevos = ok.filter(a => !d.vistos.includes(a.id + a.d + a.p)); const euros = n => d.usd ? `US$ ${(n * K).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : n.toLocaleString(d.en ? 'en-GB' : 'es-ES', { style: 'currency', currency: 'EUR' });
   // Se vuelve a leer: la app puede haber cambiado los avisos mientras tanto
   const y = await (await k.match(SITIO))?.json(); if (!y) return; y.vistos = ok.map(a => a.id + a.d + a.p); await k.put(SITIO, new Response(JSON.stringify(y)));
   if (!nuevos.length) return; const linea = a => `${a.n} ${d.en ? (a.d === 'b' ? 'has fallen to' : 'has risen to') : a.d === 'b' ? 'ha bajado a' : 'ha subido a'} ${euros(hoy.get(a.id))}`;

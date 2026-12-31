@@ -1,6 +1,7 @@
 // Pantallas de Mazos que no son el editor: qué me compro, qué cambia, cruces, probabilidades, diario y lectura de un mazo desde una foto
 import { comprar, salir, cuentas, cambiosMeta, rivales, retrato } from './juego.js';
 import { contar, ideal, liderVale, textoMazo } from './simulador.js';
+import { USD, TIENDA, SIGNO, redonda, delCampo } from './moneda.js';
 
 export function iniciarExtras(x) {
   const { a, est, dec, plural, dia, nombre, muestra, barata, coste, rejilla, portada, puntos, pinta } = x, { $, eur, esc, ico, img, pulsa, barra, avisar, guardar, ficha, mostrar, comunes } = a, D = () => x.D();
@@ -14,20 +15,20 @@ export function iniciarExtras(x) {
   /* ---------- Qué me compro ---------- */
   let cuenta = null;
   function vistaCompras(tengo) {
-    const h = JSON.stringify([est.bolsa, est.estandar, a.idioma(), [...tengo]]); if (cuenta?.h !== h) cuenta = { h, r: comprar(D(), { tengo, bolsa: est.bolsa, precio: barata, estandar: est.estandar }) };
+    const h = JSON.stringify([est.bolsa, est.estandar, a.idioma(), [...tengo]]); if (cuenta?.h !== h) cuenta = { h, r: comprar(D(), { tengo, bolsa: delCampo(est.bolsa), precio: barata, estandar: est.estandar }) };
     const r = cuenta.r, m = est.compra && r.mazos.find(y => y.lider === est.compra);
     if (m) { x.actual({ l: m.lider, c: [...m.mazo], nombre: `${nombre(m.lider)} meta`, faltan: m.compra.map(([c, k]) => [c, k]) });
       return `${portada(m.lider, '', `<p class="cuenta"><span>De <b>${m.ya}</b> a <b>${m.n}</b> de 50</span><span>${eur(m.total)}</span></p>${barra(m.n, 50)}`)}
-        <p class="suave">Con ${eur(est.bolsa)}, comprando primero lo más barato que te falta del mazo promedio de este líder.${m.entero != null ? ` Tenerlo entero cuesta unos ${eur(m.entero)}.` : ''}</p>
+        <p class="suave">Con ${redonda(est.bolsa)}, comprando primero lo más barato que te falta del mazo promedio de este líder.${m.entero != null ? ` Tenerlo entero cuesta unos ${eur(m.entero)}.` : ''}</p>
         ${m.compra.length ? `<h3>Compra estas <small>${plural(m.compra.reduce((s, c) => s + c[1], 0), 'carta')} · ${eur(m.total)}</small></h3>${rejilla(m.compra.map(([c, k]) => [c, k]), new Map())}<div class="acc varias"><button class="pri" data-deseos>${ico('corazon')}A mi lista de deseos</button><button data-guardar>Guardar el mazo</button></div>` : `<p class="suave">${m.n === 50 ? '¡Ya lo tienes entero!' : 'Con ese dinero no llega para ninguna de las que faltan.'}</p>`}
         <button class="opc" data-montar="${m.lider}">${ico('mazos')}<span>Ver este mazo con mis cartas</span></button>`; }
     const l = r.mazos.filter(y => y.compra.length || y.n === 50).slice(0, 8);
-    return `<form class="bolsa" data-bolsa><label>¿Cuánto quieres gastar?<span><input name="n" inputmode="decimal" value="${String(est.bolsa).replace('.', ',')}" aria-label="Presupuesto en euros"> €</span></label><button>Calcular</button></form>
-      <div class="tipos">${[5, 10, 20, 50, 100].map(n => `<button data-euros="${n}" aria-pressed="${est.bolsa === n}">${n} €</button>`).join('')}</div>
+    return `<form class="bolsa" data-bolsa><label>¿Cuánto quieres gastar?<span><input name="n" inputmode="decimal" value="${String(est.bolsa).replace('.', ',')}" aria-label="Presupuesto"> ${SIGNO}</span></label><button>Calcular</button></form>
+      <div class="tipos">${[5, 10, 20, 50, 100].map(n => `<button data-euros="${n}" aria-pressed="${est.bolsa === n}">${redonda(n)}</button>`).join('')}</div>
       <h3>Mazos que puedes acercar más</h3><p class="suave">Cuántas de sus 50 cartas tendrías gastando ese dinero solo en ese mazo. Los más jugados salen antes.</p>
       <div class="hojas">${l.map(y => `<button class="carta mazo" data-compra="${y.lider}">${mini(y.lider)}<span class="t"><b>${esc(nombre(y.lider))}</b><small>${puntos(y.lider)}${y.lider}${y.uso ? ` · ${dec(y.uso * 100, 1)} % de uso` : ''}</small><small>Tienes ${y.ya} → <b class="sube">${y.n} de 50</b></small>${barra(y.n, 50)}</span><span class="p">${y.total ? eur(y.total) : 'Ya está'}</span></button>`).join('') || '<p class="suave">Con ese dinero no llega para ningún mazo. Prueba con algo más.</p>'}</div>
       <h3>Cartas que sirven para varios mazos</h3>${r.varias.length ? `<p class="suave">Si no te decides: ${eur(r.gasto)} en cartas que usan al menos dos de los 12 mazos más jugados.</p><div class="rejilla mano edita">${r.varias.slice(0, 18).map(y => `<div>${cromo(y.c)}<b>${esc(nombre(y.c))}</b><small>Compra ${y.k} · ${eur(y.k * y.p)}</small><small title="${esc(y.en.map(nombre).join(', '))}">En ${y.en.length} mazos: ${esc(y.en.slice(0, 3).map(nombre).join(', '))}</small></div>`).join('')}</div>` : '<p class="suave">Con ese dinero no hay ninguna que te falte.</p>'}
-      <p class="suave">Precio de la versión más barata en Cardmarket, sin gastos de envío. Conviene pedir varias al mismo vendedor.</p>`;
+      <p class="suave">Precio de la versión más barata en ${TIENDA}, sin gastos de envío. Conviene pedir varias al mismo vendedor.</p>`;
   }
 
   /* ---------- Qué cambia en el meta ---------- */
@@ -170,6 +171,6 @@ export function iniciarExtras(x) {
     if (d.borrap) { const m = a.mis(); quieto(() => { m.partidas = m.partidas.filter(p => p.v !== d.borrap); guardar('Partida borrada'); }); return true; }
     return false;
   }
-  function enviar(f) { const n = Number(f.n.value.replace(',', '.')); if (!(n >= 0) || n > 5000) return avisar('Escribe una cantidad entre 0 y 5000 €'); est.bolsa = n; localStorage.setItem('op-bolsa', n); f.n.blur(); pinta(); }
+  function enviar(f) { const n = Number(f.n.value.replace(',', '.')); if (!(n >= 0) || n > 5000) return avisar(`Escribe una cantidad entre 0 y 5000 ${SIGNO}`); est.bolsa = n; localStorage.setItem('op-bolsa', n); f.n.blur(); pinta(); }
   return { vistaCompras, vistaCambios, vistaDiario, cruces, proba, formFoto, pulsar, enviar };
 }

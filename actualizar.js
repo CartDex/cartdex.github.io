@@ -67,6 +67,8 @@ function emparejarDones(cm, tcg) {
   }
 }
 
+// Precios de TCGplayer en dólares: producto -> { N: [mercado, desde], F: [...] }
+const USD = new Map();
 async function leerTCG() {
   const grupos = (await json(TCG + '/groups')).results, cola = [...grupos], porGrupo = new Map(), productos = [];
   await Promise.all(Array.from({ length: 4 }, async () => {
@@ -74,6 +76,7 @@ async function leerTCG() {
       const [p, pr] = [await json(`${TCG}/${g.groupId}/products`), await json(`${TCG}/${g.groupId}/prices`)];
       const usd = new Map(), acabados = new Map();
       for (const x of pr.results) {
+        const m = x.marketPrice || x.midPrice || 0; if (m > 0) USD.set(x.productId, { ...USD.get(x.productId), [x.subTypeName === 'Foil' ? 'F' : 'N']: [m, x.lowPrice || 0, !!x.marketPrice] });
         const v = x.marketPrice || x.midPrice || 0; usd.set(x.productId, Math.max(usd.get(x.productId) || 0, v));
         acabados.set(x.productId, { ...acabados.get(x.productId), [x.subTypeName === 'Foil' ? 'F' : 'N']: v });
       }
@@ -324,6 +327,7 @@ export async function actualizar() {
       const exacto = propias && a.length === b.length && (a.length === 1 || [...a, ...b].every(z => z.p > 0));
       const t = exacto ? b[i] : pares.get(c) || b.reduce((m, x) => Math.abs(Math.log((x.p || .1) / (c.p || .1))) < Math.abs(Math.log((m.p || .1) / (c.p || .1))) ? x : m);
       c.img = t.id; c.seguro = exacto ? 1 : 0;
+      if (propias && (c.seguro || pares.has(c))) c.tp = t.id;
       if (c.seguro || pares.has(c)) { [c.et, c.tipo] = clasificar(t); c.ac = t.ac; }
       else if (propias && new Set(b.map(z => z.ac)).size === 1) c.ac = b[0].ac;
     });
@@ -341,18 +345,27 @@ export async function actualizar() {
 
   packsPromo([...exps.values()].filter(e => !e.idioma && !SIN_TCG[e.id]).map(e => [...e.porNum.values()].flat()), tcg);
 
+  // Para quien ve los precios en dólares: solo cartas y cajas en inglés que se sabe con seguridad cuáles son en TCGplayer
+  const cambio = await json('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD').then(d => d.rates.USD, () => 0) || 1.06, uc = {}, us = {};
+  for (const c of cartas) {
+    const e = exps.get(c.exp), en = GRUPOS[c.exp] ? GRUPOS[c.exp][0] === 'EN' : e.idioma !== 'JP' && !SIN_TCG[c.exp], pid = c.tp || (c.seguro ? c.img : 0), q = en && USD.get(pid); if (!q) continue;
+    const pon = (id, f) => { const [p, low, real] = q[f] || []; if (!p) return; const r = p / cambio / c.p, tope = real ? 8 : 3; if (c.p > 0 && Math.max(p, c.p) > 5 && (r > tope || r < 1 / tope)) return; uc[id] = [p, low, 0, 0, pid, f]; }; // demasiado distinto: o no es la misma carta o es un anuncio suelto disparatado
+    if (c.ac === 'FN') { pon(c.id, 'N'); pon(-c.id, 'F'); } else if (c.ac === 'N') pon(c.id, 'N'); else if (c.ac) pon(c.id, q.F ? 'F' : 'N'); else if (Object.keys(q).length === 1) pon(c.id, Object.keys(q)[0]);
+  }
   const lista = [...exps.values()], idx = new Map(lista.map((e, i) => [e.id, i]));
   // Nombres e imágenes japoneses (japones.py): el más reciente está en la rama del historial
   const J = { nombres: {}, sets: {}, imgs: {} };
   for (const f of ['japones.json', 'historial/japones.json'].map(f => path.join(path.dirname(fileURLToPath(import.meta.url)), f))) if (fs.existsSync(f)) { const x = JSON.parse(fs.readFileSync(f, 'utf8')); for (const k in J) Object.assign(J[k], x[k]); }
   const nums = new Set(cartas.map(c => c.num)), imgs = new Set(cartas.map(c => String(c.img)));
   const jp = { nombres: Object.fromEntries(Object.entries(J.nombres).filter(([n]) => nums.has(n))), sets: J.sets, imgs: Object.fromEntries(Object.entries(J.imgs).filter(([i]) => imgs.has(i))) };
+  const sell = sellado(cajas, precio, tcg, exps);
+  for (const s of sell) { const q = s[3] === 'EN' && Number.isInteger(s[7]) && !FOTO_PROPIA[s[0]] && USD.get(s[7]); if (q) us[s[0]] = [...(q.N || q.F).slice(0, 2), 0, 0, s[7], q.N ? 'N' : 'F']; }
   const datos = {
     fecha: guia.createdAt, jp,
     // Mazos de inicio, sobres y cajas de la guía «Empezar»: producto -> precio
     sellados: Object.fromEntries(SELLADOS.map(i => [i, precio.get(i)]).filter(([, g]) => g).map(([i, g]) => [i, g.trend || g.avg30 || g.low || 0])),
     // Cajas, sobres y mazos: id, nombre, clase, idioma, código de la colección, tendencia, media 7d, imagen
-    sell: sellado(cajas, precio, tcg, exps),
+    sell,
     exps: lista.map(e => GRUPOS[e.id] ? [e.nombre, ...GRUPOS[e.id]] : [e.nombre, e.idioma]),
     // id, número, nombre, expansión, tendencia, desde, media 7d, media 30d, imagen, imagen segura, versión, tipo de especial, acabado (N normal, F foil, G gold, FN las dos juntas)
     cartas: cartas.map(c => [c.id, c.num, c.nombre, idx.get(c.exp), c.g.trend || 0, c.g.low || 0, c.g.avg7 || 0, c.g.avg30 || 0, c.img || 0, c.seguro || 0, c.et || c.v || '', c.tipo || '', c.ac || ''])
@@ -360,6 +373,10 @@ export async function actualizar() {
   if (datos.cartas.length < 5000) throw new Error('Catálogo sospechosamente pequeño; no se sobrescribe');
   fs.mkdirSync(path.dirname(SALIDA), { recursive: true });
   fs.writeFileSync(SALIDA + '.tmp', JSON.stringify(datos)); fs.renameSync(SALIDA + '.tmp', SALIDA);
+  // id de Cardmarket -> [mercado, desde, media 7d, media 30d, producto de TCGplayer, acabado]; las medias las pone historial.js. El precio de cada producto se guarda cada día
+  if (Object.keys(uc).length < 2000) throw new Error('Muy pocos precios de TCGplayer');
+  fs.writeFileSync(path.join(path.dirname(SALIDA), 'usd.json'), JSON.stringify({ cambio, c: uc, s: us }));
+  fs.writeFileSync(path.join(RAIZ, '.usd.json'), JSON.stringify(Object.fromEntries([...USD].map(([i, q]) => [i, [Math.round((q.N?.[0] || 0) * 100), Math.round((q.F?.[0] || 0) * 100)]]))));
   return datos;
 }
 

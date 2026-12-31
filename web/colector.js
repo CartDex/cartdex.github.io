@@ -2,6 +2,7 @@
 import { fotoProducto, soloCarta } from './packs.js';
 import { lineasCM, aCSV, leerCSV, casar } from './listas.js';
 import { empaquetar, desempaquetar } from './juego.js';
+import { USD, TIENDA, SIGNO, alCampo, K as FIJO } from './moneda.js';
 
 export const CASAS = ['PSA', 'BGS', 'CGC', 'SGC', 'TAG', 'ACE', 'Otra'];
 // Lo que se guarda no cambia con el idioma de la app; esto es solo cómo se enseña
@@ -21,7 +22,7 @@ export const leerArchivos = d => unicos(lista(d).filter(v => UID.test(v?.a)).map
 
 export function iniciarColector(x) {
   const { $, esc, ico, eur, img, fila, signo, avisar, guardar, ficha, mostrar, comunes, leerEuros } = x;
-  const cab = (t, s = '') => `<div class="cab"><h2>${t}${s && `<small class="suave">${s}</small>`}</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>`, dec = v => v == null ? '' : String(v).replace('.', ',');
+  const cab = (t, s = '') => `<div class="cab"><h2>${t}${s && `<small class="suave">${s}</small>`}</h2><button data-cerrar aria-label="Cerrar">${ico('cerrar')}</button></div>`, dec = alCampo;
   const bajar = (t, nombre, tipo) => { const a = document.createElement('a'); a.href = URL.createObjectURL(t instanceof Blob ? t : new Blob([t], { type: tipo })); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
   const grande = matchMedia('(min-width:900px)');
 
@@ -48,7 +49,7 @@ export function iniciarColector(x) {
   function pintarSellado() {
     const l = [...x.mis().sellado].sort((a, b) => valorS(b) - valorS(a)), con = l.filter(v => v.pagado != null && x.producto(v.id)?.precio), g = suma(con, v => valorS(v) - v.pagado * v.n), n = suma(l, v => v.n);
     $('#etiqueta').textContent = 'Tu producto sellado'; $('#total').textContent = eur(suma(l, valorS)); $('#resumen').innerHTML = l.length ? `<span>${n} ${n === 1 ? 'producto' : 'productos'}</span>${con.length ? `<span>${signo(g)} sobre lo pagado</span>` : ''}` : 'Lo que guardas sin abrir: cajas, sobres, mazos y packs.';
-    $('#lista').innerHTML = `<div class="acc ancha"><button class="pri" data-col="sellado">${ico('mas')}Añadir producto</button></div>${l.length ? '' : '<p class="suave ancha">Elige una caja, un sobre o un mazo de la lista, di cuántos tienes y verás lo que valen hoy en Cardmarket. Suman al total de tu portafolio.</p>'}` + l.map(v => { const p = x.producto(v.id); return p ? filaS(p, `${p.precio ? eur(valorS(v)) : 'Sin precio'}${v.pagado == null || !p.precio ? '' : `<br><small>${signo(valorS(v) - v.pagado * v.n)}</small>`}`, v.n > 1 ? `<small>${v.n} × ${eur(p.precio)}</small>` : '', 'sello') : `<button class="carta" data-sello="${v.id}"><span class="sin"></span><span class="t"><b>${esc(v.nombre || v.id)}</b><small>Ya no aparece en Cardmarket</small></span></button>`; }).join('');
+    $('#lista').innerHTML = `<div class="acc ancha"><button class="pri" data-col="sellado">${ico('mas')}Añadir producto</button></div>${l.length ? '' : `<p class="suave ancha">Elige una caja, un sobre o un mazo de la lista, di cuántos tienes y verás lo que valen hoy en ${TIENDA}. Suman al total de tu portafolio.</p>`}` + l.map(v => { const p = x.producto(v.id); return p ? filaS(p, `${p.precio ? eur(valorS(v)) : 'Sin precio'}${v.pagado == null || !p.precio ? '' : `<br><small>${signo(valorS(v) - v.pagado * v.n)}</small>`}`, v.n > 1 ? `<small>${v.n} × ${eur(p.precio)}</small>` : '', 'sello') : `<button class="carta" data-sello="${v.id}"><span class="sin"></span><span class="t"><b>${esc(v.nombre || v.id)}</b><small>Ya no aparece en Cardmarket</small></span></button>`; }).join('');
   }
   const T = { '': 'Todo', c: 'Cajas', s: 'Sobres', m: 'Mazos', o: 'Packs' }, chips = k => `<div class="tipos">${Object.entries(T).map(([c, t]) => `<button data-clase="${c}" aria-pressed="${c === k}">${t}</button>`).join('')}</div>`;
   const buscaS = (t, clase) => { const p = x.sinTildes(t).split(' ').filter(Boolean); return x.productos().filter(s => (!clase || s.clase === clase) && p.every(w => s.busca.includes(w))).sort((a, b) => (b.idioma === x.idioma()) - (a.idioma === x.idioma()) || b.id - a.id); };
@@ -57,7 +58,7 @@ export function iniciarColector(x) {
   const esST = p => p.clase === 'm' && /^ST\d\d$/.test(p.set), rara = p => p.idioma !== 'EN' || /Super PreRelease|Deck Pack|Deck Set/i.test(p.nombre);
   const grupo = p => p.clase !== 'm' ? p.clase : esST(p) ? rara(p) ? '' : 'm' : 'o';
   const PL = { c: 'Cajas', s: 'Sobres', m: 'ST', o: 'Packs y colecciones' }, S = { lado: '', clase: '', tope: 48, puesto: false };
-  const enCM = id => `https://www.cardmarket.com/es/OnePiece/Products?idProduct=${id}`;
+  const enTienda = id => { const t = x.producto(id)?.tcg; return t ? [`https://www.tcgplayer.com/product/${t}`, 'TCGplayer'] : [`https://www.cardmarket.com/es/OnePiece/Products?idProduct=${id}`, 'Cardmarket']; };
   const tarjeta = (p, mio) => `<button data-sello="${p.id}"><span class="s-foto">${p.img ? `<img src="${fotoProducto(p.img, 400)}" alt="" loading="lazy">${soloCarta(p.img) ? '<i>Una carta que trae</i>' : ''}` : `<span class="s-falta f-${p.clase}">${ico('caja')}<b>${esc(p.nombre.replace(/\s*\(.*?\)/g, ''))}</b><small>Aún sin foto</small></span>`}${mio ? `<em>${mio.n}</em>` : ''}</span><b>${esc(p.nombre)}</b><small>${datosS(p)}</small><strong>${p.precio ? eur(p.precio) : 'Sin precio'}</strong>${mio?.pagado != null && p.precio && S.lado ? `<small>${signo(valorS(mio) - mio.pagado * mio.n)}</small>` : ''}</button>`;
   function tienda() {
     if (!S.puesto) { S.puesto = true; $('#s-idioma').value = x.idioma(); }
@@ -67,16 +68,16 @@ export function iniciarColector(x) {
     if (S.lado) {
       const l = [...mios.values()].sort((a, b) => valorS(b) - valorS(a)), con = l.filter(v => v.pagado != null && x.producto(v.id)?.precio);
       caja.innerHTML = !l.length ? `<div class="panel s-vacio">${ico('caja')}<b>${x.quien() ? 'Aún no has guardado nada' : 'Guarda aquí tus cajas y sobres sin abrir'}</b><p class="suave">Busca un producto en el catálogo, tócalo y di cuántos tienes. Aquí verás lo que valen hoy.</p><button class="pri" data-hacer="${x.quien() ? 'catalogo' : 'entrar'}">${x.quien() ? 'Ver el catálogo' : 'Entrar o crear cuenta'}</button></div>`
-        : `<div class="panel s-total"><small>Valor en Cardmarket</small><b>${eur(suma(l, valorS))}</b>${con.length ? `<span>${signo(suma(con, v => valorS(v) - v.pagado * v.n))} sobre lo pagado</span>` : ''}</div><div class="rejilla s-rej">${l.map(v => tarjeta(x.producto(v.id) || { id: v.id, nombre: v.nombre || String(v.id), clase: '', precio: 0 }, v)).join('')}</div>`;
+        : `<div class="panel s-total"><small>Valor en ${TIENDA}</small><b>${eur(suma(l, valorS))}</b>${con.length ? `<span>${signo(suma(con, v => valorS(v) - v.pagado * v.n))} sobre lo pagado</span>` : ''}</div><div class="rejilla s-rej">${l.map(v => tarjeta(x.producto(v.id) || { id: v.id, nombre: v.nombre || String(v.id), clase: '', precio: 0 }, v)).join('')}</div>`;
       return;
     }
     const t = $('#s-q').value, idi = $('#s-idioma').value, o = $('#s-orden').value, catalogo = buscaS(t, '').filter(grupo), hay = k => catalogo.filter(p => k === 'm' ? grupo(p) === k : (!idi || p.idioma === idi) && (!k || grupo(p) === k));
     const orden = { nuevo: (a, b) => !a.img - !b.img || b.id - a.id, caro: (a, b) => b.precio - a.precio, barato: (a, b) => !a.precio - !b.precio || a.precio - b.precio, nombre: (a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }) }[o];
     $('#s-clases').innerHTML = Object.entries({ '': 'Todo', ...PL }).map(([k, v]) => `<button data-clase="${k}" aria-pressed="${k === S.clase}">${v} <small>${hay(k).length}</small></button>`).join('');
-    const porST = (a, b) => b.set.localeCompare(a.set); const rej = l => `<div class="rejilla s-rej">${l.map(p => esST(p) ? `<div class="s-st">${tarjeta(p, mios.get(p.id))}<a class="btn" target="_blank" rel="noopener" href="${enCM(p.id)}">Comprar en Cardmarket</a></div>` : tarjeta(p, mios.get(p.id))).join('')}</div>`, nada = '<p class="suave">Nada coincide. Prueba con otro nombre o cambia el idioma.</p>';
+    const porST = (a, b) => b.set.localeCompare(a.set); const rej = l => `<div class="rejilla s-rej">${l.map(p => esST(p) ? `<div class="s-st">${tarjeta(p, mios.get(p.id))}<a class="btn" target="_blank" rel="noopener" href="${enTienda(p.id)[0]}">Comprar en ${enTienda(p.id)[1]}</a></div>` : tarjeta(p, mios.get(p.id))).join('')}</div>`, nada = '<p class="suave">Nada coincide. Prueba con otro nombre o cambia el idioma.</p>';
     if (!S.clase && !t.trim() && o === 'nuevo') caja.innerHTML = Object.entries(PL).map(([k, v]) => { const l = hay(k).sort(k === 'm' ? porST : (a, b) => !a.img - !b.img || b.id - a.id); return l.length ? `<div class="s-cab"><h2>${v}</h2><button class="llano" data-clase="${k}" aria-label="Ver todo: ${v}">Ver todo (${l.length})</button></div>${rej(l.slice(0, grande.matches ? 8 : 4))}` : ''; }).join('') || nada;
     else { const l = hay(S.clase).sort(S.clase === 'm' && o === 'nuevo' ? porST : orden); caja.innerHTML = l.length ? `${rej(l.slice(0, S.tope))}${l.length > S.tope ? `<div class="acc"><button data-hacer="mas">Ver más (${l.length - S.tope})</button></div>` : ''}` : nada; }
-    caja.insertAdjacentHTML('beforeend', `<p class="suave">Precio de tendencia en Cardmarket. Toca un producto para apuntar que lo tienes.</p><div class="acc"><button data-enlace>${ico('compartir')}Enviar enlace de esta página</button></div>`);
+    caja.insertAdjacentHTML('beforeend', `<p class="suave">Precios de ${TIENDA}. Toca un producto para apuntar que lo tienes.</p><div class="acc"><button data-enlace>${ico('compartir')}Enviar enlace de esta página</button></div>`);
   }
   $('#v-sellado').addEventListener('click', e => {
     const b = e.target.closest('[data-lado],[data-clase],[data-sello],[data-hacer]'); if (!b) return; const d = b.dataset;
@@ -93,9 +94,9 @@ export function iniciarColector(x) {
   }
   function formSellado(id, dentro, vuelve) {
     const p = x.producto(id), v = x.mis().sellado.find(s => s.id === id), nombre = p?.nombre || v?.nombre || String(id);
-    ficha.innerHTML = `${cab(esc(nombre), p ? datosS(p) : 'Ya no aparece en Cardmarket')}<div class="det-s">${imgS(p)}<div><p class="precio">${p?.precio ? eur(p.precio) : 'Sin precio'}</p><small class="suave">${p?.precio ? 'Lo que vale ahora, según Cardmarket' : 'Cardmarket no da precio ahora mismo'}</small></div></div><div class="s-hist" hidden></div>
-      <form class="s-tengo"><h3>${v ? 'Lo tienes apuntado' : '¿Lo tienes en casa?'}</h3><p class="suave">${v ? 'Cambia los datos si has conseguido más o has abierto alguno.' : 'Apúntalo para saber cuánto vale tu colección. Aquí no se compra ni se paga nada.'}</p><div class="campos"><label>¿Cuántos tienes?<input name="n" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="${v?.n || 1}"></label><label>Lo que te costó cada uno (€)<input name="pagado" inputmode="decimal" placeholder="Opcional" value="${dec(v?.pagado)}"></label></div>
-      <div class="acc varias"><button class="pri">${v ? 'Guardar cambios' : 'Lo tengo, apuntar'}</button>${v ? '<button type="button" data-quitar>Quitar</button>' : dentro ? '' : '<button type="button" data-atras>Buscar otro</button>'}</div></form><div class="acc varias">${vuelve ? '<button type="button" data-a-carta>Volver a la carta</button>' : ''}${p && esST(p) && x.hayST(p.set) ? `<button type="button" data-cartasst="${p.set}">Ver qué cartas trae</button>` : ''}<a class="btn" target="_blank" rel="noopener" href="${enCM(id)}">Comprar en Cardmarket</a></div>${v ? '<p class="suave">Si lo has abierto, baja la cantidad o quítalo, y añade a tu portafolio las cartas que te hayan salido.</p>' : ''}`;
+    ficha.innerHTML = `${cab(esc(nombre), p ? datosS(p) : 'Ya no está a la venta')}<div class="det-s">${imgS(p)}<div><p class="precio">${p?.precio ? eur(p.precio) : 'Sin precio'}</p><small class="suave">${p?.precio ? p.aprox ? 'Precio de Cardmarket pasado a dólares' : `Lo que vale ahora, según ${TIENDA}` : 'No hay precio ahora mismo'}</small></div></div><div class="s-hist" hidden></div>
+      <form class="s-tengo"><h3>${v ? 'Lo tienes apuntado' : '¿Lo tienes en casa?'}</h3><p class="suave">${v ? 'Cambia los datos si has conseguido más o has abierto alguno.' : 'Apúntalo para saber cuánto vale tu colección. Aquí no se compra ni se paga nada.'}</p><div class="campos"><label>¿Cuántos tienes?<input name="n" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="${v?.n || 1}"></label><label>Lo que te costó cada uno (${SIGNO})<input name="pagado" inputmode="decimal" placeholder="Opcional" value="${dec(v?.pagado)}"></label></div>
+      <div class="acc varias"><button class="pri">${v ? 'Guardar cambios' : 'Lo tengo, apuntar'}</button>${v ? '<button type="button" data-quitar>Quitar</button>' : dentro ? '' : '<button type="button" data-atras>Buscar otro</button>'}</div></form><div class="acc varias">${vuelve ? '<button type="button" data-a-carta>Volver a la carta</button>' : ''}${p && esST(p) && x.hayST(p.set) ? `<button type="button" data-cartasst="${p.set}">Ver qué cartas trae</button>` : ''}<a class="btn" target="_blank" rel="noopener" href="${enTienda(id)[0]}">Comprar en ${enTienda(id)[1]}</a></div>${v ? '<p class="suave">Si lo has abierto, baja la cantidad o quítalo, y añade a tu portafolio las cartas que te hayan salido.</p>' : ''}`;
     const f = ficha.querySelector('form');
     ficha.onclick = e => { if (e.target.closest('[data-a-carta]')) return vuelve(); const st = e.target.closest('[data-cartasst]'); if (st) return x.cartasST(st.dataset.cartasst); if (e.target.closest('[data-atras]')) return nuevoSellado(); if (e.target.closest('[data-quitar]')) { const m = x.mis(); m.sellado = m.sellado.filter(s => s.id !== id); ficha.close(); return guardar(`Quitado: ${nombre}`); } comunes(e); };
     const h = ficha.querySelector('.s-hist'); if (p) x.historia(id).then(l => { if (h.isConnected) h.hidden = false, h.innerHTML = '<h3>Cómo ha cambiado su precio</h3>' + (l.length > 1 ? x.curva(l) : `<p class="suave">${l.length ? 'El historial de precio empieza hoy: mañana verás la línea.' : 'Todavía no hay historial de este producto: se guarda un precio cada día.'}</p>`); }).catch(() => {});
@@ -116,7 +117,7 @@ export function iniciarColector(x) {
     const op = (l, a, t = y => y) => l.map(y => `<option value="${y}"${y === a ? ' selected' : ''}>${t(y)}</option>`).join('');
     ficha.innerHTML = `${cab(v ? 'Carta gradeada' : 'Añadir gradeada', `${esc(nombre)}${c ? ' · ' + x.datos(c) : ''}`)}<div class="det-s">${c ? img(c, 200) : '<span class="sin"></span>'}<div><p class="precio">${c?.precio ? eur(c.precio) : 'Sin precio'}</p><small class="suave">Sin gradear, según Cardmarket</small></div></div>
       <form><fieldset class="casas"><legend>¿Quién la ha gradeado?</legend>${CASAS.map(y => `<label><input type="radio" name="casa" value="${y}"${y === (v?.casa || 'PSA') ? ' checked' : ''}><span>${nombreCasa(y)}</span></label>`).join('')}</fieldset><div class="campos"><label class="ancho">Nota<select name="nota"></select></label>
-      <label>Valor que le das (€)<input name="valor" inputmode="decimal" placeholder="Opcional" value="${dec(v?.valor)}"></label><label>Pagado en total (€)<input name="pagado" inputmode="decimal" placeholder="Opcional" value="${dec(v?.pagado)}"></label>
+      <label>Valor que le das (${SIGNO})<input name="valor" inputmode="decimal" placeholder="Opcional" value="${dec(v?.valor)}"></label><label>Pagado en total (${SIGNO})<input name="pagado" inputmode="decimal" placeholder="Opcional" value="${dec(v?.pagado)}"></label>
       <label class="ancho">Número de certificado<input name="cert" maxlength="20" autocomplete="off" pattern="[A-Za-z0-9\\-]*" title="Solo letras, números y guiones" placeholder="Opcional" value="${esc(v?.cert || '')}"></label></div>
       ${lotes.length ? `<label class="rapido"><span>Pasarla desde «${esc(lotes[0][0].nombre)}»<small>Quita una copia de ahí, para no contarla dos veces</small></span><input type="checkbox" name="pasa" role="switch" checked></label>` : ''}<p class="suave">Mira ventas recientes de esa nota para poner el valor. Si lo dejas vacío, cuenta el precio sin gradear.</p>
       <div class="acc varias"><button class="pri">${v ? 'Guardar cambios' : 'Añadir'}</button>${v ? '<button type="button" data-quitar>Quitar</button><button type="button" data-vercarta>Ver la carta</button>' : ''}${psa ? `<a class="btn" target="_blank" rel="noopener" href="https://www.psacard.com/cert/${v.cert}">Comprobar en PSA</a>` : ''}</div></form>`;
@@ -218,7 +219,13 @@ export function iniciarColector(x) {
 
   /* ---------- Lista para Cardmarket ---------- */
   // l = [[cantidad, id de la carta], ...]
+  // TCGplayer abre su lista de compra ya rellena, con la versión exacta de cada carta
+  function paraTCG(l) {
+    const t = new Map(); let sin = 0; for (const [n, id] of l) { const p = x.carta(id)?.tcg; p ? t.set(p, (t.get(p) || 0) + n) : sin++; } if (!l.length) return avisar('No te falta ninguna carta'); if (!t.size) return avisar('TCGplayer no tiene estas cartas');
+    ficha.innerHTML = `${cab('Lista para TCGplayer')}<p><b>${t.size === 1 ? '1 carta distinta' : `${t.size} cartas distintas`}</b> listas para buscar.</p><ol class="consejos"><li>Abre la lista: ya va con la versión exacta de cada carta.</li><li>Elige el estado que quieres y pulsa <b>Add to Cart</b>.</li><li>Antes de pagar, mira si el vendedor envía a tu país: muchos solo envían a Estados Unidos.</li></ol>${sin ? `<p class="suave">${sin === 1 ? 'Una carta no está' : `${sin} cartas no están`} en TCGplayer, como las japonesas: búscalas en otro sitio.</p>` : ''}<div class="acc varias"><a class="btn pri" target="_blank" rel="noopener" href="https://www.tcgplayer.com/massentry?productline=One%20Piece%20Card%20Game&c=${[...t].slice(0, 400).map(([p, n]) => `${n}-${p}`).join('||')}">Abrir en TCGplayer</a></div>`; ficha.onclick = comunes; mostrar();
+  }
   function paraCardmarket(l, { titulo = 'Lista para Cardmarket', versiones = false } = {}) {
+    if (USD) return paraTCG(l);
     const f = l.map(([n, id]) => [n, x.carta(id)]).filter(y => y[1]?.num), sin = l.length - f.length; if (!f.length) return avisar(l.length ? 'Los DON!! no tienen código: hay que buscarlos a mano en Cardmarket' : 'No te falta ninguna carta');
     const t = lineasCM(f.map(([n, c]) => [n, c.en || c.nombre, c.num]));
     ficha.innerHTML = `${cab(titulo)}<ol class="consejos"><li>Copia la lista.</li><li>En Cardmarket, entra en tu cuenta y crea una lista en <b>Comprar → Wants</b>.</li><li>Pégala en el campo para añadir una lista de cartas y pulsa «Añadir».</li><li>Usa el <b>asistente de compras</b> para encontrar la combinación más barata.</li></ol><textarea rows="9" readonly aria-label="Lista para Cardmarket">${esc(t)}</textarea>
@@ -227,12 +234,13 @@ export function iniciarColector(x) {
   }
 
   /* ---------- Hoja de cálculo ---------- */
+  const M = n => n ? USD ? n * FIJO : n : n === 0 ? 0 : null, deCSV = y => y.pagado == null || !(y.usd ?? USD) ? y.pagado : y.pagado / FIJO;
   function exportar() {
     const m = x.mis(), filas = [], c4 = c => [c.num, c.en || c.nombre, c.set, c.idioma, x.etiqueta(c)], perdida = v => ['', v.nombre, '', '', ''];
-    for (const k of m.carteras) for (const y of k.cartas) { const c = x.carta(y.id); filas.push([k.nombre, 'Carta', ...(c ? c4(c) : perdida(y)), y.estado, y.n, y.pagado, c?.precio || null, c?.precio ? c.precio * y.n : null, y.id]); }
-    for (const v of m.graduadas) { const c = x.carta(v.id); filas.push(['Gradeadas', 'Gradeada', ...(c ? c4(c) : perdida(v)), `${v.casa} ${v.nota}`, 1, v.pagado, v.valor ?? c?.precio ?? null, valorG(v) || null, v.id]); }
-    for (const v of m.sellado) { const p = x.producto(v.id); filas.push(['Sellado', 'Sellado', '', p?.nombre || v.nombre, p?.set || '', p?.idioma || '', p ? CLASES[p.clase] : '', '', v.n, v.pagado, p?.precio || null, p?.precio ? valorS(v) : null, v.id]); }
-    if (!filas.length) return avisar('Todavía no tienes nada que exportar'); bajar(aCSV(filas), `cartdex-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8'); avisar('Archivo guardado: ábrelo con Excel');
+    for (const k of m.carteras) for (const y of k.cartas) { const c = x.carta(y.id); filas.push([k.nombre, 'Carta', ...(c ? c4(c) : perdida(y)), y.estado, y.n, M(y.pagado), M(c?.precio), M(c?.precio && c.precio * y.n), y.id]); }
+    for (const v of m.graduadas) { const c = x.carta(v.id); filas.push(['Gradeadas', 'Gradeada', ...(c ? c4(c) : perdida(v)), `${v.casa} ${v.nota}`, 1, M(v.pagado), M(v.valor ?? c?.precio), M(valorG(v)), v.id]); }
+    for (const v of m.sellado) { const p = x.producto(v.id); filas.push(['Sellado', 'Sellado', '', p?.nombre || v.nombre, p?.set || '', p?.idioma || '', p ? CLASES[p.clase] : '', '', v.n, M(v.pagado), M(p?.precio), M(p?.precio && valorS(v)), v.id]); }
+    if (!filas.length) return avisar('Todavía no tienes nada que exportar'); bajar(aCSV(filas, USD), `cartdex-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8'); avisar('Archivo guardado: ábrelo con Excel');
   }
   async function importar(f) {
     if (f.size > 5e6) return avisar('Ese archivo es demasiado grande'); let r = null; try { r = casar(leerCSV(await f.text()), { id: i => x.carta(i), num: x.versiones, sello: x.producto }); } catch { /* no se entiende */ }
@@ -242,8 +250,8 @@ export function iniciarColector(x) {
       ${r.fuera.length ? `<details><summary>${r.fuera.length === 1 ? '1 fila no reconocida' : `${r.fuera.length} filas no reconocidas`}</summary><p class="suave">${r.fuera.slice(0, 40).map(esc).join('<br>')}${r.fuera.length > 40 ? '<br>…' : ''}</p></details>` : ''}<form><div class="campos una"><label>Se guardan en un portafolio nuevo<input name="nombre" maxlength="40" required value="${esc(f.name.replace(/\.\w+$/, '').slice(0, 40) || 'Importado')}"></label></div>${varias ? '<label class="rapido"><span>Respetar los portafolios del archivo<small>Crea uno por cada nombre</small></span><input type="checkbox" name="cada" role="switch"></label>' : ''}<p class="suave">No borra nada de lo que ya tienes.</p><div class="acc"><button class="pri">Importar</button></div></form>`;
     ficha.onclick = comunes; ficha.querySelector('form').onsubmit = e => {
       e.preventDefault(); const F = e.target, m = x.mis(), ks = new Map(), de = y => { const k = F.cada?.checked && y.carp ? y.carp.slice(0, 40) : F.nombre.value.trim() || 'Importado'; if (!ks.has(k)) ks.set(k, x.nuevaCartera(k)); return ks.get(k); };
-      for (const y of r.cartas) x.meter(de(y), { id: y.id, n: y.n, pagado: y.pagado, alta: Date.now(), nombre: x.carta(y.id).nombre, estado: y.estado });
-      for (const y of r.sellado) { const s = m.sellado.find(v => v.id === y.id); if (s) s.n = Math.min(9999, s.n + y.n); else m.sellado.push({ id: y.id, n: y.n, pagado: y.pagado, alta: Date.now(), nombre: x.producto(y.id).nombre }); }
+      for (const y of r.cartas) x.meter(de(y), { id: y.id, n: y.n, pagado: deCSV(y), alta: Date.now(), nombre: x.carta(y.id).nombre, estado: y.estado });
+      for (const y of r.sellado) { const s = m.sellado.find(v => v.id === y.id); if (s) s.n = Math.min(9999, s.n + y.n); else m.sellado.push({ id: y.id, n: y.n, pagado: deCSV(y), alta: Date.now(), nombre: x.producto(y.id).nombre }); }
       m.carteras.push(...ks.values()); ficha.close(); guardar(`Lista importada: ${n} cartas`);
     }; mostrar();
   }

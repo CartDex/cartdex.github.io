@@ -1,5 +1,6 @@
 // Resumen semanal y calendario de lanzamientos
 import { cambiosMeta } from './juego.js';
+import { USD, K as FIJO } from './moneda.js';
 const DIA = 864e5, hoyTxt = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const lunes = (d = new Date()) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return hoyTxt(x); };
 export const faltan = (f, hoy = hoyTxt()) => Math.round((Date.parse(f) - Date.parse(hoy)) / DIA);
@@ -23,8 +24,8 @@ export function iniciarNovedades(x) {
       <p class="suave">Fechas de la <a target="_blank" rel="noopener" href="https://${idioma === 'JP' ? 'www' : 'en'}.onepiece-cardgame.com/products/">web oficial</a>. Se actualizan solas cada día y pueden cambiar; en tu tienda puede llegar otro día.</p>`;
   }
   async function resumen(c) {
-    if (!x.quien()) { c.innerHTML = x.muro(); return; } localStorage.setItem(K, lunes()); const [S, M, C] = await Promise.all([leer('semana'), leer('meta'), leer('calendario')]); if (!c.isConnected || x.pagina() !== 'semana') return;
-    const mis = x.mis(), cartas = new Map(); for (const y of mis.carteras.flatMap(k => k.cartas)) cartas.set(y.id, (cartas.get(y.id) || 0) + y.n); const s = semana(cartas, i => carta(i)?.precio || 0, i => S ? (S.p[Math.abs(i)] || 0) / 100 : carta(i)?.m7 || 0), desde = Date.now() - 7 * DIA;
+    if (!x.quien()) { c.innerHTML = x.muro(); return; } localStorage.setItem(K, lunes()); const [S, M, C] = await Promise.all([leer(USD ? 'semana-usd' : 'semana'), leer('meta'), leer('calendario')]); if (!c.isConnected || x.pagina() !== 'semana') return;
+    const mis = x.mis(), cartas = new Map(); for (const y of mis.carteras.flatMap(k => k.cartas)) cartas.set(y.id, (cartas.get(y.id) || 0) + y.n); const s = semana(cartas, i => carta(i)?.precio || 0, i => USD ? S?.p[i] ? S.p[i] / 100 / FIJO : carta(i)?.m7 || 0 : S ? (S.p[Math.abs(i)] || 0) / 100 : carta(i)?.m7 || 0), desde = Date.now() - 7 * DIA;
     const nuevas = mis.carteras.flatMap(k => k.cartas).filter(y => y.alta >= desde), ventas = mis.ventas.filter(v => v.fecha >= desde), part = mis.partidas.filter(p => p.f >= desde), g = part.filter(p => p.g).length, m = M && cambiosMeta(M, 7), prox = conNombre(C, x.idioma()).find(p => p.tipo !== 'others' && faltan(p.f) >= 0);
     const mov = l => l.map(y => fila(carta(y.id), `${signo(y.d)}<br><small>${signoPct(y.pct)}</small>`, y.n > 1 ? `<small>${y.n} copias</small>` : '')).join(''), lid = l => l.map(y => `<li><b>${esc(x.nombre(y.k))}</b> ${y.k} <span class="${y.d < 0 ? 'baja' : 'sube'}">${y.d < 0 ? '▼' : '▲'} ${Math.abs(y.d).toLocaleString('es-ES', { maximumFractionDigits: 1 })} puntos</span></li>`).join('');
     c.innerHTML = `<div class="heroe"><span>Tu colección esta semana</span><p class="gordo">${cartas.size ? signo(s.dif) : eur(0)}</p><p>${cartas.size ? `${signoPct(s.pct)} · ahora vale ${eur(s.ahora)}` : 'Añade cartas para ver cómo cambia su valor.'}</p></div>

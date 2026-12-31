@@ -1,5 +1,6 @@
 // Datos y cálculos de la guía «Empezar» (sin pantalla). Reglas: Comprehensive Rules y Tournament Rules Manual oficiales.
 import { ideal, metaDe, contar } from './simulador.js';
+import { redonda, delCampo } from './moneda.js';
 // Mazos de inicio en inglés: código, producto de Cardmarket, nombre, líderes, estilo (a atacar, d defender, c controlar), dificultad 1-3, gustos y por qué
 export const INICIO = [
   ['SD01', 909945, 'Set Sail: Luffy y Ace', ['OP16-001', 'OP15-098'], 'a', 1, 'luffy ace', 'Trae dos mazos, tapete para dos y está pensado para aprender. Con una sola compra jugáis dos personas.'],
@@ -31,7 +32,7 @@ export const PREGUNTAS = [
   ['gusto', '¿Con quién te quedas?', [['luffy', 'Luffy'], ['zoro', 'Zoro'], ['ace', 'Ace, Sabo o Barbablanca'], ['villanos', 'Los villanos'], ['supernovas', 'Las Supernovas'], ['', 'Me da igual']]],
   ['estilo', '¿Cómo te gusta ganar?', [['a', 'Atacando sin parar'], ['d', 'Aguantando y defendiendo'], ['c', 'Fastidiando los planes del rival'], ['', 'Aún no lo sé']]],
   ['dif', '¿Has jugado antes a cartas?', [['1', 'Nunca, quiero algo sencillo'], ['2', 'Un poco'], ['3', 'Sí, me gusta pensar']]],
-  ['bolsa', '¿Cuánto quieres gastar?', [['15', 'Hasta 15 €'], ['25', 'Hasta 25 €'], ['50', 'Hasta 50 €']]],
+  ['bolsa', '¿Cuánto quieres gastar?', ['15', '25', '50'].map(n => [n, `Hasta ${redonda(n)}`])],
   ['con', '¿Con quién vas a jugar?', [['dos', 'Con alguien que también empieza'], ['casa', 'Con amigos que ya tienen mazo'], ['tienda', 'En tiendas y torneos']]]
 ];
 // info(m) -> { precio, juego: mazos de torneo recientes con ese líder, legal }
@@ -41,7 +42,7 @@ export function recomendar(r, info) {
     if (r.gusto && m.gustos.includes(r.gusto)) { n += 4; por.push('lleva a quien te gusta'); }
     if (r.estilo && m.estilo.includes(r.estilo)) { n += 3; por.push({ a: 'ataca mucho', d: 'defiende bien', c: 'controla la mesa' }[r.estilo]); }
     n -= Math.max(0, m.dif - Number(r.dif)) * 2.5; if (m.dif <= Number(r.dif)) { n += 1; if (m.dif === 1) por.push('es fácil'); }
-    if (i.precio > Number(r.bolsa)) n -= 6 + (i.precio / Number(r.bolsa) - 1) * 8; else por.push('entra en tu presupuesto');
+    if (i.precio > delCampo(Number(r.bolsa))) n -= 6 + (i.precio / delCampo(Number(r.bolsa)) - 1) * 8; else por.push('entra en tu presupuesto');
     const doble = m.cod === 'SD01' || m.cod === 'LT01'; if (r.con === 'dos' && doble) { n += 8; por.unshift('jugáis los dos con una compra'); } else if (doble) n -= 3;
     if (r.con === 'tienda') { n += Math.min(3, i.juego / 15); if (!i.legal) n -= 6; else if (i.juego >= 10) por.push('se ve en torneos'); }
     return { m, n, por: [...new Set(por)], ...i };

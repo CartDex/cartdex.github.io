@@ -4,6 +4,7 @@ import { iniciarExtras } from './extras.js';
 
 import { esSencillo } from './empezar.js';
 import { iniciarInicios } from './inicios.js';
+import { TIENDA } from './moneda.js';
 
 export function iniciarMazos(a) {
   const { $, eur, esc, ico, img, pulsa, barra, avisar, guardar, abrirCarta, ficha, mostrar, comunes } = a;
@@ -112,7 +113,7 @@ export function iniciarMazos(a) {
       <p class="suave">Es una propuesta automática: mira colores, tipos, curva, counters y lo que se juega en torneos. No sustituye a probarlo.</p>`;
   }
   const selEstilo = (e, hay) => pulsa('estilo', [...(hay ? [['meta', 'Meta']] : []), ...Object.entries(ESTILOS).map(([k, v]) => [k, v[0]])], e);
-  const acciones = faltan => `<div class="acc varias"><button class="pri" data-guardar>${ico('ok')}Guardar mazo</button><button data-copiar>Copiar lista</button><button data-hoja>Hoja de torneo</button>${faltan ? `<button data-cm>Para Cardmarket</button>` : ''}${faltan ? `<button data-deseos>${ico('corazon')}A deseos</button>` : ''}</div>`;
+  const acciones = faltan => `<div class="acc varias"><button class="pri" data-guardar>${ico('ok')}Guardar mazo</button><button data-copiar>Copiar lista</button><button data-hoja>Hoja de torneo</button>${faltan ? `<button data-cm>Para ${TIENDA}</button>` : ''}${faltan ? `<button data-deseos>${ico('corazon')}A deseos</button>` : ''}</div>`;
 
   /* ---------- De torneo ---------- */
   const victorias = m => m.g + m.p ? m.g / (m.g + m.p) * 100 : 0;
@@ -145,7 +146,7 @@ export function iniciarMazos(a) {
     actual = { l: m.l, c: m.c, nombre: m.nombre, faltan: [...(tengo.has(m.l) ? [] : [[m.l, 1]]), ...falta] };
     return `${portada(m.l, '', `<p class="cuenta"><span><b>${n}</b> / ${contar(new Map(m.c))} tienes</span><span>${actual.faltan.length ? `Te falta: unos ${eur(coste(actual.faltan))}` : '¡Lo puedes montar!'}</span></p>${barra(n, 50)}`)}
       <h3>${esc(m.nombre)}</h3>${e.length ? `<p class="aviso">No es legal en Estándar: ${e.slice(0, 6).map(x => `${esc(x[0])} (${x[1]})`).join(', ')}${e.length > 6 ? '…' : ''}</p>` : ''}
-      <div class="acc"><button class="pri" data-jugar>${ico('combate')}Jugar en Combate</button></div><div class="acc varias"><button data-exportar>${ico('bajar')}Exportar</button><button data-hoja>Hoja de torneo</button>${actual.faltan.length ? '<button data-cm>Para Cardmarket</button>' : ''}${actual.faltan.length ? `<button data-deseos>${ico('corazon')}A deseos</button>` : ''}<button data-nombre>${ico('editar')}Nombre</button><button data-borrar>Borrar</button></div>
+      <div class="acc"><button class="pri" data-jugar>${ico('combate')}Jugar en Combate</button></div><div class="acc varias"><button data-exportar>${ico('bajar')}Exportar</button><button data-hoja>Hoja de torneo</button>${actual.faltan.length ? `<button data-cm>Para ${TIENDA}</button>` : ''}${actual.faltan.length ? `<button data-deseos>${ico('corazon')}A deseos</button>` : ''}<button data-nombre>${ico('editar')}Nombre</button><button data-borrar>Borrar</button></div>
       ${consejos(m, tengo)}${editor(m, tengo)}${comparacion(m, tengo)}${cruces(m.l)}${analisis(m.c)}${proba(m.c)}${mano(m.c)}`;
   }
   /* ---------- Comparar con los mazos de torneo del mismo líder ---------- */
